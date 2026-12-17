@@ -2,7 +2,7 @@
 
 **日本語** · [English](./docs/en/ROADMAP.md) · [Chinese (Traditional)](./docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](./docs/zh-CN/ROADMAP.md)
 
-現在のバージョンは [v0.4.0](./README.md) です。以下は開発予定の順に記載しています（公開日未定）。
+現在のバージョンは [v0.4.1](./README.md) です。以下は開発予定の順に記載しています（公開日未定）。
 
 ## v0.4 キャラクターエディター（完了）
 

@@ -2,6 +2,20 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.4.1] - 2026-12-17
+
+### 日本語
+- **WebGL2 メッシュレンダラーとレイヤーバッチ処理**：アトラスタイリング対応の共有 WebGL2 メッシュラスタライザーと遅延レイヤーバッチを導入し、CPU 側の `getImageData` 読み戻しを廃止して描画性能を向上。
+- **肩関節のスキニング整合と素材更新**：`poseBones` で腕の肩関節を胴体の皮膚変形に連動させ、`Body_Top.png` ソーステクスチャを更新。
+- **初期表示言語の自動判定**：UI 言語の初期値を「Auto（システム言語に従う）」に変更し、中国語（繁体字／簡体字）の言語選択表記をローカライズ。
+- **テスト拡充**：WebGL2 メッシュ描画およびレイヤーバッチ処理のユニットテストを追加。
+
+### English
+- **WebGL2 Mesh Renderer & Layer Batching**: Added a shared WebGL2 mesh rasterizer with atlas tiling and deferred layer batching, passing offscreen canvases directly to mesh surfaces instead of CPU `getImageData` readbacks.
+- **Shoulder Skin Alignment & Artwork Update**: Aligned arm shoulder joints with torso skin deformation in `poseBones` and updated the `Body_Top.png` source texture.
+- **Auto Default UI Language**: Switched default UI language to `auto` (follow browser/system language with Japanese fallback) and localized Chinese language selector labels.
+- **Tests**: Added unit tests covering WebGL2 mesh rendering and layer batching.
+
 ## [0.4.0] - 2026-12-17
 
 ### 日本語

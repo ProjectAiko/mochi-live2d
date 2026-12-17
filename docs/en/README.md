@@ -4,7 +4,7 @@
 
 Edit a layered 2D character in your browser. The included 伏見アイコ(Aiko) model has 46 layers. Adjust their placement, shape facial expressions and tune motion locally.
 
-**v0.4.0** · [Roadmap](./ROADMAP.md)
+**v0.4.1** · [Roadmap](./ROADMAP.md)
 
 ![Mochi Live2D Studio editor walkthrough](../media/mochi-studio-demo.gif)
 
