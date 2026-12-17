@@ -22,7 +22,7 @@ The build produces `dist/index.html`, `dist/mochi.model.json` and a layered `dis
 
 ## Language and PSD compatibility
 
-The editor starts in Japanese. Open **設定 → 表示言語** to choose Japanese, English, Traditional Chinese or Simplified Chinese. **Auto · Follow System** selects the first supported browser language, with Japanese as the fallback.
+The editor starts in **Auto · Follow System**, selecting the first supported browser language with Japanese as the fallback. Open **Settings → Language** to switch between Auto, Japanese, English, Traditional Chinese, or Simplified Chinese.
 
 PSD names start with a stable English ID followed by the current display name. The same layer exports as `back · Back Hair` in English and `back · 後ろ髪` in Japanese. **Keep the ID and separator** when renaming layers. Import matches the ID first, even across languages, and accepts legacy Chinese names. The build always creates a Japanese PSD.
 
