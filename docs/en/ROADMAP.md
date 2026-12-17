@@ -1,0 +1,41 @@
+# Mochi Live2D Studio Roadmap
+
+[日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
+
+Current release: [v0.4.0](./README.md). Milestones are listed in planned development order (release dates TBD).
+
+## v0.4 Character Editor (Completed)
+
+- [x] Layer alignment, snapping, original-view comparison, and undo/redo
+- [x] Per-layer scale, rotation, custom pivot, opacity, locking, and stacking order
+- [x] Per-character storage, project backup/restore, and layered PSD import/export
+
+## v0.5 Physics Upgrade
+
+- [ ] Enhanced hair, ear, tail, outfit, and accessory physics with collision handling
+- [ ] Wind controls, physics bone overlay, presets, and slow-motion playback
+
+## v0.6 Motion & Expression Editor
+
+- [ ] Keyframe timeline with curve editing, recording, playback, and import/export
+- [ ] Custom expression combinations, idle variations, and shortcut triggers
+
+## v0.7 Face & Body Tracking
+
+- [ ] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
+- [ ] Linked head/shoulder/body motion, hand tracking, and latency/stability tuning
+
+## v0.8 OBS Streaming Integration
+
+- [ ] Standalone transparent output window and OBS browser source
+- [ ] Global shortcuts, low-overhead streaming mode, and WebSocket control
+
+## v0.9 AI Voice & Interaction (Planned)
+
+- [ ] Voice synthesis, dialogue, and lip-sync integration
+- [ ] Emotion- and speech-driven expressions and gestures
+
+## v1.0 General Character Creation
+
+- [ ] Automatic PSD part detection with manual fallback assignment
+- [ ] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions

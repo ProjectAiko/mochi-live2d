@@ -1,0 +1,8 @@
+Copyright (c) 2026 ProjectAiko. All Rights Reserved.
+
+The character artwork, layered PNG textures, and rig files in `assets/mochi/` (character: 伏見アイコ(Aiko)) are proprietary and NOT covered by the repository's GPL-3.0 code license.
+
+Permitted: Building, running, and testing Mochi Live2D Studio locally or via the official demo.
+Prohibited without prior written permission: Using 伏見アイコ(Aiko)'s artwork in other projects, streaming/VTuber use, redistribution, commercial use, or AI/ML training.
+
+See the full terms in `../../LICENSE-ASSETS`.

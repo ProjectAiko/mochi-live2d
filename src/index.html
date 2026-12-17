@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mochi Live2D v0.4.0</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header id="topBar">
+  <div class="bar-left">
+    <div class="brand">
+      <h1>Mochi Live2D</h1>
+      <span class="pro-badge mono">v0.4.0</span>
+    </div>
+    <button id="toggleLeft" class="icon-btn on" data-i18n-title="top.toggleLeft" title="左のレイヤーパネルを開閉" data-i18n-aria="top.toggleLeft" aria-label="左のレイヤーパネルを開閉">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+    </button>
+    <button id="toggleRight" class="icon-btn on" data-i18n-title="top.toggleRight" title="右のパラメーターパネルを開閉" data-i18n-aria="top.toggleRight" aria-label="右のパラメーターパネルを開閉">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+    </button>
+  </div>
+
+  <div class="bar-center pill-group">
+    <button id="btnMesh" data-i18n="top.mesh" data-i18n-title="top.meshTitle" title="メッシュの表示 / 非表示">メッシュ</button>
+    <button id="btnDeformer" data-i18n="top.bones" data-i18n-title="top.bonesTitle" title="ボーンの表示 / 非表示">ボーン</button>
+    <button id="btnPhysics" class="on" data-i18n="top.physics" data-i18n-title="top.physicsTitle" title="物理演算のオン / オフ">物理</button>
+  </div>
+
+  <div class="bar-right">
+    <button id="filesBtn" data-i18n-title="top.filesTitle" title="キャラクター選択とファイル入出力ページを開く">
+      <span data-i18n="top.files">キャラ・ファイル</span>
+      <span id="activeCharPill" class="char-pill">伏見アイコ(Aiko)</span>
+    </button>
+    <button id="settingsBtn" data-i18n="top.settings" data-i18n-title="top.settingsTitle" title="配色テーマと言語設定">⚙ 設定</button>
+    <button id="rest" data-i18n="top.rest">リセット</button>
+    <button id="zenBtn" data-i18n="top.zen" data-i18n-title="top.zen" title="プレビュー">プレビュー</button>
+    <button class="primary" id="png" data-i18n="top.png">PNG出力 ↓</button>
+  </div>
+</header>
+
+<main id="studioView" class="studio-body">
+
+  <aside id="leftPanel">
+    <div class="panel-head">
+      <div class="panel-head-row">
+        <span class="panel-title" data-i18n="left.title">パーツ一覧</span>
+        <span id="partsCount" class="count-badge mono">32 / 32</span>
+      </div>
+      <input id="partSearch" type="text" data-i18n-placeholder="left.search" placeholder="パーツを検索 (例: 目、耳、前髪)..." data-i18n-aria="left.search" aria-label="パーツを検索 (例: 目、耳、前髪)...">
+    </div>
+    <div id="partsList"></div>
+    <div class="panel-foot">
+      <button id="soloPart" data-i18n="left.solo">単独表示</button>
+      <button id="showAllParts" data-i18n="left.showAll">すべて表示</button>
+    </div>
+  </aside>
+
+
+  <section class="workspace">
+    <div id="stage">
+      <canvas id="screen" tabindex="0" data-i18n-aria="aria.canvas" aria-label="キャラクタープレビュー"></canvas>
+
+      <div id="stageBgBar" class="pill-group">
+        <button id="bgTheme" class="on" data-bg="theme" data-i18n="bg.theme">グリッド</button>
+        <button id="grid" aria-pressed="false" data-bg="checker" data-i18n="bg.checker">透過</button>
+        <button id="bgGreen" data-bg="green" data-i18n="bg.green">グリーン</button>
+        <button id="bgWhite" data-bg="white" data-i18n="bg.white">白背景</button>
+      </div>
+
+      <div class="status-chip">
+        <span class="status-dot" id="statusDot"></span>
+        <small id="status" role="status">読み込み中…</small>
+        <span class="status-sep"></span>
+        <span id="fpsBadge" class="mono">60 FPS</span>
+      </div>
+
+      <div id="camBox" hidden>
+        <div class="cam-head">
+          <span id="camLabel" data-i18n="cam.title">📷 顔トラッキング</span>
+          <div class="cam-actions">
+            <button id="micToggle" class="mic-btn" title="マイク音声リップシンクをオン">🎙️</button>
+            <button id="camPrivacy" class="on" title="プライバシー保護中（検出点のみ表示・クリックで映像表示）">🛡</button>
+            <button id="camSettingsBtn" data-i18n="cam.settings" data-i18n-title="cam.settingsTitle" title="トラッキング設定と感度">設定</button>
+            <button id="camCalib" data-i18n="cam.calib" data-i18n-title="cam.calibTitle" title="現在の姿勢を正面に設定">校正</button>
+            <button id="camClose" data-i18n-title="cam.closeTitle" title="カメラを閉じる">✕</button>
+          </div>
+        </div>
+        <div class="cam-view privacy" id="camView">
+          <video id="camVideo" autoplay playsinline muted></video>
+          <canvas id="camOverlay" width="320" height="240"></canvas>
+        </div>
+        <div class="cam-legend">
+          <span><i style="background:#2dd4bf"></i><em data-i18n="cam.legendFace">顔</em></span>
+          <span><i style="background:#f4b860"></i><em data-i18n="cam.legendEye">目</em></span>
+          <span><i style="background:#ff6b9d"></i><em data-i18n="cam.legendMouth">口</em></span>
+        </div>
+        <div id="camSettings" class="cam-settings" hidden>
+          <div class="cam-opt-grid">
+            <label><input id="camOptPrivacy" type="checkbox" checked> <span data-i18n="cam.optPrivacy">映像を隠す</span></label>
+            <label><input id="camOptMic" type="checkbox"> <span data-i18n="cam.optMic">音声リップシンク</span></label>
+            <label><input id="camOptZoom" type="checkbox" checked> <span data-i18n="cam.optZoom">前後ズーム</span></label>
+            <label><input id="camOptMove" type="checkbox" checked> <span data-i18n="cam.optMove">体の平行移動</span></label>
+            <label><input id="camOptExpr" type="checkbox" checked> <span data-i18n="cam.optExpr">頬膨らみ / 驚き</span></label>
+            <label><input id="camOptBlush" type="checkbox" checked> <span data-i18n="cam.optBlush">自動赤面</span></label>
+            <label><input id="camOptIdle" type="checkbox" checked> <span data-i18n="cam.optIdle">自動待機</span></label>
+            <label><input id="camOptSmooth" type="checkbox" checked> <span data-i18n="cam.optSmooth">スムージング</span></label>
+          </div>
+          <label class="cam-opt-slider">
+            <span data-i18n="cam.headGain">頭の感度</span>
+            <input id="camHeadGain" type="range" min="0.4" max="1.8" step="0.05" value="1">
+            <output id="camHeadGainOut" class="mono">1.00</output>
+          </label>
+          <label class="cam-opt-slider">
+            <span data-i18n="cam.bodyGain">体の感度</span>
+            <input id="camBodyGain" type="range" min="0" max="1.5" step="0.05" value="1">
+            <output id="camBodyGainOut" class="mono">1.00</output>
+          </label>
+          <label class="cam-opt-slider">
+            <span data-i18n="cam.blinkSens">瞬き感度</span>
+            <input id="camBlinkSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
+            <output id="camBlinkSensOut" class="mono">1.00</output>
+          </label>
+          <label class="cam-opt-slider">
+            <span data-i18n="cam.mouthSens">口の感度</span>
+            <input id="camMouthSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
+            <output id="camMouthSensOut" class="mono">1.00</output>
+          </label>
+          <label class="cam-opt-slider">
+            <span data-i18n="cam.micSens">マイク感度</span>
+            <input id="camMicSens" type="range" min="0.4" max="2.2" step="0.05" value="1">
+            <output id="camMicSensOut" class="mono">1.00</output>
+          </label>
+        </div>
+      </div>
+
+      <button id="exitZen" hidden data-i18n="stage.exitZen">プレビューを終了 (ESC)</button>
+    </div>
+
+    <div id="bottomDock">
+      <div class="timeline">
+        <div class="line">
+          <button id="play" class="primary">Ⅱ 一時停止</button>
+          <input type="range" id="seek" min="0" max="24" step=".01" value="0" data-i18n-aria="aria.time" aria-label="再生位置">
+          <output id="time" class="mono">0.00 / 24s</output>
+        </div>
+        <div class="clips-row">
+          <span class="dock-label" data-i18n="dock.clips">デモ動作</span>
+          <div id="clips">
+            <button data-start="0" data-i18n="clip.breath">呼吸</button>
+            <button data-start="4" data-i18n="clip.sway">首振り</button>
+            <button data-start="8" data-i18n="clip.shy">照れ</button>
+            <button data-start="12" data-i18n="clip.wind">風</button>
+            <button data-start="16" data-i18n="clip.talk">会話</button>
+            <button data-start="20" data-i18n="clip.happy">笑顔</button>
+          </div>
+        </div>
+        <div class="clips-row expr-row">
+          <span class="dock-label" data-i18n="dock.expr">表情プリセット</span>
+          <div id="exprBar" class="expr-strip">
+            <button data-expr="smile" data-i18n="expr.smile">微笑</button>
+            <button data-expr="happy" data-i18n="expr.happy">嬉しい</button>
+            <button data-expr="closed" data-i18n="expr.closed">閉目</button>
+            <button data-expr="wink" data-i18n="expr.wink">ウィンク</button>
+            <button data-expr="shy" data-i18n="expr.shy">照れ</button>
+            <button data-expr="surprised" data-i18n="expr.surprised">驚き</button>
+            <button data-expr="genki" data-i18n="expr.genki">元気</button>
+            <button data-expr="laugh" data-i18n="expr.laugh">爆笑</button>
+            <button data-expr="angry" data-i18n="expr.angry">怒り</button>
+            <button data-expr="sad" data-i18n="expr.sad">しょぼん</button>
+            <button data-expr="tsun" data-i18n="expr.tsun">ツン</button>
+            <button data-expr="sleepy" data-i18n="expr.sleepy">眠い</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-mode-bar">
+        <div class="mode-group">
+          <span class="dock-label" data-i18n="dock.mode">動作モード</span>
+          <div id="modeBar" class="pill-group">
+            <button id="modeIdle" class="on" data-mode="idle" data-i18n="mode.idle" data-i18n-title="mode.idleTitle" title="自然な呼吸のデフォルト待機">待機</button>
+            <button id="modeAuto" data-mode="play" data-i18n="mode.play" data-i18n-title="mode.playTitle" title="フルデモ再生">デモ</button>
+            <button id="modeMouse" data-mode="mouse" data-i18n="mode.mouse" data-i18n-title="mode.mouseTitle" title="マウス追従">マウス</button>
+            <button id="modeCamera" data-mode="camera" data-i18n="mode.camera" data-i18n-title="mode.cameraTitle" title="Webカメラ顔トラッキング">カメラ</button>
+            <button id="modeManual" data-mode="manual" data-i18n="mode.manual" data-i18n-title="mode.manualTitle" title="手動操作">手動</button>
+          </div>
+        </div>
+
+        <div class="mode-group">
+          <span class="dock-label" data-i18n="dock.view">カメラ構図</span>
+          <div class="views pill-group" id="views">
+            <button data-view="0" data-i18n="view.0">全身</button>
+            <button class="on" data-view="1" data-i18n="view.1">バスト</button>
+            <button data-view="2" data-i18n="view.2">顔</button>
+            <button data-view="3" data-i18n="view.3">頭頂</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <aside id="rightPanel">
+    <nav id="tabs">
+      <button class="on" data-tab="pose" data-i18n="tab.pose">姿勢</button>
+      <button data-tab="physics" data-i18n="tab.physics">物理</button>
+      <button data-tab="layer" data-i18n="tab.layer">レイヤー</button>
+      <button data-tab="rig" data-i18n="tab.rig">骨格</button>
+      <button data-tab="warp" data-i18n="tab.warp">9軸</button>
+    </nav>
+
+    <div class="right-scroll">
+      <section id="pose">
+        <div class="card-box">
+          <div class="xy-header">
+            <h2 data-i18n="pose.xyTitle">顔の向き (XY 軸)</h2>
+            <div class="xy-readout mono">
+              <span>X <strong id="xyReadoutX">0°</strong></span>
+              <span>Y <strong id="xyReadoutY" class="gold">0°</strong></span>
+            </div>
+          </div>
+          <div id="xyPad" data-i18n-title="pose.xyTip" title="ドラッグで顔の向きを調整、ダブルクリックで正面">
+            <div class="xy-axis-v"></div>
+            <div class="xy-axis-h"></div>
+            <span class="xy-lbl top mono" data-i18n="pose.xyUp">+30° 上向き</span>
+            <span class="xy-lbl bot mono" data-i18n="pose.xyDown">-30° 下向き</span>
+            <span class="xy-lbl lft mono">-30°</span>
+            <span class="xy-lbl rgt mono">+30°</span>
+            <div id="xyHandle"></div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="pose.paramsTitle">頭部・表情パラメーター</h2></div>
+          <div id="poses"></div>
+        </div>
+        <p data-i18n="pose.hint">XYパッドやスライダーを動かすと手動モードになります。「待機」で自然呼吸、「デモ」で一連の動作を再生します。</p>
+      </section>
+
+      <section id="physics" hidden>
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="phys.title">揺れ物設定</h2><label><input id="enabled" type="checkbox" checked> <span data-i18n="phys.enable">物理を有効化</span></label></div>
+          <select id="group" data-i18n-aria="aria.group" aria-label="物理グループ"></select>
+          <div id="params"></div>
+          <button id="resetGroup" data-i18n="phys.reset">このグループを戻す</button>
+        </div>
+        <p data-i18n="phys.hint">剛性が高いほど戻りが速く、減衰が高いほど跳ね返りが抑えられます。「風」クリップで確認できます。</p>
+      </section>
+
+      <section id="layer" hidden>
+        <div class="layer-switch pill-group">
+          <button id="alignMode" data-i18n="edit.align">正面で配置</button>
+          <button id="previewMode" data-i18n="edit.preview">プレビュー</button>
+        </div>
+        <div class="edit-actions">
+          <button id="editUndo" disabled data-i18n="edit.undo">元に戻す</button>
+          <button id="editRedo" disabled data-i18n="edit.redo">やり直す</button>
+          <span id="editStatus" role="status"></span>
+        </div>
+        <div class="card-box">
+          <div class="line">
+            <h2 data-i18n="layer.title">パーツ位置</h2>
+            <div class="layer-toggles">
+              <label><input id="visible" type="checkbox" checked> <span data-i18n="layer.visible">表示</span></label>
+              <label><input id="layerLocked" type="checkbox"> <span data-i18n="layer.locked">ロック</span></label>
+            </div>
+          </div>
+          <select id="part" data-i18n-aria="left.title" aria-label="パーツ一覧"></select>
+          <div class="layer-coordinates mono"><span data-i18n="edit.base">基準位置</span><span id="baseXY"></span></div>
+          <div id="offsets"></div>
+          <div class="layer-coordinates mono"><span data-i18n="edit.result">調整後</span><span id="resultXY"></span></div>
+          <div class="loops">
+            <button id="layerUp" data-i18n="layer.up">▲ 前へ</button>
+            <button id="layerDown" data-i18n="layer.down">▼ 後ろへ</button>
+          </div>
+          <div class="loops">
+            <button id="centerPivot" data-i18n="layer.centerPivot">中心を戻す</button>
+            <button id="resetLayerOrder" data-i18n="layer.resetOrder">順序を戻す</button>
+          </div>
+          <button id="resetLayer" data-i18n="layer.reset">このレイヤーを戻す</button>
+        </div>
+        <div id="alignmentOptions" class="card-box">
+          <div class="check-row">
+            <label><input id="layerGuides" type="checkbox" checked><span data-i18n="edit.guides">ガイド</span></label>
+            <label><input id="layerSnap" type="checkbox" checked><span data-i18n="edit.snap">スナップ</span></label>
+            <label><input id="layerOriginal" type="checkbox"><span data-i18n="edit.original">原画</span></label>
+          </div>
+          <p data-i18n="edit.hint">ドラッグ中は Shift で方向を固定、Alt でスナップを解除。キャンバス選択後に矢印キーで 1 px、Shift と併用で 10 px 移動。</p>
+        </div>
+        <p id="source"></p>
+        <p data-i18n="layer.hint">移動単位は元画像のピクセルです。左のパーツ一覧からも選択・表示切替ができます。</p>
+      </section>
+
+      <section id="rig" hidden>
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="rig.title">ボーンとメッシュ</h2><button id="resetRig" data-i18n="rig.reset">バインド初期化</button></div>
+          <div class="check-row">
+            <label><input id="bones" type="checkbox"> <span data-i18n="rig.showBones">ボーン表示</span></label>
+            <label><input id="mesh" type="checkbox"> <span data-i18n="rig.showMesh">メッシュ表示</span></label>
+          </div>
+          <select id="surface" data-i18n-aria="rig.showMesh" aria-label="メッシュ表示">
+            <option value="face" data-i18n="surf.face">顔メッシュ</option>
+            <option value="hair" data-i18n="surf.hair">生え際・髪飾り</option>
+            <option value="rear" data-i18n="surf.rear">後髪・横髪</option>
+            <option value="shadow" data-i18n="surf.shadow">前髪の影</option>
+            <option value="eyes" data-i18n="surf.eyes">目と眉</option>
+            <option value="expression" data-i18n="surf.expression">鼻と口</option>
+            <option value="neck" data-i18n="surf.neck">首パッチ</option>
+            <option value="body" data-i18n="surf.body">上半身・襟</option>
+            <option value="all" data-i18n="surf.all">全メッシュ</option>
+          </select>
+          <div class="presets" id="turns" data-i18n-aria="aria.turn" aria-label="顔の向き">
+            <button id="upLeftTurn" data-i18n="dir.upLeft">↖ 左上</button><button id="upTurn" data-i18n="dir.up">↑ 上</button><button id="upRightTurn" data-i18n="dir.upRight">↗ 右上</button>
+            <button id="leftTurn" data-i18n="dir.left">← 左</button><button id="centerTurn" data-i18n="dir.center">正面</button><button id="rightTurn" data-i18n="dir.right">右 →</button>
+            <button id="downLeftTurn" data-i18n="dir.downLeft">↙ 左下</button><button id="downTurn" data-i18n="dir.down">↓ 下</button><button id="downRightTurn" data-i18n="dir.downRight">↘ 右下</button>
+          </div>
+          <div class="loops"><button id="sweep" class="primary">▶ 左右確認</button><button id="tour">▶ 8方向ツアー</button></div>
+          <div class="loops"><button id="nod" class="primary">▶ 上向き確認</button><button id="jawCompare">顎補正をオフ</button></div>
+          <div id="jawControls"></div>
+          <p data-i18n="rig.crownHint">上向き時に「後髪カバー」を 1 にすると分け目が締まり、0 に近づけると後髪が多く見えます。</p>
+          <div id="binding"></div>
+        </div>
+        <p data-i18n="rig.hint">方向は画面基準（各軸 ±30°）。補助線はエディター内のみ表示されます。</p>
+      </section>
+
+      <section id="warp" hidden>
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="warp.title">9軸ワープデフォーマー</h2><label><input id="showWarp" type="checkbox" checked> <span data-i18n="warp.showGrid">格子を表示</span></label></div>
+          <select id="warpTarget" data-i18n-aria="warp.title" aria-label="9軸ワープデフォーマー"></select>
+          <div class="presets" id="warpKeys" data-i18n-aria="aria.keys" aria-label="ワープの方向">
+            <button id="upLeftWarp" data-i18n="dir.upLeft">↖ 左上</button><button id="upWarp" data-i18n="dir.up">↑ 上</button><button id="upRightWarp" data-i18n="dir.upRight">↗ 右上</button>
+            <button id="leftWarp" data-i18n="dir.left">← 左</button><button id="centerWarp" data-i18n="dir.center">正面</button><button id="rightWarp" data-i18n="dir.right">右 →</button>
+            <button id="downLeftWarp" data-i18n="dir.downLeft">↙ 左下</button><button id="downWarp" data-i18n="dir.down">↓ 下</button><button id="downRightWarp" data-i18n="dir.downRight">↘ 右下</button>
+          </div>
+          <div class="loops"><button id="warpMirror" class="primary" data-i18n="warp.mirror">左右ミラー</button><button id="warpCorners" data-i18n="warp.corners">四隅を自動合成</button></div>
+          <div class="loops"><button id="warpResetKey" data-i18n="warp.resetKey">この方向を戻す</button><button id="warpResetAll" data-i18n="warp.resetAll">デフォーマー初期化</button></div>
+        </div>
+        <p id="warpHint" data-i18n="warp.hint">上の9方向を選び、キャンバス上の3×3制御点をドラッグして造形できます。保存JSONに含まれます。</p>
+      </section>
+    </div>
+  </aside>
+</main>
+
+
+<section id="filesPage" class="files-page" hidden data-i18n-aria="files.title" aria-label="キャラクター選択・ファイル入出力">
+  <div class="files-shell">
+    <div class="files-header">
+      <div class="files-header-left">
+        <button id="filesBackBtn" class="files-back" data-i18n="files.back">← スタジオに戻る</button>
+        <div>
+          <h2 data-i18n="files.title">キャラクター選択・ファイル入出力</h2>
+          <p id="filesSubtitle" class="files-sub" data-i18n="files.subtitle">読み込んだ PSD キャラクターはブラウザのローカルストレージ（IndexedDB）に保存され、いつでも切り替えられます。</p>
+        </div>
+      </div>
+      <div class="files-storage-chip mono">
+        <span data-i18n="files.storageLabel">ブラウザ保存容量：</span>
+        <strong id="storageSummary">カスタムキャラクター 0 体 · 0.0 MB</strong>
+      </div>
+    </div>
+
+    <div id="filesFeedback" class="files-feedback" hidden role="status"></div>
+
+    <button id="retryImport" hidden data-i18n="files.retry">保存を再試行</button>
+    <div class="files-layout">
+      <div class="files-chars-col">
+        <div class="files-sec-head">
+          <h3 data-i18n="files.charsTitle">キャラクター一覧</h3>
+          <span id="charCountBadge" class="count-badge mono">1</span>
+        </div>
+        <div id="charGrid" class="char-grid"></div>
+      </div>
+
+      <div class="files-io-col">
+        <div class="files-card">
+          <h3 data-i18n="files.importTitle">新規キャラクター読込（PSD）</h3>
+          <p id="importHint" class="files-card-desc" data-i18n="files.importHint">GIMP（ファイル → 名前を付けてエクスポート .psd）・Photoshop・CSP に対応。内蔵の 伏見アイコ(Aiko) を変更せず新規保存します。</p>
+          <input id="newCharName" type="text" data-i18n-placeholder="files.namePlaceholder" placeholder="新しいキャラクター名（空欄ならファイル名）" data-i18n-aria="aria.name" aria-label="新しいキャラクター名">
+          <div id="psdDropZone" class="drop-zone">
+            <p data-i18n="files.dropHint">ここに .psd をドロップ、または下のボタンから選択</p>
+            <button id="importPsd" class="primary" data-i18n="top.importPsd" data-i18n-title="top.importPsdTitle">PSD ファイルを選択して読込</button>
+            <input type="file" hidden id="psdFile" accept=".psd,.xcf">
+            <input type="file" hidden id="updateCharPsdFile" accept=".psd,.xcf">
+          </div>
+        </div>
+
+        <div class="files-card">
+          <h3 data-i18n="files.exportTitle">書き出し・設定ファイル</h3>
+          <p class="files-card-desc" data-i18n="files.exportDesc">現在選択中のキャラクターを PSD や PNG で書き出し、リグ・物理設定 JSON を保存・読み込みできます。</p>
+          <div class="files-active-row">
+            <span data-i18n="files.activeLabel">使用中：</span>
+            <strong id="exportActiveName">伏見アイコ(Aiko)</strong>
+          </div>
+          <div class="files-btn-grid">
+            <button id="exportPsd" class="primary" data-i18n="top.exportPsd" data-i18n-title="top.exportPsdTitle">レイヤー PSD を書き出し</button>
+            <button id="exportPngPage" data-i18n="top.png">PNG出力 ↓</button>
+            <button id="save" data-i18n="top.save">設定 JSON を保存</button>
+            <button id="load" data-i18n="top.load">設定 JSON を読込</button>
+            <button id="backupProject" data-i18n="edit.backup">プロジェクト保存</button>
+            <button id="restoreProject" data-i18n="edit.restore">新規キャラに復元</button>
+            <input type="file" hidden id="projectFile" accept=".json">
+            <input type="file" hidden id="file" accept=".json">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<div id="settingsModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="settings-dialog">
+    <div class="settings-head">
+      <h2 id="settingsTitle" data-i18n="settings.title">表示設定</h2>
+      <button id="settingsClose" class="icon-btn" data-i18n-aria="settings.close" aria-label="完了">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-group">
+        <div class="settings-label" data-i18n="settings.theme">外観テーマ</div>
+        <div id="themeCards" class="theme-cards">
+          <button class="theme-card on" data-theme-opt="auto">
+            <span class="theme-preview auto"><i></i><i></i></span>
+            <span data-i18n="settings.themeAuto">自動</span>
+          </button>
+          <button class="theme-card" data-theme-opt="dark">
+            <span class="theme-preview dark"><i></i><i></i></span>
+            <span data-i18n="settings.themeDark">桜夜ダーク</span>
+          </button>
+          <button class="theme-card" data-theme-opt="light">
+            <span class="theme-preview light"><i></i><i></i></span>
+            <span data-i18n="settings.themeLight">桜雪ライト</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-label" data-i18n="settings.accent">アクセントカラー</div>
+        <div id="accentGrid" class="accent-grid">
+          <button class="accent-chip on" data-accent="sakura"><i style="background:#d94673"></i><span data-i18n="settings.accent.sakura">さくら</span></button>
+          <button class="accent-chip" data-accent="sky"><i style="background:#38bdf8"></i><span data-i18n="settings.accent.sky">スカイ</span></button>
+          <button class="accent-chip" data-accent="violet"><i style="background:#a78bfa"></i><span data-i18n="settings.accent.violet">すみれ</span></button>
+          <button class="accent-chip" data-accent="mint"><i style="background:#2dd4bf"></i><span data-i18n="settings.accent.mint">ミント</span></button>
+          <button class="accent-chip" data-accent="amber"><i style="background:#f59e0b"></i><span data-i18n="settings.accent.amber">アンバー</span></button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-label" data-i18n="settings.lang">表示言語</div>
+        <select id="langSelect" data-i18n-aria="settings.lang" aria-label="表示言語">
+          <option value="ja">日本語</option>
+          <option value="en">English</option>
+          <option value="zh-TW">Chinese (Traditional)</option>
+          <option value="zh-CN">Chinese (Simplified)</option>
+          <option value="auto" data-i18n="settings.langAuto">Auto · システム言語に従う</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-foot">
+      <button id="settingsDone" class="primary" data-i18n="settings.close">完了</button>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="model">MODEL_DATA</script>
+<script>/*PROGRAM*/</script>
+</body>
+</html>

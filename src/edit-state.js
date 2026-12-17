@@ -1,0 +1,144 @@
+import { readSettings } from './motion.js';
+import { defaults } from './skeleton.js';
+import { emptyWarps } from './warp.js';
+
+export function initialEdits(doc) {
+  return {
+    layers: {},
+    groups: structuredClone(doc.groups),
+    rig: { ...defaults },
+    warps: emptyWarps(),
+  };
+}
+
+export function settingsFile(doc, state) {
+  return { format: 'mochi-project/1', id: doc.id, ...state };
+}
+
+// Keep the small editable settings separate from the immutable Aiko artwork
+// and the large PSD textures. Never serialize image data into undo history.
+export function createEditStore(doc) {
+  const memory = new Map();
+  const key = (id) => 'mochi-edits-v1:' + doc.id + ':' + id;
+
+  function load(id) {
+    let raw = memory.get(id);
+    if (!raw) {
+      try {
+        raw = globalThis.localStorage?.getItem(key(id));
+      } catch {}
+    }
+    if (!raw) return initialEdits(doc);
+    return { ...initialEdits(doc), ...readSettings(doc, raw) };
+  }
+
+  function save(id, state, persistent = true) {
+    const raw = JSON.stringify(settingsFile(doc, state));
+    memory.set(id, raw);
+    if (!persistent) return false;
+    try {
+      globalThis.localStorage.setItem(key(id), raw);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function remove(id) {
+    memory.delete(id);
+    try {
+      globalThis.localStorage?.removeItem(key(id));
+    } catch {}
+  }
+  return { load, save, remove };
+}
+
+export class EditHistory {
+  constructor(state) {
+    this.entries = [JSON.stringify(state)];
+    this.index = 0;
+  }
+  get canUndo() {
+    return this.index > 0;
+  }
+  get canRedo() {
+    return this.index < this.entries.length - 1;
+  }
+
+  record(state, gesture) {
+    const snapshot = JSON.stringify(state);
+    if (snapshot === this.entries[this.index]) return false;
+    if (gesture && gesture === this.gesture) {
+      this.entries[this.index] = snapshot;
+      return true;
+    }
+    this.gesture = gesture;
+    this.entries.splice(this.index + 1);
+    this.entries.push(snapshot);
+    if (this.entries.length > 101) this.entries.shift();
+    this.index = this.entries.length - 1;
+    return true;
+  }
+
+  move(direction) {
+    const snapshot = this.entries[this.index + direction];
+    if (!snapshot) return null;
+    this.gesture = null;
+    this.index += direction;
+    return JSON.parse(snapshot);
+  }
+}
+
+// Store unshifted layer rectangles alongside (never baked into) the offsets.
+export function projectFile(doc, name, state) {
+  return {
+    format: 'mochi-character/1',
+    name,
+    settings: settingsFile(doc, state),
+    parts: doc.parts.map(({ id, x, y, width, height, url }) => ({
+      id,
+      x,
+      y,
+      width,
+      height,
+      url,
+    })),
+  };
+}
+
+export function readProject(doc, raw) {
+  const project = JSON.parse(raw);
+  if (
+    project?.format !== 'mochi-character/1' ||
+    !Array.isArray(project.parts) ||
+    project.parts.length !== doc.parts.length ||
+    typeof project.name !== 'string' ||
+    !project.name.trim()
+  )
+    throw Error('edit.invalid');
+  const ids = new Set(doc.parts.map((p) => p.id));
+  for (const { id, x, y, width, height, url } of project.parts) {
+    if (
+      !ids.delete(id) ||
+      ![x, y, width, height].every(Number.isInteger) ||
+      x < 0 ||
+      y < 0 ||
+      width <= 0 ||
+      height <= 0 ||
+      x + width > doc.w ||
+      y + height > doc.h ||
+      typeof url !== 'string' ||
+      !url.startsWith('data:image/png;base64,iVBORw0KGgo')
+    )
+      throw Error('error.layer');
+  }
+  return {
+    name: project.name.trim(),
+    updates: project.parts,
+    unmatched: [],
+    state: {
+      ...initialEdits(doc),
+      ...readSettings(doc, JSON.stringify(project.settings)),
+    },
+  };
+}

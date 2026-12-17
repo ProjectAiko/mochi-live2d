@@ -1,0 +1,11 @@
+[
+ {"id":"upLeft","yaw":-30,"pitch":30,"crown":[-16,-6],"eye":[-30,-30],"nose":[-45,-32],"mouth":[-39,-31],"chin":[-37,-17],"edge":[-15,-16],"slant":-3.3,"fringe":[-15,-21],"earTilt":-0.039,"spread":-0.028,"shoulder":-18},
+ {"id":"up","yaw":0,"pitch":30,"crown":[0,-6],"eye":[0,-34],"nose":[0,-36],"mouth":[0,-37],"chin":[0,-20],"edge":[0,-18],"slant":0,"fringe":[0,-25],"earTilt":0,"spread":-0.032,"shoulder":0},
+ {"id":"upRight","yaw":30,"pitch":30,"crown":[16,-6],"eye":[30,-30],"nose":[45,-32],"mouth":[39,-31],"chin":[37,-17],"edge":[15,-16],"slant":3.3,"fringe":[15,-21],"earTilt":0.039,"spread":-0.028,"shoulder":18},
+ {"id":"left","yaw":-30,"pitch":0,"crown":[-15,0],"eye":[-32,0],"nose":[-46,1],"mouth":[-37,2],"chin":[-35,1],"edge":[-17,0],"slant":-0.5,"fringe":[-17,0],"earTilt":-0.035,"spread":0,"shoulder":-15},
+ {"id":"center","yaw":0,"pitch":0,"crown":[0,0],"eye":[0,0],"nose":[0,0],"mouth":[0,0],"chin":[0,0],"edge":[0,0],"slant":0,"fringe":[0,0],"earTilt":0,"spread":0,"shoulder":0},
+ {"id":"right","yaw":30,"pitch":0,"crown":[15,0],"eye":[32,0],"nose":[46,1],"mouth":[37,2],"chin":[35,1],"edge":[17,0],"slant":0.5,"fringe":[17,0],"earTilt":0.035,"spread":0,"shoulder":15},
+ {"id":"downLeft","yaw":-30,"pitch":-30,"crown":[-14,5],"eye":[-30,31],"nose":[-43,33],"mouth":[-35,27],"chin":[-33,24],"edge":[-15,14],"slant":1.8,"fringe":[-15,24],"earTilt":-0.024,"spread":0.084,"shoulder":-14},
+ {"id":"down","yaw":0,"pitch":-30,"crown":[0,5],"eye":[0,36],"nose":[0,39],"mouth":[0,34],"chin":[0,30],"edge":[0,17],"slant":0,"fringe":[0,27],"earTilt":0,"spread":0.095,"shoulder":0},
+ {"id":"downRight","yaw":30,"pitch":-30,"crown":[14,5],"eye":[30,31],"nose":[43,33],"mouth":[35,27],"chin":[33,24],"edge":[15,14],"slant":-1.8,"fringe":[15,24],"earTilt":0.024,"spread":0.084,"shoulder":14}
+]

@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { initializeCanvas, readPsd } from 'ag-psd';
+import {
+  Dynamics,
+  neutral,
+  mouth,
+  performancePose,
+  readSettings,
+  LIFT_LIMIT,
+} from '../src/motion.js';
+import { createRenderer } from '../src/render.js';
+const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+const textures = Object.fromEntries(
+  await Promise.all(
+    doc.parts.map(async (p) => [
+      p.id,
+      await loadImage(Buffer.from(p.url.split(',')[1], 'base64')),
+    ]),
+  ),
+);
+const render = createRenderer(doc, textures, createCanvas);
+const at = (img, x, y) =>
+  img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 4);
+function eyes(img) {
+  const [r, g, b, a] = at(img, 810, 420),
+    [r2, g2, b2, a2] = at(img, 930, 420);
+  assert.ok(r > g + 70 && r > b + 70 && a === 255, 'red iris');
+  assert.ok(b2 > r2 + 70 && b2 > g2 && a2 === 255, 'blue iris');
+}
+test('Parts are unique, calibrated and within the original canvas', () => {
+  assert.equal(doc.parts.length, 46);
+  assert.equal(Object.keys(textures).length, 46);
+  for (const p of doc.parts) {
+    assert.ok(
+      p.x >= 0 && p.y >= 0 && p.x + p.width <= doc.w && p.y + p.height <= doc.h,
+    );
+    assert.deepEqual(
+      [p.width, p.height],
+      [textures[p.id].width, textures[p.id].height],
+    );
+  }
+  assert.deepEqual(
+    doc.parts.filter((p) => p.edited).map((p) => p.id),
+    ['back', 'tongue'],
+  );
+});
+test('PSD has clipping bases, sleeves behind thighs and both eye colors', () => {
+  initializeCanvas(createCanvas);
+  const psd = readPsd(readFileSync('dist/Mochi.psd'), { useImageData: true });
+  assert.deepEqual(
+    [psd.width, psd.height, psd.children.length],
+    [1750, 2336, 46],
+  );
+  const ids = psd.children.map((p) => p.name.split(' ')[0]);
+  for (const side of ['L', 'R'])
+    assert.ok(ids.indexOf('arm' + side) < ids.indexOf('thigh' + side));
+  let base;
+  for (const [i, layer] of psd.children.entries()) {
+    const p = doc.parts.find((p) => p.id === ids[i]);
+    if (!layer.clipping) base = p.id;
+    assert.equal(p.mask, layer.clipping ? base : null);
+    assert.equal(layer.hidden, p.hidden);
+    assert.ok(layer.imageData.data.length);
+  }
+  eyes(psd.imageData);
+});
+test('Renderer preserves irises and respects visibility and mouth clipping', () => {
+  const c = createCanvas(doc.w, doc.h).getContext('2d'),
+    motion = new Dynamics().positions();
+  function draw(pose, layers) {
+    c.clearRect(0, 0, doc.w, doc.h);
+    render(c, { ...neutral, ...pose }, motion, layers);
+    return c.getImageData(0, 0, doc.w, doc.h);
+  }
+  const still = draw({});
+  eyes(still);
+  assert.equal(at(still, 0, 0)[3], 0);
+  const noIris = draw({}, { irisR: { visible: false } });
+  assert.ok(at(noIris, 810, 420)[1] > 200);
+  const open = draw({ open: 1 }),
+    empty = draw(
+      { open: 1 },
+      { tongue: { visible: false }, teeth: { visible: false } },
+    );
+  let changed = 0;
+  for (let y = 445; y < 530; y++)
+    for (let x = 830; x < 920; x++) {
+      if (at(open, x, y).some((v, k) => v !== at(empty, x, y)[k])) {
+        changed++;
+        assert.ok(x >= 850 && x < 900 && y >= 466 && y < 496);
+      }
+    }
+  assert.ok(changed > 40);
+});
+test('Three mouth weights add up to one, round requires an open mouth', () => {
+  assert.deepEqual(mouth({ ...neutral, round: 1 }), [1, 0, 0]);
+  for (let i = 0; i <= 100; i++) {
+    const mix = mouth({ ...neutral, round: i / 100, open: i / 100 });
+    assert.ok(mix.every((v) => v >= 0 && v <= 1));
+    assert.ok(Math.abs(mix.reduce((x, y) => x + y) - 1) < 1e-8);
+  }
+});
+test('Nodding swings the hair vertically, a pure turn does not, and both reset', () => {
+  const dyn = new Dynamics(),
+    peak = {};
+  for (let i = 0; i <= 240; i++) {
+    const pitch = 30 * Math.sin((Math.PI * i) / 60);
+    const { lift } = dyn.step({ ...neutral, pitch }, doc.groups, 1 / 60);
+    for (const [key, chain] of Object.entries(lift)) {
+      assert.equal(chain[0], 0);
+      assert.ok(chain.every((v) => Math.abs(v) <= LIFT_LIMIT));
+      peak[key] = Math.max(peak[key] || 0, Math.abs(chain[3]));
+    }
+  }
+  assert.deepEqual(Object.keys(peak).sort(), [
+    'back',
+    'bangs',
+    'bust',
+    'sideL',
+    'sideR',
+  ]);
+  assert.ok(Object.values(peak).every((v) => v > 1.5));
+  // Looking up leaves the tips behind, below their rest position.
+  const up = new Dynamics();
+  let lift;
+  for (let i = 0; i < 12; i++)
+    lift = up.step({ ...neutral, pitch: i * 2 }, doc.groups, 1 / 60).lift;
+  assert.ok(lift.back[3] > 0);
+  const turn = new Dynamics();
+  for (let i = 0; i <= 120; i++) {
+    const out = turn.step(
+      { ...neutral, yaw: 30 * Math.sin((Math.PI * i) / 60) },
+      doc.groups,
+      1 / 60,
+    );
+    assert.ok(Object.values(out.lift).every((c) => c.every((v) => v === 0)));
+  }
+  assert.deepEqual(
+    dyn.step(neutral, doc.groups, 1),
+    new Dynamics().positions(),
+  );
+});
+test('All eight groups move with fixed roots, stay bounded and reset after a long pause', () => {
+  const dyn = new Dynamics(),
+    active = new Set();
+  for (let i = 0; i < 960; i++) {
+    const p = dyn.step(performancePose(i / 60), doc.groups, 1 / 60);
+    for (const key of Object.keys(doc.groups)) {
+      const chain = p[key];
+      assert.equal(chain[0], 0);
+      assert.ok(chain.every((v) => Math.abs(v) <= 95));
+      if (Math.abs(chain[3]) > 1) active.add(key);
+    }
+  }
+  assert.equal(active.size, 8);
+  assert.deepEqual(
+    dyn.step(neutral, doc.groups, 1),
+    new Dynamics().positions(),
+  );
+  assert.deepEqual(
+    dyn.step(neutral, doc.groups, 0.1, false),
+    new Dynamics().positions(),
+  );
+});
+test('Settings round trip and reject foreign or invalid data', () => {
+  const data = {
+    format: 'mochi-project/1',
+    id: doc.id,
+    groups: structuredClone(doc.groups),
+    layers: { armR: { visible: false, x: -10, y: 6 } },
+  };
+  const read = () => readSettings(doc, JSON.stringify(data));
+  assert.deepEqual(read(), { groups: data.groups, layers: data.layers });
+  data.layers.armR.x = 200;
+  assert.throws(read);
+  data.layers.armR.x = 0;
+  data.id = 'other';
+  assert.throws(read);
+  data.id = doc.id;
+  data.groups.tail[1] = 0;
+  assert.throws(read);
+});

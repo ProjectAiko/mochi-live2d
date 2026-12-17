@@ -1,0 +1,22 @@
+{
+  "name": "mochi-live2d-project",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node --test test/*.test.js",
+    "preview": "node tools/preview.js",
+    "check": "npm run build && npm test && npm run preview && npm run turns",
+    "turns": "node tools/turns.js"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "ag-psd": "31.0.3",
+    "esbuild": "0.25.12",
+    "prettier": "3.6.2"
+  }
+}

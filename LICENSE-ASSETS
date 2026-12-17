@@ -1,0 +1,43 @@
+# Character Artwork & Media Assets License (All Rights Reserved)
+
+Copyright (c) 2026 ProjectAiko. All Rights Reserved.
+
+This license governs all character artwork, illustrations, layered textures, rig data, and preview media included in Mochi Live2D Studio, specifically:
+
+- `assets/mochi/` (all PNG layers, corrections, rig and head-turn data for the character **伏見アイコ(Aiko)**)
+- `docs/media/` (screenshots, GIFs, and demo videos depicting **伏見アイコ(Aiko)**)
+- Any generated files containing 伏見アイコ(Aiko)'s artwork (including `dist/Mochi.psd`, `dist/mochi.model.json`, and embedded textures inside `dist/index.html`)
+
+## Permitted Use
+
+You may view, download, and load these files **solely** for the purpose of:
+
+1. Building, running, and testing Mochi Live2D Studio locally (`npm run build`, `npm test`, local preview).
+2. Trying out the official Mochi Live2D Studio online demo.
+
+## Prohibited Use
+
+Without prior written permission from the copyright holder, you may **NOT**:
+
+- Use the character **伏見アイコ(Aiko)** or any of her artwork layers as your own VTuber avatar, streaming persona, or in other software, games, or projects.
+- Redistribute, resell, sublicense, or publish the artwork layers or derived character packages separately.
+- Use the artwork for commercial purposes.
+- Use the artwork for AI / machine learning training or dataset scraping.
+
+---
+
+### 日本語（参考訳）
+
+本リポジトリに含まれるキャラクター「伏見アイコ(Aiko)」のイラスト・パーツ画像・リグ設定・プレビュー素材（`assets/mochi/`、`docs/media/` およびこれらを含むビルド生成物）の著作権はすべて権利者に帰属します（All Rights Reserved）。
+
+- **許可される範囲**：Mochi Live2D Studio 本体のビルド、動作確認、テスト、および公式デモの試用のみ。
+- **禁止事項**：権利者の書面による事前の許諾なく、別プロジェクトや配信・VTuber 活動での使用、再配布、商用利用、AI 学習用データとしての利用を行うことはできません。
+
+---
+
+### 繁體中文（參考譯文）
+
+本專案內附角色「伏見アイコ(Aiko)」之立繪、分層圖檔、骨架設定與預覽媒體素材（包含 `assets/mochi/`、`docs/media/` 及含其圖像之建置產出物）均由著作權人保留所有權利（All Rights Reserved），不適用程式碼之 GPL-3.0 開源授權。
+
+- **允許範圍**：僅限於本機建置、執行、測試 Mochi Live2D Studio，或體驗官方線上展示時載入使用。
+- **禁止事項**：未經著作權人事先書面許可，不得將 伏見アイコ(Aiko) 角色或任一圖層用於其他專案、直播／VTuber 形象、再散佈、商業用途，或作為 AI／機器學習訓練資料。

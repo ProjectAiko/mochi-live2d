@@ -1,0 +1,19 @@
+# License
+
+Mochi Live2D Studio uses a split license separating **source code** from **character artwork and media assets**.
+
+## Source Code — GNU GPL v3.0
+
+All source code, build scripts, tests, and workflows in this repository (including `src/`, `tools/`, `test/`, `.github/`, and `package.json`) are licensed under the **GNU General Public License v3.0 (GPL-3.0)**.
+
+See [`LICENSE-CODE`](./LICENSE-CODE) for the full text.
+
+> Note: Models, PSD files, settings, images, and videos that **you** create using your own artwork in Mochi Live2D Studio remain your own property and are not covered by GPL-3.0.
+
+## Character Artwork & Media Assets — All Rights Reserved
+
+Copyright (c) 2026 ProjectAiko. All Rights Reserved.
+
+The included sample character **伏見アイコ(Aiko)** and all related artwork, layered images, rig/calibration data, preview media, and derived outputs containing 伏見アイコ(Aiko)'s artwork (including `assets/mochi/`, `docs/media/`, and generated `dist/Mochi.psd` or embedded character textures in `dist/index.html`) are **NOT** open source and are **excluded** from the GPL-3.0 license.
+
+See [`LICENSE-ASSETS`](./LICENSE-ASSETS) for permitted and prohibited uses.

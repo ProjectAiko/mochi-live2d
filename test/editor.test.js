@@ -1,0 +1,522 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { createCanvas, Image } from '@napi-rs/canvas';
+import { initializeCanvas, readPsd, writePsd } from 'ag-psd';
+
+// Exercise the shipped bundle with native Canvas and just the DOM calls the editor needs.
+async function openEditor(globals = {}) {
+  const html = readFileSync('dist/index.html', 'utf8');
+  assert.doesNotMatch(
+    html,
+    /MODEL_DATA|\/\*PROGRAM\*\/|<script[^>]+src=|<link[^>]+href=/,
+  );
+  const elements = {},
+    downloads = [];
+  class Element {
+    children = [];
+    classList = { toggle() {} };
+    append(...items) {
+      this.children.push(...items);
+    }
+    add(item) {
+      this.value ??= item.value;
+      this.append(item);
+    }
+    click() {
+      downloads.push(this.href);
+    }
+  }
+  for (const [, id] of html.matchAll(/id="([^"]+)"/g))
+    elements[id] = new Element();
+  for (const [id, key] of [
+    ['views', 'view'],
+    ['clips', 'start'],
+    ['tabs', 'tab'],
+  ]) {
+    for (const [, value] of html.matchAll(
+      new RegExp('data-' + key + '="([^"]+)"', 'g'),
+    ))
+      elements[id].append(
+        Object.assign(new Element(), { dataset: { [key]: value } }),
+      );
+  }
+  elements.model.textContent = html.match(/id="model">([^<]+)<\/script>/)[1];
+  elements.enabled.checked = true;
+  elements.screen = Object.assign(createCanvas(640, 640), {
+    clientWidth: 640,
+    clientHeight: 640,
+  });
+  const document = {
+    getElementById: (id) => elements[id],
+    createElement: (tag) => {
+      if (tag !== 'canvas') return new Element();
+      const canvas = createCanvas(1, 1);
+      canvas.toBlob = (fn) => fn(new Blob([canvas.toBuffer('image/png')]));
+      return canvas;
+    },
+  };
+  let tick, ready, fail;
+  const started = new Promise((resolve, reject) => {
+    ready = resolve;
+    fail = reject;
+  });
+  runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1], {
+    document,
+    structuredClone,
+    Blob,
+    devicePixelRatio: 1,
+    Image,
+    console: { error: fail },
+    Option: class {
+      constructor(name, value) {
+        this.value = value;
+      }
+    },
+    ResizeObserver: class {
+      observe() {}
+    },
+    requestAnimationFrame: (fn) => {
+      tick = fn;
+      ready();
+    },
+    URL: { createObjectURL: (b) => b },
+    setTimeout: () => {},
+    ...globals,
+  });
+  await started;
+  return { elements, downloads, tick: (time) => tick(time) };
+}
+
+test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores settings', async () => {
+  const { elements, downloads, tick } = await openEditor();
+  tick(0);
+  tick(32);
+  assert.match(elements.status.textContent, /待機中/);
+  assert.ok(
+    elements.screen.getContext('2d').getImageData(320, 110, 1, 1).data[3] > 0,
+  );
+  elements.modeAuto.onclick();
+  assert.match(elements.status.textContent, /デモ再生/);
+  elements.play.onclick();
+  assert.match(elements.status.textContent, /一時停止/);
+  elements.seek.oninput({ target: { value: 4.8 } });
+  tick(64);
+  assert.equal(elements.time.textContent, '4.80 / 24s');
+  elements.views.children[2].onclick();
+  elements.tabs.children[1].onclick();
+  assert.ok(elements.pose.hidden && !elements.physics.hidden);
+  elements.group.value = 'tail';
+  elements.group.onchange();
+  const set = (ctrl, value) => {
+    const input = ctrl.children[1];
+    input.value = value;
+    input.oninput();
+  };
+  set(elements.params.children[0], 1.7);
+  set(elements.poses.children[0], -20);
+  tick(96);
+  assert.match(elements.status.textContent, /手動操作/);
+  set(elements.offsets.children[0], 23);
+
+  elements.tabs.children[3].onclick();
+  assert.ok(!elements.rig.hidden);
+  elements.leftTurn.onclick();
+  assert.equal(+elements.poses.children[0].children[1].value, -30);
+  elements.bones.checked = true;
+  elements.surface.value = 'all';
+  elements.surface.onchange();
+  elements.bones.onchange();
+  set(elements.binding.children[0], 1.17);
+  tick(132);
+  assert.equal(elements.mesh.checked, true);
+  elements.rightTurn.onclick();
+  assert.equal(+elements.poses.children[0].children[1].value, 30);
+  elements.upRightTurn.onclick();
+  assert.equal(+elements.poses.children[1].children[1].value, 30);
+  elements.downLeftTurn.onclick();
+  assert.equal(+elements.poses.children[0].children[1].value, -30);
+  assert.equal(+elements.poses.children[1].children[1].value, -30);
+  elements.enabled.onchange();
+  assert.equal(+elements.poses.children[1].children[1].value, -30);
+
+  assert.equal(elements.views.children[3].dataset.view, '3');
+  elements.views.children[3].onclick();
+  elements.centerTurn.onclick();
+  tick(138);
+  const head = elements.screen.getContext('2d');
+  // Only the crown camera puts the space between the ears at this
+  // row, with the hair part itself near the centre of the viewport.
+  const crownAlpha = () =>
+    [205, 320].map((y) => head.getImageData(320, y, 1, 1).data[3]);
+  assert.deepEqual(crownAlpha(), [0, 255]);
+  elements.sweep.onclick();
+  tick(140);
+  assert.deepEqual(crownAlpha(), [0, 255]);
+  assert.equal(+elements.seek.max, 6);
+  assert.match(elements.status.textContent, /左右確認/);
+  for (const [seconds, yaw] of [
+    [1.5, -30],
+    [3, 0],
+    [4.5, 30],
+  ]) {
+    elements.seek.oninput({ target: { value: seconds } });
+    assert.equal(+elements.poses.children[0].children[1].value, yaw);
+    assert.equal(+elements.poses.children[1].children[1].value, 0);
+  }
+  elements.surface.value = 'hair';
+  elements.surface.onchange();
+  tick(150);
+  elements.surface.value = 'rear';
+  elements.surface.onchange();
+  elements.views.children[1].onclick();
+  set(elements.binding.children[1], 0.88);
+  set(elements.binding.children[2], 0.67);
+  tick(159);
+  elements.tour.onclick();
+  tick(164);
+  assert.match(elements.status.textContent, /8方向ツアー/);
+  assert.equal(+elements.seek.max, 10);
+  elements.seek.oninput({ target: { value: 4 } });
+  assert.equal(+elements.poses.children[0].children[1].value, 30);
+  assert.equal(+elements.poses.children[1].children[1].value, 30);
+  elements.clips.children[0].onclick();
+  assert.equal(+elements.seek.max, 24);
+  elements.save.onclick();
+  const data = JSON.parse(await downloads[0].text());
+  assert.equal(data.rig.rear, 0.88);
+  assert.equal(data.rig.shade, 0.67);
+  assert.equal(data.layers.flower.x, 23);
+  assert.equal(data.groups.tail[0], 1.7);
+
+  assert.equal(data.rig.depth, 1.17);
+  elements.resetRig.onclick();
+  assert.equal(+elements.binding.children[0].children[1].value, 1);
+  elements.resetLayer.onclick();
+  elements.resetGroup.onclick();
+  await elements.file.onchange({ target: { files: downloads } });
+  assert.equal(+elements.offsets.children[0].children[1].value, 23);
+  assert.equal(+elements.params.children[0].children[1].value, 1.7);
+
+  assert.equal(+elements.binding.children[0].children[1].value, 1.17);
+  elements.png.onclick();
+  assert.ok(downloads[1].size > 100000);
+
+  elements.showWarp.checked = true;
+  elements.tabs.children.find((b) => b.dataset.tab === 'warp').onclick();
+  elements.centerWarp.onclick();
+  tick(180);
+  const screen = elements.screen;
+  screen.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  // Head center in the face camera. Drag again from its new screen location.
+  const pointer = (x) => ({
+    pointerId: 1, button: 0, clientX: 320 + x * (628 / 665),
+    clientY: 12 + 365 * (628 / 665),
+  });
+  screen.onpointerdown(pointer(0));
+  screen.onpointermove(pointer(40));
+  screen.onpointerup(pointer(40));
+  tick(200);
+  screen.onpointerdown(pointer(40));
+  screen.onpointermove(pointer(50));
+  screen.onpointercancel(pointer(50));
+  screen.onpointermove(pointer(100));
+  elements.save.onclick();
+  const dragged = JSON.parse(await downloads[2].text());
+  assert.deepEqual(dragged.warps.head.center[4], [50, 0]);
+  elements.tabs.children[3].onclick();
+  elements.upTurn.onclick();
+  tick(228);
+  assert.equal(elements.rig.hidden, false);
+  assert.equal(+elements.poses.children[1].children[1].value, 30);
+  const [lift, paint, cover] = elements.jawControls.children;
+  set(lift, 0.67);
+  set(paint, 0.42);
+  set(cover, 0.71);
+  elements.jawCompare.onclick();
+  tick(245);
+  assert.equal(+lift.children[1].value, 0);
+  elements.jawCompare.onclick();
+  assert.equal(+lift.children[1].value, 0.67);
+  elements.nod.onclick();
+  assert.equal(+elements.seek.max, 10);
+  for (const [time, yaw] of [[3.4, -30], [5.6, 30], [7.5, 0]]) {
+    elements.seek.oninput({target: {value: time}});
+    tick(250 + time * 1000);
+    assert.equal(+elements.poses.children[0].children[1].value, yaw);
+    assert.equal(+elements.poses.children[1].children[1].value, 30);
+  }
+  elements.save.onclick();
+  elements.resetRig.onclick();
+  await elements.file.onchange({target: {files: [downloads[3]]}});
+  assert.equal(+lift.children[1].value, 0.67);
+  assert.equal(+paint.children[1].value, 0.42);
+  assert.equal(+cover.children[1].value, 0.71);
+});
+
+test('Playing after idle and scrubbing give identical frames and restore manual wind', async () => {
+  const { elements: e, tick } = await openEditor();
+  const wind = e.poses.children.at(-1).children[1];
+  wind.value = 0.35;
+  wind.oninput();
+  e.modeIdle.onclick();
+  // Run the actual frame loop, only painting the two frames under comparison.
+  e.screen.clientWidth = 0;
+  for (let i = 0; i <= 100; i++) tick(i * 100);
+  e.modeAuto.onclick();
+  for (let i = 101; i < 231; i++) tick(i * 100);
+  e.screen.clientWidth = 640;
+  tick(23100);
+  const played = e.screen.toBuffer('image/png');
+  assert.ok(+wind.value > 1);
+  e.seek.oninput({ target: { value: 13.1 } });
+  tick(23120);
+  assert.ok(played.equals(e.screen.toBuffer('image/png')));
+  e.btnPhysics.onclick();
+  tick(23140);
+  assert.ok(!played.equals(e.screen.toBuffer('image/png')));
+  e.btnPhysics.onclick();
+  tick(23160);
+  assert.ok(played.equals(e.screen.toBuffer('image/png')));
+  e.modeMouse.onclick();
+  tick(23180);
+  assert.equal(+wind.value, 0.35);
+  assert.match(e.filesSubtitle.textContent, /一時保存/);
+});
+
+test('Camera and mic ignore duplicate starts and release late permissions', async () => {
+  const tracks = [];
+  const requests = [];
+  const navigator = {
+    mediaDevices: {
+      getUserMedia() {
+        const track = { stopped: false, stop() { this.stopped = true; } };
+        tracks.push(track);
+        return new Promise((resolve) => {
+          requests.push(() => resolve({ getTracks: () => [track] }));
+        });
+      },
+    },
+  };
+  const { elements: e } = await openEditor({
+    navigator, performance, window: { AudioContext: class {} },
+  });
+  e.camVideo.play = async () => {};
+  e.camOverlay = createCanvas(320, 240);
+  const opening = e.modeCamera.onclick();
+  await e.modeCamera.onclick();
+  assert.equal(requests.length, 1);
+  e.modeManual.onclick();
+  requests.shift()();
+  await opening;
+  assert.ok(tracks[0].stopped);
+
+  const active = e.modeCamera.onclick();
+  requests.shift()();
+  await active;
+  await e.modeCamera.onclick();
+  assert.equal(requests.length, 0);
+  e.micToggle.onclick();
+  e.camClose.onclick();
+  requests.shift()();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(tracks.length, 3);
+  assert.ok(tracks.every((track) => track.stopped));
+  assert.equal(e.camOptMic.checked, false);
+  assert.equal(e.camBox.hidden, true);
+});
+
+test('A failed PSD save can be retried without selecting the file again', async () => {
+  const rows = [];
+  let rejectFirst = true;
+  const db = {
+    transaction() {
+      const tx = {
+        objectStore: () => ({
+          getAll() {
+            queueMicrotask(() => tx.oncomplete());
+            return { result: rows.slice() };
+          },
+          put(row) {
+            queueMicrotask(() => {
+              if (rejectFirst) {
+                rejectFirst = false;
+                tx.error = Error('Quota exceeded');
+                tx.onabort();
+              } else {
+                rows.push(row);
+                tx.oncomplete();
+              }
+            });
+            return { result: row.id };
+          },
+        }),
+      };
+      return tx;
+    },
+  };
+  const indexedDB = {
+    open() {
+      const req = { result: db };
+      queueMicrotask(() => req.onsuccess());
+      return req;
+    },
+  };
+  const { elements: e } = await openEditor({ indexedDB });
+  initializeCanvas(createCanvas);
+  const dot = createCanvas(10, 10);
+  dot.getContext('2d').fillRect(0, 0, 10, 10);
+  const data = writePsd({
+    width: 1750, height: 2336,
+    children: [{ name: 'nose', left: 865, top: 440, canvas: dot }],
+  });
+  const file = { name: 'Test.psd', arrayBuffer: async () => data };
+  await e.psdFile.onchange({ target: { files: [file] } });
+  assert.match(e.filesFeedback.textContent, /Quota exceeded/);
+  assert.equal(e.retryImport.hidden, false);
+  assert.equal(rows.length, 0);
+  await e.retryImport.onclick();
+  assert.equal(e.retryImport.hidden, true);
+  assert.equal(rows.length, 1);
+  assert.equal(e.exportActiveName.textContent, 'Test');
+  assert.match(e.filesFeedback.textContent, /ブラウザに保存しました/);
+});
+
+function memorySettings() {
+  const data = new Map();
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, raw) => data.set(key, raw),
+    removeItem: (key) => data.delete(key),
+  };
+}
+
+test('A full back-hair drag is one edit, cancels safely, and persists after reopening', async () => {
+  const localStorage = memorySettings();
+  const { elements: e, tick, downloads } = await openEditor({ localStorage, devicePixelRatio: 2 });
+  e.tabs.children[2].onclick();
+  e.layerSnap.checked = true;
+  e.layerGuides.checked = true;
+  tick(0);
+  const screen = e.screen;
+  screen.getBoundingClientRect = () => ({ left: 100, top: 45 });
+  const event = (dx) => ({
+    pointerId: 7, button: 0,
+    clientX: 420 + (625 + dx - 875) * (628 / 1370),
+    clientY: 57 + 615 * (628 / 1370),
+  });
+  screen.onpointerdown(event(0));
+  assert.equal(e.part.value, 'back');
+  for (let dx = -1; dx >= -8; dx--) screen.onpointermove(event(dx));
+  screen.onpointerup(event(-8));
+  const x = () => +e.offsets.children[0].children[2].value;
+  assert.equal(x(), -8);
+  e.editUndo.onclick();
+  assert.equal(x(), 0);
+  assert.equal(e.editUndo.disabled, true);
+  e.editRedo.onclick();
+  assert.equal(x(), -8);
+  screen.onpointerdown(event(-8));
+  screen.onpointermove(event(-20));
+  screen.onpointercancel({ ...event(-20), type: 'pointercancel' });
+  assert.equal(x(), -8);
+  screen.onkeydown({ key: 'ArrowLeft', preventDefault() {} });
+  assert.equal(x(), -9);
+  e.editUndo.onclick();
+  for (const id of ['upLeft','up','upRight','left','center','right','downLeft','down','downRight']) {
+    e[id + 'Turn'].onclick();
+    tick(100);
+  }
+  e.save.onclick();
+  const exported = JSON.parse(await downloads[0].text());
+  assert.deepEqual(exported.layers.back, { x: -8, y: 0, visible: true });
+  const reopened = await openEditor({ localStorage });
+  reopened.elements.save.onclick();
+  assert.deepEqual(JSON.parse(await reopened.downloads[0].text()), exported);
+});
+
+test('Character backup restores an independent copy and PSD updates apply placement once', async () => {
+  const { elements: e, downloads } = await openEditor({ localStorage: memorySettings() });
+  e.charGrid.replaceChildren = (...cards) => { e.charGrid.children = cards; };
+  const set = (label, n) => {
+    const input = label.children[1];
+    input.value = n;
+    input.oninput();
+  };
+  e.part.value = 'back';
+  e.part.onchange();
+  set(e.offsets.children[0], -8);
+  set(e.binding.children[0], 0.85);
+  set(e.params.children[0], 1.4);
+  e.backupProject.onclick();
+  const backup = downloads.pop();
+  const data = JSON.parse(await backup.text());
+  assert.equal(data.parts.length, 46);
+  assert.equal(data.parts.find((p) => p.id === 'back').x, 419);
+  assert.equal(data.settings.layers.back.x, -8);
+  await e.projectFile.onchange({ target: { files: [Object.assign(backup, { name: 'Aiko.mochi.json' })] } });
+  assert.equal(e.charGrid.children.length, 2, e.filesFeedback.textContent);
+  assert.equal(e.editUndo.disabled, true);
+  const actions = (i) => e.charGrid.children[i].children[1].children[2].children;
+  set(e.offsets.children[0], 15);
+  set(e.binding.children[0], 1.1);
+  set(e.params.children[0], 1.8);
+  const values = () => [e.offsets, e.binding, e.params].map((box) => +box.children[0].children[1].value);
+  await actions(0)[0].onclick();
+  assert.deepEqual(values(), [-8, 0.85, 1.4]);
+  await actions(1)[0].onclick();
+  assert.deepEqual(values(), [15, 1.1, 1.8]);
+  await e.exportPsd.onclick();
+  const psd = Object.assign(downloads.pop(), { name: 'edited.psd' });
+  actions(1)[3].onclick();
+  await e.updateCharPsdFile.onchange({ target: { files: [psd] } });
+  assert.deepEqual(values(), [0, 1.1, 1.8], e.filesFeedback.textContent);
+  assert.equal(e.resultXY.textContent, 'X 434   Y 189');
+  await actions(0)[0].onclick();
+  assert.deepEqual(values(), [-8, 0.85, 1.4]);
+});
+
+test('Japanese first run, opt-in system language, live layer names and PSD export', async () => {
+  const localStorage = memorySettings();
+  const navigator = { languages: ['zh-TW'] };
+  const { elements: e, downloads } = await openEditor({ localStorage, navigator });
+  const back = e.part.children.find((opt) => opt.value === 'back');
+  assert.equal(e.langSelect.value, 'ja');
+  assert.equal(back.textContent, '後ろ髪 · back');
+  e.part.value = 'back';
+  e.partsList.replaceChildren = (...rows) => { e.partsList.children = rows; };
+  const change = (lang) => {
+    e.langSelect.value = lang;
+    e.langSelect.onchange();
+    assert.equal(e.part.value, 'back');
+  };
+  change('auto');
+  assert.equal(back.textContent, '後髮 · back');
+  assert.equal(e.offsets.children[0].children[2].title, '水平位移');
+  navigator.languages = ['zh-Hans'];
+  change('auto');
+  assert.equal(back.textContent, '后发 · back');
+  navigator.languages = ['de-DE'];
+  change('auto');
+  assert.equal(back.textContent, '後ろ髪 · back');
+  navigator.languages = ['de-DE', 'en-US'];
+  change('auto');
+  assert.equal(back.textContent, 'Back Hair · back');
+  const offset = e.offsets.children[0].children;
+  assert.equal(offset[2].title, offset[0].textContent);
+  assert.match(offset[2].title, /[a-z]/i);
+  const names = e.partsList.children.map((row) => row.children[1].children[0].textContent);
+  assert.ok(names.includes('Back Hair'));
+  assert.ok(names.includes('Animal Ear'));
+  await e.exportPsd.onclick();
+  const psd = readPsd(await downloads.pop().arrayBuffer(), {
+    skipLayerImageData: true, skipCompositeImageData: true, skipThumbnail: true,
+  });
+  assert.equal(psd.children.length, 46);
+  assert.ok(psd.children.some((p) => p.name === 'back · Back Hair'));
+  change('zh-CN');
+  const { elements: restored } = await openEditor({ localStorage, navigator });
+  assert.equal(restored.langSelect.value, 'zh-CN');
+  assert.equal(restored.part.children.find((opt) => opt.value === 'back').textContent, '后发 · back');
+});

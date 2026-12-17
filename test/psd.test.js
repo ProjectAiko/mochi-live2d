@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { readPsd, writePsd, initializeCanvas } from 'ag-psd';
+import { exportPsdBuffer, importPsdLayers } from '../src/psd.js';
+
+const makeCanvas = (w, h) => createCanvas(w, h);
+
+test('PSD export and import round-trip preserves all 46 layers and offsets', async () => {
+  const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+  const textures = {};
+  await Promise.all(
+    doc.parts.map(async (p) => {
+      textures[p.id] = await loadImage(p.url);
+    }),
+  );
+  const flowerOrigX = doc.parts.find((p) => p.id === 'flower').x;
+  // Solo then Show All gives every part an explicit visibility patch.
+  const layers = Object.fromEntries(doc.parts.map(({ id }) => [
+    id, { x: 0, y: 0, visible: true },
+  ]));
+  layers.flower = { x: 18, y: -12, visible: true };
+  const buf = exportPsdBuffer(doc, textures, layers, makeCanvas);
+  const psd = readPsd(buf, { useImageData: true });
+  assert.equal(psd.children.length, 46);
+  for (const part of doc.parts) {
+    const layer = psd.children.find((p) => p.name === part.id + ' · ' + part.label);
+    assert.ok(layer?.imageData.data.length, part.id);
+    assert.equal(layer.hidden, part.hidden, part.id);
+    assert.equal(layer.clipping, !!part.mask, part.id);
+    assert.equal(layer.left, part.x + layers[part.id].x);
+    assert.equal(layer.top, part.y + layers[part.id].y);
+  }
+  assert.ok(buf.byteLength > 100000);
+
+  const { updates, unmatched } = importPsdLayers(buf, doc, makeCanvas);
+  assert.equal(unmatched.length, 0);
+  assert.equal(updates.length, doc.parts.length);
+  const flower = updates.find((u) => u.id === 'flower');
+  assert.ok(flower);
+  assert.equal(flower.x, flowerOrigX + 18);
+});
+
+test('PSD import auto-splits a single symmetric GIMP/Photoshop layer at splitX', () => {
+  const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+  initializeCanvas(makeCanvas);
+  const layerCanvas = makeCanvas(doc.w, doc.h);
+  const ctx = layerCanvas.getContext('2d');
+  ctx.fillStyle = '#ff6b9d';
+  ctx.fillRect(760, 240, 40, 40); // Right side (x < 875)
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(960, 240, 40, 40); // Left side (x >= 875)
+
+  const buf = writePsd({
+    width: doc.w,
+    height: doc.h,
+    children: [
+      {
+        name: '獸耳',
+        left: 0,
+        top: 0,
+        canvas: layerCanvas,
+      },
+    ],
+  });
+
+  const { updates, unmatched } = importPsdLayers(buf, doc, makeCanvas);
+  assert.equal(unmatched.length, 0);
+  assert.equal(updates.length, 2);
+  const earR = updates.find((u) => u.id === 'earR');
+  const earL = updates.find((u) => u.id === 'earL');
+  assert.ok(earR && earL);
+  assert.ok(earR.x < 875 && earR.x + earR.width <= 875);
+  assert.ok(earL.x >= 875);
+});
+
+test('All four PSD languages preserve IDs and can be read into a Japanese project', () => {
+  const model = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+  const doc = {
+    w: 24, h: 24, splitX: 12,
+    parts: model.parts.map(({ id, label, mask, hidden }) =>
+      ({ id, label, mask, hidden, x: 1, y: 1, width: 8, height: 8 })),
+  };
+  const tile = createCanvas(8, 8);
+  tile.getContext('2d').fillRect(0, 0, 8, 8);
+  const textures = Object.fromEntries(doc.parts.map(({ id }) => [id, tile]));
+  for (const [lang, back, right] of [
+    ['ja', '後ろ髪', '右獣耳'], ['en', 'Back Hair', 'Right Animal Ear'],
+    ['zh-TW', '後髮', '右獸耳'], ['zh-CN', '后发', '右兽耳'],
+  ]) {
+    const buf = exportPsdBuffer(doc, textures, {}, makeCanvas, lang);
+    const names = readPsd(buf, { useImageData: true }).children.map((p) => p.name);
+    assert.ok(names.includes('back · ' + back));
+    assert.ok(names.includes('earR · ' + right));
+    assert.deepEqual(names.map((name) => name.split(' · ')[0]).sort(), Object.keys(textures).sort());
+    const { updates, unmatched } = importPsdLayers(buf, doc, makeCanvas);
+    assert.equal(updates.length, 46);
+    assert.deepEqual(unmatched, []);
+  }
+});
+
+test('Build PSD has Japanese labels and legacy label-only PSDs still load', () => {
+  const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+  const built = readPsd(readFileSync('dist/Mochi.psd'), {
+    skipLayerImageData: true, skipCompositeImageData: true, skipThumbnail: true,
+  });
+  assert.equal(built.children.length, 46);
+  for (const part of doc.parts)
+    assert.ok(built.children.some((layer) => layer.name === part.id + ' · ' + part.label));
+  initializeCanvas(makeCanvas);
+  const canvas = createCanvas(10, 10);
+  canvas.getContext('2d').fillRect(0, 0, 10, 10);
+  const file = writePsd({
+    width: 24, height: 24,
+    children: [{ name: '後髮', canvas }, { name: 'flower · 後髮', canvas }],
+  });
+  const { updates } = importPsdLayers(file, { ...doc, w: 24, h: 24 }, makeCanvas);
+  assert.deepEqual(updates.map((p) => p.id).sort(), ['back', 'flower']);
+});

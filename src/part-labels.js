@@ -1,0 +1,110 @@
+// The same base names identify paired PSD layers and grouped entries in the editor.
+const names = {
+  tail: { ja: 'しっぽ', en: 'Tail', 'zh-CN': '尾巴', 'zh-TW': '尾巴' },
+  back: { ja: '後ろ髪', en: 'Back Hair', 'zh-CN': '后发', 'zh-TW': '後髮' },
+  arm: {
+    ja: '袖と手',
+    en: 'Sleeve and Hand',
+    'zh-CN': '袖子与手',
+    'zh-TW': '袖與手',
+  },
+  thigh: { ja: '太もも', en: 'Thigh', 'zh-CN': '大腿', 'zh-TW': '大腿' },
+  calf: { ja: 'すね', en: 'Lower Leg', 'zh-CN': '小腿', 'zh-TW': '小腿' },
+  shoe: { ja: '靴', en: 'Shoe', 'zh-CN': '鞋子', 'zh-TW': '鞋子' },
+  skirt: { ja: 'スカート', en: 'Skirt', 'zh-CN': '裙摆', 'zh-TW': '裙襬' },
+  neck: {
+    ja: '首の補正',
+    en: 'Neck Patch',
+    'zh-CN': '颈部补片',
+    'zh-TW': '頸部補片',
+  },
+  body: { ja: '上半身', en: 'Upper Body', 'zh-CN': '上身', 'zh-TW': '上身' },
+  belt: {
+    ja: '腰飾り',
+    en: 'Waist Accessory',
+    'zh-CN': '腰饰',
+    'zh-TW': '腰飾',
+  },
+  mid: {
+    ja: '胸元の髪',
+    en: 'Front Lock',
+    'zh-CN': '胸前发束',
+    'zh-TW': '胸前髮束',
+  },
+  ear: { ja: '獣耳', en: 'Animal Ear', 'zh-CN': '兽耳', 'zh-TW': '獸耳' },
+  face: {
+    ja: '顔のベース',
+    en: 'Face Base',
+    'zh-CN': '脸部底色',
+    'zh-TW': '臉部底色',
+  },
+  blush: { ja: '頬の赤み', en: 'Blush', 'zh-CN': '腮红', 'zh-TW': '腮紅' },
+  shadow: {
+    ja: '前髪の影',
+    en: 'Bangs Shadow',
+    'zh-CN': '刘海投影',
+    'zh-TW': '瀏海投影',
+  },
+  nose: { ja: '鼻', en: 'Nose', 'zh-CN': '鼻子', 'zh-TW': '鼻子' },
+  white: { ja: '白目', en: 'Eye White', 'zh-CN': '眼白', 'zh-TW': '眼白' },
+  iris: { ja: '虹彩', en: 'Iris', 'zh-CN': '虹膜', 'zh-TW': '虹膜' },
+  glint: {
+    ja: '瞳のハイライト',
+    en: 'Eye Highlight',
+    'zh-CN': '眼睛高光',
+    'zh-TW': '眼神光',
+  },
+  lower: {
+    ja: '下まつげ',
+    en: 'Lower Lashes',
+    'zh-CN': '下睫毛',
+    'zh-TW': '下睫毛',
+  },
+  upper: {
+    ja: '上まつげ',
+    en: 'Upper Lashes',
+    'zh-CN': '上睫毛',
+    'zh-TW': '上睫毛',
+  },
+  shut: { ja: '閉じた目', en: 'Closed Eye', 'zh-CN': '闭眼', 'zh-TW': '閉眼' },
+  brow: { ja: '眉', en: 'Eyebrow', 'zh-CN': '眉毛', 'zh-TW': '眉毛' },
+  cavity: {
+    ja: '口内',
+    en: 'Mouth Interior',
+    'zh-CN': '口腔',
+    'zh-TW': '口腔',
+  },
+  tongue: { ja: '舌', en: 'Tongue', 'zh-CN': '舌头', 'zh-TW': '舌頭' },
+  teeth: { ja: '歯', en: 'Teeth', 'zh-CN': '牙齿', 'zh-TW': '牙齒' },
+  lip: { ja: '口の輪郭', en: 'Lip Outline', 'zh-CN': '嘴框', 'zh-TW': '嘴框' },
+  round: { ja: '丸い口', en: 'Round Mouth', 'zh-CN': '圆嘴', 'zh-TW': '圓嘴' },
+  smile: {
+    ja: '閉じた口',
+    en: 'Closed Mouth',
+    'zh-CN': '闭嘴',
+    'zh-TW': '閉嘴',
+  },
+  side: { ja: '横髪', en: 'Side Lock', 'zh-CN': '鬓发', 'zh-TW': '鬢髮' },
+  bangs: { ja: '前髪', en: 'Bangs', 'zh-CN': '刘海', 'zh-TW': '瀏海' },
+  flower: {
+    ja: '髪飾り',
+    en: 'Hair Accessory',
+    'zh-CN': '发饰',
+    'zh-TW': '髮飾',
+  },
+};
+
+export function partLabel(id, lang = 'ja') {
+  const key = id.replace(/[RL]$/, '');
+  const labels = names[key];
+  if (!labels) return id;
+  const name = labels[lang] ?? labels.ja;
+  if (key === id) return name;
+  const right = id.endsWith('R');
+  if (lang === 'en') return (right ? 'Right ' : 'Left ') + name;
+  return (right ? '右' : '左') + name;
+}
+
+export function psdLayerName(id, lang) {
+  return id + ' · ' + partLabel(id, lang);
+}
