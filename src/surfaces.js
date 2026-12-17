@@ -126,6 +126,7 @@ export function createSurfaces(index, textures, makeCanvas) {
         width,
         height,
         mesh,
+        canvas,
         ctx,
         paint: createPainter(makeCanvas),
       };
@@ -144,7 +145,7 @@ export function createSurfaces(index, textures, makeCanvas) {
       ctx.translate(-left, -top);
       compose(ctx);
       ctx.restore();
-      item.source = ctx.getImageData(0, 0, width, height);
+      item.source = item.canvas;
     }
     const scale = shift?.scale ?? 1;
     const rotation = shift?.rotation ?? 0;

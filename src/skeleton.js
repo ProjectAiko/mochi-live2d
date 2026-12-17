@@ -90,7 +90,7 @@ export function poseBones(doc, p, motion, rig = defaults) {
       rig['arm' + side] * rad -
         d * (p.breath * 0.024 + motion.skirt[3] * 0.0005) -
         spineAngle * 0.7,
-      key.shoulder * 0.4 - d * yaw * yaw * 22,
+      0,
       0,
       1 - yaw * yaw * 0.14,
       1,
@@ -113,7 +113,18 @@ export function poseBones(doc, p, motion, rig = defaults) {
       1 - 0.083 * far + 0.034 * near - Math.max(0, key.spread) * 0.6,
     ];
   }
-  return solveBones(doc.skeleton, channels);
+  const matrices = solveBones(doc.skeleton, channels);
+  // The arm art completes the torso outline. Move each shoulder joint with
+  // the same skin deformation while preserving its own rotation and scale.
+  for (const id of ['armR', 'armL']) {
+    const [x, y] = doc.pivots[id];
+    const arm = matrices[id];
+    const [u, v] = point(arm, x, y);
+    const [tx, ty] = skinTorso(matrices, x, y, p, rig, key);
+    arm[4] += tx - u;
+    arm[5] += ty - v;
+  }
+  return matrices;
 }
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 export function weights(y) {

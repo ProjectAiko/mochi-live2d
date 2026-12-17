@@ -477,13 +477,14 @@ test('Character backup restores an independent copy and PSD updates apply placem
   assert.deepEqual(values(), [-8, 0.85, 1.4]);
 });
 
-test('Japanese first run, opt-in system language, live layer names and PSD export', async () => {
+test('Auto system language on first run, manual override, live layer names and PSD export', async () => {
   const localStorage = memorySettings();
   const navigator = { languages: ['zh-TW'] };
   const { elements: e, downloads } = await openEditor({ localStorage, navigator });
   const back = e.part.children.find((opt) => opt.value === 'back');
-  assert.equal(e.langSelect.value, 'ja');
-  assert.equal(back.textContent, '後ろ髪 · back');
+  assert.equal(e.langSelect.value, 'auto');
+  assert.equal(back.textContent, '後髮 · back');
+  assert.equal(e.offsets.children[0].children[2].title, '水平位移');
   e.part.value = 'back';
   e.partsList.replaceChildren = (...rows) => { e.partsList.children = rows; };
   const change = (lang) => {
@@ -491,9 +492,8 @@ test('Japanese first run, opt-in system language, live layer names and PSD expor
     e.langSelect.onchange();
     assert.equal(e.part.value, 'back');
   };
-  change('auto');
-  assert.equal(back.textContent, '後髮 · back');
-  assert.equal(e.offsets.children[0].children[2].title, '水平位移');
+  change('ja');
+  assert.equal(back.textContent, '後ろ髪 · back');
   navigator.languages = ['zh-Hans'];
   change('auto');
   assert.equal(back.textContent, '后发 · back');

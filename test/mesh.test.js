@@ -13,7 +13,7 @@ import {
   solveBones,
   point,
 } from '../src/skeleton.js';
-import { area, grid, deform, rasterize } from '../src/mesh.js';
+import { area, grid, deform, rasterize, createPainter, beginWebGLFrame } from '../src/mesh.js';
 import { featureSurface } from '../src/head-shape.js';
 const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
 const motion = new Dynamics().positions();
@@ -328,6 +328,21 @@ test('At 30 degrees the far eye and far half of the smile are foreshortened', ()
     assert.ok(farHalf < 0.85 && nearHalf > 0.85);
   }
 });
+test('Both shoulder joints stay on the torso through turns and breathing', () => {
+  for (const yaw of [-30, 0, 30]) {
+    for (const breath of [0, 1]) {
+      const p = { ...neutral, yaw, breath };
+      const rig = { ...defaults, armR: -6, armL: 6 };
+      const m = poseBones(doc, p, motion, rig);
+      for (const id of ['armR', 'armL']) {
+        const [x, y] = doc.pivots[id];
+        const [u, v] = point(m[id], x, y);
+        const [tx, ty] = skinTorso(m, x, y, p, rig);
+        assert.ok(Math.hypot(tx - u, ty - v) < 1e-6);
+      }
+    }
+  }
+});
 test('The upper body follows a turn only a little and the far shoulder narrows', () => {
   for (const yaw of [-30, 30]) {
     const d = Math.sign(yaw),
@@ -384,4 +399,167 @@ test('Mochi XY trial preserves clearance below the lips and limits diagonal tilt
       assert.ok(Math.abs(eyeY('R') - eyeY('L')) < 18);
     }
   }
+});
+
+test('createPainter uses shared WebGL2 backend when available and caches static textures', () => {
+  const calls = { draws: 0, texImage2D: 0, texSubImage2D: 0, contexts: 0 };
+  const viewports = [], scissors = [], copies = [];
+  let clears = 0;
+  const gl = {
+    VERTEX_SHADER: 1,
+    FRAGMENT_SHADER: 2,
+    COMPILE_STATUS: 3,
+    LINK_STATUS: 4,
+    ARRAY_BUFFER: 5,
+    ELEMENT_ARRAY_BUFFER: 6,
+    FLOAT: 7,
+    BLEND: 8,
+    DEPTH_TEST: 9,
+    CULL_FACE: 10,
+    BACK: 11,
+    CW: 12,
+    SCISSOR_TEST: 13,
+    UNPACK_FLIP_Y_WEBGL: 14,
+    UNPACK_PREMULTIPLY_ALPHA_WEBGL: 15,
+    MAX_TEXTURE_SIZE: 16,
+    TEXTURE0: 17,
+    TEXTURE_2D: 18,
+    TEXTURE_MIN_FILTER: 19,
+    TEXTURE_MAG_FILTER: 20,
+    TEXTURE_WRAP_S: 21,
+    TEXTURE_WRAP_T: 22,
+    LINEAR: 23,
+    CLAMP_TO_EDGE: 24,
+    RGBA: 25,
+    UNSIGNED_BYTE: 26,
+    DYNAMIC_DRAW: 27,
+    COLOR_BUFFER_BIT: 28,
+    TRIANGLES: 29,
+    UNSIGNED_INT: 30,
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    getShaderParameter: () => true,
+    deleteShader() {},
+    createProgram: () => ({}),
+    attachShader() {},
+    linkProgram() {},
+    getProgramParameter: () => true,
+    deleteProgram() {},
+    createVertexArray: () => ({}),
+    bindVertexArray() {},
+    createBuffer: () => ({}),
+    bindBuffer() {},
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
+    useProgram() {},
+    getUniformLocation: (_, name) => name,
+    uniform1i() {},
+    uniform2f() {},
+    uniform4f() {},
+    disable() {},
+    enable() {},
+    cullFace() {},
+    frontFace() {},
+    clearColor() {},
+    pixelStorei() {},
+    getParameter: () => 4096,
+    isContextLost: () => false,
+    createTexture: () => ({}),
+    activeTexture() {},
+    bindTexture() {},
+    texParameteri() {},
+    texImage2D() {
+      calls.texImage2D++;
+    },
+    texSubImage2D() {
+      calls.texSubImage2D++;
+    },
+    bufferData() {},
+    bufferSubData() {},
+    viewport(...rect) { viewports.push(rect); },
+    scissor(...rect) { scissors.push(rect); },
+    clear() { clears++; },
+    drawElements() {
+      calls.draws++;
+    },
+  };
+  const makeCanvas = (width, height) => ({
+    width,
+    height,
+    getContext(kind) {
+      if (kind === 'webgl2') {
+        calls.contexts++;
+        return gl;
+      }
+      return {
+        clearRect() {},
+        drawImage(...args) { copies.push(args); },
+        save() {},
+        translate() {},
+        restore() {},
+        createImageData: (w, h) => ({
+          width: w,
+          height: h,
+          data: new Uint8ClampedArray(w * h * 4),
+        }),
+        putImageData() {},
+      };
+    },
+  });
+  const drawn = [];
+  const target = {
+    canvas: { width: 200, height: 200 },
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    drawImage(...args) {
+      drawn.push(args);
+    },
+  };
+  const mesh = deform(grid({ xs: [0, 10], ys: [0, 10] }), (x, y) => [x, y]);
+  const staticSrc = {
+    width: 10,
+    height: 10,
+    data: new Uint8ClampedArray(10 * 10 * 4).fill(200),
+  };
+  const p1 = createPainter(makeCanvas);
+  const p2 = createPainter(makeCanvas);
+  assert.equal(beginWebGLFrame(makeCanvas), true);
+  p1(target, mesh, staticSrc, 0, 0);
+  p1(target, mesh, staticSrc, 0, 0);
+  const dynCanvas = { width: 10, height: 10, getContext: () => ({}) };
+  p2(target, mesh, dynCanvas, 0, 0);
+  p2(target, mesh, dynCanvas, 0, 0);
+  assert.equal(calls.contexts, 1);
+  assert.equal(calls.draws, 4);
+  assert.equal(calls.texImage2D, 2);
+  assert.equal(calls.texSubImage2D, 1);
+  assert.equal(drawn.length, 4);
+  assert.equal(clears, 1);
+  const atlas = drawn[0][0];
+  for (const [i, [source, x, y, w, h]] of drawn.entries()) {
+    assert.equal(source, atlas);
+    assert.ok(x > 0 && y > 0 && x + w < atlas.width && y + h < atlas.height);
+    assert.deepEqual(viewports[i], [x, atlas.height - y - h, w, h]);
+    if (i) assert.ok(x >= drawn[i - 1][1] + w + 2);
+  }
+  // A real torso exceeds 256px. Force a row change and exercise the
+  // intermediate copy used when drawing a shadow on top of the face.
+  const wide = deform(grid({ xs: [0, atlas.width - 4], ys: [0, 420] }), (x, y) => [x, y]);
+  p1(target, wide, staticSrc, 0, 0, () => {});
+  const [source, x, y, w, h] = copies[0];
+  assert.equal(source, atlas);
+  assert.ok(y >= drawn[0][2] + 12);
+  assert.deepEqual(viewports.at(-1), [x, atlas.height - y - h, w, h]);
+  assert.deepEqual(scissors, viewports);
+  beginWebGLFrame(makeCanvas);
+  p1(target, mesh, staticSrc, 0, 0);
+  assert.deepEqual(viewports.at(-1), viewports[0]);
+  assert.equal(clears, 2);
+  assert.equal(calls.texImage2D, 2);
+
+  gl.isContextLost = () => true;
+  assert.equal(beginWebGLFrame(makeCanvas), false);
+  p1(target, mesh, staticSrc, 0, 0);
+  assert.notEqual(drawn.at(-1)[0], atlas);
+  assert.equal(beginWebGLFrame(() => ({ getContext: () => null })), false);
 });

@@ -2,10 +2,11 @@ import { traceNeck, softenContour, reveal, paintUnderside } from './chin.js';
 import { shadeFace, shadeJaw } from './complexion.js';
 import { longHair } from './long-hair.js';
 import { createSurfaces } from './surfaces.js';
+import { createLayerBatch } from './layer-batch.js';
 import { hairSurface, featureSurface } from './head-shape.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
 import { defaults, point, poseBones, skinTorso } from './skeleton.js';
-import { grid, deform, createPainter } from './mesh.js';
+import { grid, deform, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
 const rad = Math.PI / 180;
@@ -179,10 +180,9 @@ export function createRenderer(doc, textures, makeCanvas) {
     const blushBoost = clamp((p.blush ?? 0) + (p.cheekPuff ?? 0) * 0.35, 0, 1);
     if (blushBoost > 0) part('blush', blushBoost);
     fc.restore();
-    const source = fc.getImageData(0, 0, right - x, bottom - y);
 
     return {
-      source,
+      source: faceSheet,
       x,
       y,
       base:
@@ -355,7 +355,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     );
   }
   return function render(
-    c,
+    target,
     p,
     motion,
     layers = {},
@@ -364,6 +364,9 @@ export function createRenderer(doc, textures, makeCanvas) {
     warps = null,
     layerOrder = null,
   ) {
+    // Finish writing the atlas before reading it back for the final composite.
+    const batch = beginWebGLFrame(makeCanvas) ? createLayerBatch(target) : null;
+    const c = batch ?? target;
     p = { ...p, jawLift: rig.jawLift ?? 1 };
     const matrices = poseBones(doc, p, motion, rig),
       meshes = {};
@@ -560,8 +563,9 @@ export function createRenderer(doc, textures, makeCanvas) {
       stages.sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
     }
     for (const stage of stages) stage.fn();
+    batch?.flush();
     if (debug.mesh || debug.bones || debug.warp)
-      guides(c, doc, matrices, meshes, debug, warps, p);
+      guides(target, doc, matrices, meshes, debug, warps, p);
     return { matrices, meshes };
   };
 }

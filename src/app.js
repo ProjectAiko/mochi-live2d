@@ -195,7 +195,7 @@ async function main() {
     fpsFrames = 0,
     fpsTimer = 0;
 
-  const uiPrefs = { theme: 'auto', accent: 'sakura', lang: 'ja' };
+  const uiPrefs = { theme: 'auto', accent: 'sakura', lang: 'auto' };
   try {
     const savedUi = JSON.parse(localStorage.getItem('mochi-ui-prefs-v1') || 'null');
     if (savedUi && typeof savedUi === 'object') {
