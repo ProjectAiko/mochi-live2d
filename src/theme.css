@@ -721,7 +721,13 @@ canvas#screen {
   min-width: 72px;
 }
 
+#seek {
+  flex: 1;
+  min-width: 0;
+}
 #time {
+  flex: none;
+  white-space: nowrap;
   min-width: 72px;
   text-align: right;
   font-size: 11px;
@@ -1825,11 +1831,19 @@ section.files-page {
   .brand {
     width: auto;
   }
+  main.studio-body {
+    position: relative;
+  }
   aside#leftPanel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 28;
+    visibility: hidden;
     width: 0;
     border-right-width: 0;
   }
   aside#leftPanel.mobile-open {
+    visibility: visible;
     width: 250px;
     border-right-width: 1px;
   }
@@ -1844,8 +1858,15 @@ section.files-page {
     flex-direction: column;
   }
   section.workspace {
-    height: 58dvh;
+    height: 49dvh;
     flex: none;
+  }
+  body.zen section.workspace,
+  main.studio-body:has(#rightPanel.collapsed) section.workspace {
+    flex: 1;
+  }
+  aside#rightPanel.collapsed {
+    display: none;
   }
   aside#rightPanel {
     width: 100%;
@@ -1862,7 +1883,7 @@ section.files-page {
 }
 @media (max-width: 680px) {
   .brand { display: none; }
-  section.workspace { height: 49dvh; }
+
 }
 
 /* Layer placement */

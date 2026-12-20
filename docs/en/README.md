@@ -24,7 +24,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
 </p>
 
-Nothing to install and no account needed. The current version is v0.4.1 (17 Dec 2026). See the [changelog](../../CHANGELOG.md) for what changed.
+Nothing to install and no account needed. The published release is v0.4.1. This checkout contains v0.5.0 for pre-release testing. See the [changelog](../../CHANGELOG.md).
 
 **To build it yourself**, you need Node.js 22 or newer:
 
@@ -48,6 +48,12 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **12 expressions and a 24-second demo.** Scrub the timeline and stop anywhere to check a movement.
 - **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
+
+## Inspect physics
+
+1. Open **Phys** and choose one of the ten groups. Try **Soft**, **Springy** or **Firm**. A preset changes only the selected group.
+2. Use **Wind settings** to adjust direction, strength, gusts and turbulence. Choose **Follow motion** to use the original pose or clip wind.
+3. At 0.25× or 0.5× speed, enable **Physics bones** and **Collisions**. Yellow highlights the selected bones. Pink shows the fixed collision zone for Aiko’s side locks along the cheeks, shoulders and torso. Orange dots mark contact. These guides stay out of exported PNGs.
 
 ## Make a model from one illustration
 
@@ -170,7 +176,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-Next is v0.5 with stronger physics, followed by a motion and expression editor, face and body tracking, and OBS output. There are no release dates yet. See the [full roadmap](./ROADMAP.md).
+Next is the v0.6 motion and expression editor. See the [full roadmap](./ROADMAP.md).
 
 ## License
 
