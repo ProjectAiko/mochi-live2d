@@ -463,3 +463,21 @@ test('Paired irises, highlights and closed eyes remain inspectable in isolation'
     }
   }
 });
+
+test('Flower cluster pivots without stretching or moving the opposite decoration', () => {
+  for (const yaw of [-30, 0, 30]) {
+    const pose = { ...neutral, yaw, pitch: 20 };
+    const turn = blendTurn(yaw, pose.pitch);
+    const rest = hairSurface(pose, defaults, turn, still).flower;
+    const moved = hairSurface(pose, defaults, turn, {
+      ...still, flower: [0, 4, 8, 12],
+    }).flower;
+    const [x, y] = rest(993, 310);
+    assert.deepEqual(moved(993, 310), [x, y]);
+    assert.deepEqual(moved(739, 345), rest(739, 345));
+    const [a, b] = rest(1020, 360);
+    const [u, v] = moved(1020, 360);
+    assert.ok(Math.hypot(u - a, v - b) > 2);
+    assert.ok(Math.abs(Math.hypot(a - x, b - y) - Math.hypot(u - x, v - y)) < 1e-8);
+  }
+});

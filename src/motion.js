@@ -10,6 +10,8 @@ export const groupNames = {
   ears: 'ケモ耳',
   tail: 'しっぽ',
   skirt: 'スカート',
+  belt: '腰飾り・房',
+  flower: '髪飾り',
   bust: '胸',
 };
 export const limits = [
@@ -243,10 +245,11 @@ const hairProfiles = {
   sideR: sideLock,
   back: { frequency: 19, follow: 0.86 },
 };
-// The scalp end resists bending. Keep the static tip gain near 0.84
-// across lengths so existing wind and amplitude settings stay useful.
-const hairRate = [1.48, 1.04, 0.74];
-const hairDeflection = [0.17, 0.47, 0.84];
+const skirtProfile = { follow: 0.91 };
+// Anchored hair and fabric resist bending at the root. Keep the static
+// tip gain near 0.84 across lengths for existing amplitude settings.
+const flexibleRate = [1.48, 1.04, 0.74];
+const deflection = [0.17, 0.47, 0.84];
 
 // Tail joints track the previous joint's angle. The stored values are
 // displacements, so scale by distance from the fixed base before blending.
@@ -268,15 +271,15 @@ function spring(q, target, omega, drag, h) {
 }
 
 // Semi-implicit damped spring chain; each joint follows its parent.
-function integrate(chain, input, stiffness, damping, h, hair) {
+function integrate(chain, input, stiffness, damping, h, profile) {
   let parent = 0;
   for (let n = 0; n < chain.length; n++) {
     const q = chain[n],
-      omega = stiffness * (hair ? hairRate[n] : 1 / (1 + n * 0.16));
-    const drag = hair ? damping + 0.06 * (2 - n) : damping;
-    const target = hair
-      ? input * hairDeflection[n] +
-        hair.follow * (parent - input * (hairDeflection[n - 1] ?? 0))
+      omega = stiffness * (profile ? flexibleRate[n] : 1 / (1 + n * 0.16));
+    const drag = profile ? damping + 0.06 * (2 - n) : damping;
+    const target = profile
+      ? input * deflection[n] +
+        profile.follow * (parent - input * (deflection[n - 1] ?? 0))
       : 0.48 * parent + input * (0.27 + 0.15 * n);
     spring(q, target, omega, drag, h);
     parent = q.x;
@@ -350,26 +353,37 @@ export class Dynamics {
       const [gain, stiffness, damping, wind] = groups[key];
       const tail = key === 'tail',
         ear = key === 'ears',
-        hem = key === 'skirt',
         bust = key === 'bust';
       const air =
         p.wind *
         wind *
         (0.75 * Math.sin(t * 2.3) + 0.4 * Math.sin(t * 3.7 + 0.6));
-      const inertia =
-        -speed * (ear ? 0.043 : hem ? 0.035 : tail ? 0.045 : bust ? 0.045 : 0.12);
+      if (key === 'skirt') {
+        // The waistband follows the hips. The lower fabric catches the wind.
+        const force = -0.35 * p.yaw - 14 * (p.bodyX ?? 0) - speed * 0.055 + air * 11;
+        integrate(chain, gain * force, 14 * Math.sqrt(stiffness), damping, dt, skirtProfile);
+        continue;
+      }
+      if (key === 'belt' || key === 'flower') {
+        const tassel = key === 'belt';
+        const force = tassel
+          ? -0.09 * speed - 0.22 * p.yaw + air * 8
+          : -0.042 * speed + 0.028 * nod - 0.25 * p.roll + air * 5;
+        const frequency = (tassel ? 15 : 28) * Math.sqrt(stiffness);
+        integrate(chain, gain * force, frequency, damping, dt);
+        continue;
+      }
+      const inertia = -speed * (ear ? 0.043 : tail || bust ? 0.045 : 0.12);
       const drive = tail
         ? Math.sin(t * 2.55) * 32 - 0.65 * p.yaw - 18 * (p.bodyX ?? 0)
         : ear
           ? 1.6 * p.breath * Math.sin(t * 3.1)
-          : hem
-            ? -0.35 * p.yaw
-            : bust
-              ? 0.22 * p.roll - 0.12 * p.yaw
-              : 0.65 * p.roll;
-      const input = gain * (drive + inertia + air * (ear ? 4 : hem ? 6 : bust ? 4.5 : 17));
+          : bust
+            ? 0.22 * p.roll - 0.12 * p.yaw
+            : 0.65 * p.roll;
+      const input = gain * (drive + inertia + air * (ear ? 4 : bust ? 4.5 : 17));
       const hair = hairProfiles[key];
-      const base = hair?.frequency ?? (ear ? 29 : tail ? 9 : hem ? 13 : 16);
+      const base = hair?.frequency ?? (ear ? 29 : tail ? 9 : 16);
       const frequency = base * Math.sqrt(stiffness);
       if (tail) {
         swingTail(chain, input, frequency, damping, dt);
@@ -419,7 +433,9 @@ export function readSettings(doc, raw, onWarpLimit) {
   for (const key of Object.keys(doc.groups)) {
     const rawValues = obj.groups?.[key];
     const values =
-      rawValues === undefined && key === 'bust' ? [...doc.groups[key]] : rawValues;
+      rawValues === undefined && ['bust', 'belt', 'flower'].includes(key)
+        ? [...doc.groups[key]]
+        : rawValues;
     if (
       !Array.isArray(values) ||
       values.length !== 4 ||

@@ -91,6 +91,11 @@ export function createRenderer(doc, textures, makeCanvas) {
         3 * u * u * v * curve[1] +
         3 * u * v * v * curve[2] +
         v * v * v * curve[3];
+      // Fabric fans out below the waistband. Reserve room for both edges
+      // even when a strong gust has already moved the entire row sideways.
+      const flare = id === 'skirt'
+        ? Math.min(100 - Math.abs(dx), 16 * v * v * Math.tanh(Math.abs(dx) / 20))
+        : 0;
       const height = Math.min(2, q.height - y);
       g.drawImage(
         textures[id],
@@ -98,9 +103,9 @@ export function createRenderer(doc, textures, makeCanvas) {
         y,
         q.width,
         height,
-        pad + dx,
+        pad + dx - flare,
         y,
-        q.width,
+        q.width + 2 * flare,
         height,
       );
     }
@@ -569,7 +574,9 @@ export function createRenderer(doc, textures, makeCanvas) {
         fn: () => {
           c.save();
           c.translate(yaw * 3, -p.breath * 3);
-          part('belt');
+          // Keep the blossom and gold ring fixed, bending only the fringe.
+          if (motion.belt?.some(Boolean)) flow(c, 'belt', motion.belt, layers, 946, 1046);
+          else part('belt');
           c.restore();
         },
       },

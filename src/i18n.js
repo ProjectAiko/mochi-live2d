@@ -262,6 +262,8 @@ export const DICT = {
     'group.ears': '獣耳・角',
     'group.tail': 'しっぽ・翼',
     'group.skirt': '下半身の衣装',
+    'group.belt': '腰飾り・房',
+    'group.flower': '髪飾り',
     'group.bust': '胸',
 
     'edit.align': '正面で配置',
@@ -658,6 +660,8 @@ export const DICT = {
     'group.ears': 'Animal Ears or Horns',
     'group.tail': 'Tail or Wings',
     'group.skirt': 'Lower Garment',
+    'group.belt': 'Waist Tassel',
+    'group.flower': 'Hair Ornament',
     'group.bust': 'Bust',
 
     'edit.align': 'Align layers',
@@ -1054,6 +1058,8 @@ export const DICT = {
     'group.ears': '獸耳或角',
     'group.tail': '尾巴或翅膀',
     'group.skirt': '下身服裝',
+    'group.belt': '腰飾流蘇',
+    'group.flower': '頭飾',
     'group.bust': '胸部',
 
     'edit.align': '正面對位',
@@ -1450,6 +1456,8 @@ export const DICT = {
     'group.ears': '兽耳或角',
     'group.tail': '尾巴或翅膀',
     'group.skirt': '下身服装',
+    'group.belt': '腰饰流苏',
+    'group.flower': '头饰',
     'group.bust': '胸部',
 
     'edit.align': '正面对齐',

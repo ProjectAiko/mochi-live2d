@@ -143,7 +143,7 @@ test('Nodding swings the hair vertically, a pure turn does not, and both reset',
     new Dynamics().positions(),
   );
 });
-test('All eight groups move with fixed roots, stay bounded and reset after a long pause', () => {
+test('All physics groups move with fixed roots, stay bounded and reset after a long pause', () => {
   const dyn = new Dynamics(),
     active = new Set();
   for (let i = 0; i < 960; i++) {
@@ -155,7 +155,7 @@ test('All eight groups move with fixed roots, stay bounded and reset after a lon
       if (Math.abs(chain[3]) > 1) active.add(key);
     }
   }
-  assert.equal(active.size, 8);
+  assert.deepEqual(active, new Set(Object.keys(doc.groups)));
   assert.deepEqual(
     dyn.step(neutral, doc.groups, 1),
     new Dynamics().positions(),
@@ -182,4 +182,57 @@ test('Settings round trip and reject foreign or invalid data', () => {
   data.id = doc.id;
   data.groups.tail[1] = 0;
   assert.throws(read);
+});
+
+test('Older settings inherit accessory defaults without replacing skirt edits', () => {
+  const groups = structuredClone(doc.groups);
+  delete groups.belt;
+  delete groups.flower;
+  groups.skirt[0] = 1.37;
+  const read = () => readSettings(doc, JSON.stringify({
+    format: 'mochi-project/1', id: doc.id, layers: {}, groups,
+  })).groups;
+  const restored = read();
+  assert.equal(restored.skirt[0], 1.37);
+  for (const id of ['belt', 'flower']) {
+    assert.deepEqual(restored[id], doc.groups[id]);
+    assert.notEqual(restored[id], doc.groups[id]);
+  }
+  groups.belt = [0.45, 1.1, 0.8, 1];
+  assert.deepEqual(read().belt, groups.belt);
+  groups.flower = [1, -1, 1, 1];
+  assert.throws(read, /error.physics/);
+});
+
+test('Skirt and tassel bend below the waistband and clasp only', () => {
+  for (const [id, root] of [['skirt', 925], ['belt', 946]]) {
+    const { x, y, width, height } = doc.parts.find((part) => part.id === id);
+    const ctx = createCanvas(width + 200, height).getContext('2d');
+    ctx.translate(100 - x, -y);
+    const layers = Object.fromEntries(doc.parts.map((p) => [p.id, { visible: id === p.id }]));
+    const still = new Dynamics().positions();
+    function sample(curve) {
+      ctx.clearRect(x - 100, y, width + 200, height);
+      render(ctx, neutral, { ...still, [id]: curve }, layers);
+      return ctx.getImageData(0, 0, width + 200, height).data;
+    }
+    const base = sample([0, 0, 0, 0]);
+    const seam = (root - y) * (width + 200) * 4;
+    for (const sign of [-1, 1]) {
+      const moved = sample([0, 10, 25, 40].map((n) => sign * n));
+      assert.ok(base.subarray(0, seam).every((v, i) => v === moved[i]), id);
+      assert.ok(base.subarray(seam).some((v, i) => Math.abs(v - moved[i + seam]) > 100), id);
+    }
+  }
+});
+
+test('Skirt, tassel and head ornament respond to wind independently', () => {
+  const solver = new Dynamics();
+  const groups = structuredClone(doc.groups);
+  groups.belt[0] = 0;
+  const pose = { ...neutral, wind: 1.5 };
+  const frames = Array.from({ length: 120 }, () => solver.step(pose, groups, 1 / 60));
+  assert.ok(frames.every((m) => m.belt.every((x) => x === 0)));
+  for (const id of ['skirt', 'flower'])
+    assert.ok(frames.some((m) => Math.abs(m[id][3]) > 1));
 });

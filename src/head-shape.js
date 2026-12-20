@@ -125,6 +125,8 @@ export function hairSurface(p, rig, turn, motion) {
   // petal thickness during both yaw and pitch while flat petals hug the cap.
   const [pinX, pinY] = cap(993, 310);
   const pitch = clamp(p.pitch / 30, -1, 1);
+  const angle = 0.15 * Math.tanh((motion.flower?.[3] ?? 0) / 9);
+  const cos = Math.cos(angle), sin = Math.sin(angle);
   function ornament(x, y) {
     const [u, v] = cap(x, y);
     if (x < 900) return [u, v];
@@ -132,10 +134,11 @@ export function hairSurface(p, rig, turn, motion) {
     const weight = Math.min(1, 0.64 * yaw * yaw + 0.85 * pitch * pitch);
     const width = 1 - 0.16 * far * far * rig.depth;
     const height = 1 - 0.06 * pitch * pitch;
-    return [
-      u + weight * (pinX + (x - 993) * width - u),
-      v + weight * (pinY + (y - 310) * height - v),
-    ];
+    const a = u + weight * (pinX + (x - 993) * width - u);
+    const b = v + weight * (pinY + (y - 310) * height - v);
+    if (!angle) return [a, b];
+    const dx = a - pinX, dy = b - pinY;
+    return [pinX + cos * dx - sin * dy, pinY + sin * dx + cos * dy];
   }
   return {
     scalp,
