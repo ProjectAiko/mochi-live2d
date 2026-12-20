@@ -69,7 +69,7 @@ You can start from a single flat illustration. An AI tool separates the layers; 
 
 1. Check the layer list. Skip parts your character does not have, such as a tail or animal ears.
 2. Create a 1750 × 2336 px PSD in Photoshop, Clip Studio Paint, GIMP or a similar editor and stack all the PNGs. Name each layer after its PNG file, such as `Hair_Back`.
-3. Open **Characters & Files** and select **Choose PSD to Import**. Keep **Hide parts not in the PSD** checked. Skipped parts are not shown and are marked **Missing** in **Layers & Parts**.
+3. Open **Characters & Files** and select **Choose PSD to Import**. Skipped parts are not shown and are marked **Missing** in **Layers & Parts**.
 4. If the import message names missing parts needed for movement, such as the eyes or mouth, add them to the PSD and select **Update PSD** on the character.
 5. Adjust positions with **Align layers**, test head turns and expressions, then save a copy with **Back up project**.
 

@@ -118,3 +118,28 @@ test('Build PSD has Japanese labels and legacy label-only PSDs still load', () =
   const { updates } = importPsdLayers(file, { ...doc, w: 24, h: 24 }, makeCanvas);
   assert.deepEqual(updates.map((p) => p.id).sort(), ['back', 'flower']);
 });
+
+test('PSD keeps orphaned mask children editable, hidden and unclipped', () => {
+  const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+  const tile = makeCanvas(8, 8);
+  tile.getContext('2d').fillRect(0, 0, 8, 8);
+  const textures = {};
+  for (const p of doc.parts) {
+    p.missing = !['face', 'irisR', 'glintR', 'tongue', 'teeth'].includes(p.id);
+    if (!p.missing) textures[p.id] = tile;
+  }
+  const psd = readPsd(exportPsdBuffer(doc, textures, {}, makeCanvas), { useImageData: true });
+  assert.equal(psd.children.length, 5);
+  for (const layer of psd.children) {
+    if (layer.name.startsWith('face ')) continue;
+    assert.equal(layer.clipping, false, layer.name);
+    assert.equal(layer.hidden, true, layer.name);
+    assert.ok(layer.imageData.data.some((v) => v > 0));
+  }
+  doc.parts.find((p) => p.id === 'whiteR').missing = false;
+  textures.whiteR = tile;
+  const repaired = readPsd(exportPsdBuffer(doc, textures, {}, makeCanvas), { useImageData: true });
+  const iris = repaired.children.find((p) => p.name.startsWith('irisR '));
+  assert.equal(iris.clipping, true);
+  assert.equal(iris.hidden, false);
+});

@@ -1,5 +1,6 @@
 import { localFace } from './turns.js';
-import { point, skinTorso } from './skeleton.js';
+import { placement, transformPoint } from './layer-stage.js';
+import { point, skinTorso, rad } from './skeleton.js';
 import { smooth } from './head-shape.js';
 
 // Bind-space samples: height, inner edges of the R/L locks and protected
@@ -28,8 +29,16 @@ function section(y, d) {
   return [mix(d < 0 ? 1 : 2), mix(3)];
 }
 
-// Both layers use the same correction at their join. Translate a whole
-// mesh row so a contact cannot flatten the strand or change its width.
+// The layer stage rotates and scales around a translated pivot. Evaluate the
+// collision after those edits, then map the response back to the input mesh.
+function layerMap(id, index, layers) {
+  const patch = layers[id];
+  if (!patch || !index[id]) return (x, y) => [x, y];
+  const layer = placement(index[id], layers);
+  return (x, y) =>
+    transformPoint(layer, x + (patch.x ?? 0), y + (patch.y ?? 0));
+}
+
 export function constrainLocks(
   hair,
   rest,
@@ -39,77 +48,97 @@ export function constrainLocks(
   turn,
   motion,
   traces,
+  { index = {}, layers = {}, warpOf } = {},
 ) {
   const head = matrices.head;
   const result = { ...hair };
+  const face = layerMap('face', index, layers);
+  const torso = layerMap('body', index, layers);
+  const enabled = (id) =>
+    !index[id]?.missing &&
+    layers[id]?.visible !== false &&
+    layers[id]?.opacity !== 0;
   for (const side of ['R', 'L']) {
     const d = side === 'R' ? -1 : 1;
-    const offsets = new Map();
-    function contact(y, trace) {
-      if (y <= 310) return 0;
-      if (offsets.has(y)) return offsets.get(y);
-      const [edge, radius] = section(y, d);
-      const key = (y <= 485 ? 'side' : 'mid') + side;
-      const [x, v] = rest[key](edge, y);
-      const [movingX, movingY] = hair[key](edge, y);
-      let inward = d * (x - movingX);
-      let correction = 0;
-      const approaching = inward > 0;
-      if (approaching || trace) {
-        const blend = smooth((y - 465) / 100);
-        const cheek =
-          blend < 1 ? localFace(872 + d * radius, y, p, rig.depth)[0] : 0;
-        // Compare in world X at the shoulder, converting the clearance
-        // back to head-local pixels to account for head roll.
-        let clearance = d * (x - cheek);
-        if (blend > 0) {
-          const body = skinTorso(
-            matrices,
-            875 + d * radius,
-            y,
-            p,
-            rig,
-            turn,
-            motion,
-          );
-          const scale = Math.max(0.1, head[0]);
-          const gap = (d * (point(head, x, v)[0] - body[0])) / scale;
-          // A hanging lock counter-rotates, so swing also changes local Y.
-          inward += (blend * d * head[2] * (v - movingY)) / scale;
-          clearance += (gap - clearance) * blend;
-        }
-        // Preserve painted overlap. Ease into contact over the final 6 px.
-        const room = Math.max(0, clearance);
-        const band = Math.min(6, room);
-        const excess = inward - (room - band);
-        if (approaching && excess > 0) {
-          const give = band ? band * Math.tanh(excess / band) : 0;
-          correction = d * (excess - give) * smooth((y - 310) / 50);
-        }
-        if (trace) {
-          // Show the effective limit, including any overlap in the painted pose.
-          trace.push({
-            limit: point(head, x - d * room, v),
-            edge: point(head, movingX + correction, movingY),
-            correction,
-            key,
-          });
-        }
-      }
-      offsets.set(y, correction);
-      return correction;
-    }
-    if (traces) {
-      const trace = [];
-      for (let y = 315; y <= 830; y += 5) contact(y, trace);
-      traces.push(trace);
-    }
+    const trace = [];
     for (const key of ['side' + side, 'mid' + side]) {
+      const upper = key.startsWith('side');
+      const offsets = new Map();
+      const place = layerMap(key, index, layers);
+      const angle = (layers[key]?.rotation ?? 0) * rad;
+      const scale = layers[key]?.scale ?? 1;
+      const dx = Math.cos(angle) / scale,
+        dy = -Math.sin(angle) / scale;
+      function contact(y, trace) {
+        if (y <= 310) return 0;
+        if (offsets.has(y)) return offsets.get(y);
+        const [edge] = section(y, d);
+        const [wx, wy] = warpOf?.(key, edge, y) ?? [0, 0];
+        const [rx, ry] = rest[key](edge, y);
+        const [mx, my] = hair[key](edge, y);
+        const [x, v] = place(rx + wx, ry + wy);
+        const [movingX, movingY] = place(mx + wx, my + wy);
+        const height = y + (v - ry);
+        let inward = d * (x - movingX);
+        let correction = 0;
+        const approaching = inward > 0;
+        if (approaching || trace) {
+          const blend = smooth((height - 465) / 100);
+          const faceY = height - (layers.face?.y ?? 0);
+          const bodyY = height - (layers.body?.y ?? 0);
+          const [fx, fy] = face(872 + d * section(faceY, d)[1], faceY);
+          const cheek =
+            localFace(fx, fy, p, rig.depth)[0] +
+            (warpOf?.('face', fx, fy)?.[0] ?? 0);
+          let clearance = d * (x - cheek);
+          if (blend > 0) {
+            const [bx, by] = torso(875 + d * section(bodyY, d)[1], bodyY);
+            const body = skinTorso(matrices, bx, by, p, rig, turn, motion);
+            const scale = Math.max(0.1, head[0]);
+            const gap = (d * (point(head, x, v)[0] - body[0])) / scale;
+            // A hanging lock counter-rotates, so swing also changes local Y.
+            inward += (blend * d * head[2] * (v - movingY)) / scale;
+            clearance += (gap - clearance) * blend;
+          }
+          // Preserve painted overlap. Ease into contact over the final 6 px.
+          const room = Math.max(0, clearance);
+          const band = Math.min(6, room);
+          const excess = inward - (room - band);
+          const coverage =
+            (enabled('face') ? 1 - blend : 0) + (enabled('body') ? blend : 0);
+          if (enabled(key) && approaching && excess > 0 && height < 850) {
+            const give = band ? band * Math.tanh(excess / band) : 0;
+            correction =
+              d *
+              (excess - give) *
+              coverage *
+              smooth((height - 310) / 50) *
+              (1 - smooth((height - 830) / 20));
+          }
+          if (trace) {
+            // Show the effective limit, including any overlap in the painted pose.
+            trace.push({
+              limit: point(head, x - d * room, v),
+              edge: point(head, movingX + correction, movingY),
+              correction,
+              key,
+            });
+          }
+        }
+        offsets.set(y, correction);
+        return correction;
+      }
+      if (traces) {
+        for (let y = upper ? 315 : 490; y <= (upper ? 485 : 830); y += 5)
+          contact(y, trace);
+      }
       result[key] = (x, y) => {
         const [u, v] = hair[key](x, y);
-        return [u + contact(y), v];
+        const correction = contact(y);
+        return [u + correction * dx, v + correction * dy];
       };
     }
+    if (traces) traces.push(trace);
   }
   return result;
 }

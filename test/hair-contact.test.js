@@ -101,3 +101,46 @@ test('Contact guides trace the solver without changing simulated hair', () => {
         assert.deepEqual(inspected[id](800, y), hair[id](800, y));
   }
 });
+
+test('Moving a lock away clears contacts and moves its sampled edge, not the cheek', () => {
+  const { raw, rest, matrices, turn, motion } = sample(neutral, 1);
+  const index = Object.fromEntries(doc.parts.map((p) => [p.id, p]));
+  function inspect(layers, warpOf) {
+    const traces = [];
+    constrainLocks(raw, rest, matrices, neutral, defaults, turn, motion, traces,
+      { index, layers, warpOf });
+    return traces[0].find((s) => s.limit[1] === 425);
+  }
+  const before = inspect({});
+  assert.ok(before.correction < -1);
+  for (const moved of [
+    inspect({ sideR: { x: -80 } }),
+    inspect({}, (id) => [id === 'sideR' ? -80 : 0, 0]),
+    inspect({ face: { x: 80 } }),
+  ]) assert.equal(moved.correction, 0);
+  const moved = inspect({ sideR: { x: -80 } });
+  assert.deepEqual(moved.limit, before.limit);
+  assert.equal(moved.edge[0], raw.sideR(778, 425)[0] - 80);
+});
+
+test('Contact markers coincide with the transformed strand under rotation, scale and warp', () => {
+  const p = { ...neutral, yaw: 18, pitch: 5, roll: -9 };
+  const { raw, rest, matrices, turn, motion } = sample(p, 1);
+  const index = Object.fromEntries(doc.parts.map((part) => [part.id, part]));
+  const layers = { sideR: { x: 12, y: -7, rotation: 12, scale: 1.1 } };
+  const warpOf = (id) => id === 'sideR' ? [9, 3] : [0, 0];
+  const traces = [];
+  const hair = constrainLocks(raw, rest, matrices, p, defaults, turn, motion, traces,
+    { index, layers, warpOf });
+  const trace = traces[0][(425 - 315) / 5];
+  assert.ok(trace.correction < -1);
+  const [u, v] = hair.sideR(778, 425);
+  const { x, y, width, height } = index.sideR;
+  const a = 12 * Math.PI / 180;
+  const dx = (u + 9 - x - width / 2) * 1.1;
+  const dy = (v + 3 - y - height / 2) * 1.1;
+  const [tx, ty] = point(matrices.head,
+    x + width / 2 + 12 + dx * Math.cos(a) - dy * Math.sin(a),
+    y + height / 2 - 7 + dx * Math.sin(a) + dy * Math.cos(a));
+  assert.ok(Math.hypot(trace.edge[0] - tx, trace.edge[1] - ty) < 1e-8);
+});

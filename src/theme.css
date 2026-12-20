@@ -1759,14 +1759,6 @@ section.files-page {
   line-height: 1.55;
 }
 
-.import-option {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
 .drop-zone {
   border: 1.5px dashed var(--mochi-border);
   border-radius: 10px;

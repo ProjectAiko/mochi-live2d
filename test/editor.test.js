@@ -501,7 +501,7 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
     return psd.children.map((layer) => layer.name.split(' · ')[0]);
   };
 
-  e.hideMissingParts.checked = true;
+  assert.equal(e.hideMissingParts, undefined);
   await e.psdFile.onchange({ target: { files: [psdFile('back', 'nose')] } });
   assert.equal(visible('back'), true, e.filesFeedback.textContent);
   assert.equal(visible('tail'), false);
@@ -533,10 +533,25 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
   assert.equal(visible('nose'), false);
   assert.equal(visible('skirt'), false);
 
-  e.hideMissingParts.checked = false;
   await e.psdFile.onchange({ target: { files: [psdFile('back')] } });
-  assert.equal(visible('tail'), true);
-  assert.equal((await exportedIds()).length, 46);
+  assert.equal(visible('tail'), false);
+  assert.deepEqual(await exportedIds(), ['back']);
+  e.backupProject.onclick();
+  const partial = JSON.parse(await downloads.pop().text());
+  assert.equal(partial.parts.filter((p) => p.missing).length, 45);
+  const base = JSON.parse(e.model.textContent);
+  assert.ok(!partial.parts.some((p) => base.parts.some((b) => b.url === p.url)));
+  // Older backups stored Aiko's original PNGs in place of missing parts.
+  partial.parts = partial.parts.map((p) => p.missing ? base.parts.find((b) => b.id === p.id) : p);
+  partial.name = 'Legacy QA';
+  const mixed = { name: 'legacy.mochi.json', text: async () => JSON.stringify(partial) };
+  await e.projectFile.onchange({ target: { files: [mixed] } });
+  assert.equal(e.activeCharPill.textContent, partial.name);
+  assert.deepEqual(await exportedIds(), ['back']);
+  e.backupProject.onclick();
+  const cleaned = JSON.parse(await downloads.pop().text());
+  assert.equal(cleaned.parts.filter((p) => p.missing).length, 45);
+  assert.ok(!cleaned.parts.some((p) => base.parts.some((b) => b.url === p.url)));
 });
 
 test('Auto system language on first run, manual override, live layer names and PSD export', async () => {
@@ -671,4 +686,21 @@ test('Physics inspector highlights groups, edits presets, slows playback and kee
   e.tabs.children[0].onclick();
   tick(500);
   assert.ok(before.equals(screen()));
+});
+
+test('FPS counts actual frame intervals even below 10 Hz and in slow motion', async () => {
+  const { elements: e, tick } = await openEditor();
+  e.screen.clientWidth = 0;
+  tick(0);
+  for (let i = 1; i <= 3; i++) tick(i * 200);
+  assert.equal(e.fpsBadge.textContent, '5 FPS');
+  e.physicsSpeed.value = '0.25';
+  e.physicsSpeed.onchange();
+  for (let i = 1; i <= 25; i++) tick(600 + i * 20);
+  assert.equal(e.fpsBadge.textContent, '50 FPS');
+  tick(2100);
+  assert.equal(e.fpsBadge.textContent, '1 FPS');
+  tick(6200);
+  for (let i = 1; i <= 6; i++) tick(6200 + i * 100);
+  assert.equal(e.fpsBadge.textContent, '10 FPS');
 });

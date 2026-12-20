@@ -124,6 +124,14 @@ export function projectFile(doc, name, state) {
   };
 }
 
+// Older mixed projects baked absent parts into the backup as exact copies
+// of Aiko's PNGs. Do not strip a complete backup of Aiko herself.
+export function fallbackDetector(originals, parts) {
+  const byId = new Map(originals.map((p) => [p.id, p.url]));
+  const mixed = parts.some((p) => !p.missing && p.url !== byId.get(p.id));
+  return (id, url) => mixed && url === byId.get(id);
+}
+
 export function readProject(doc, raw) {
   const project = JSON.parse(raw);
   if (
@@ -150,10 +158,11 @@ export function readProject(doc, raw) {
     )
       throw Error('error.layer');
   }
+  const isFallback = fallbackDetector(doc.parts, project.parts);
+  const updates = project.parts.filter((p) => !p.missing && !isFallback(p.id, p.url));
   return {
     name: project.name.trim(),
-    updates: project.parts.filter((p) => p.missing !== true),
-    hideMissing: project.parts.some((p) => p.missing === true),
+    updates,
     unmatched: [],
     state: {
       ...initialEdits(doc),

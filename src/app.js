@@ -1,6 +1,6 @@
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
-import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
+import { createEditStore, fallbackDetector, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
 import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder } from './layer-stage.js';
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
@@ -2625,15 +2625,17 @@ async function main() {
 
   // Parts without artwork become transparent tiles, so no control, backup or
   // export can bring the built-in artwork into a custom character.
-  async function buildCharacterAssets(overrides, hideMissing = false) {
+  async function buildCharacterAssets(overrides) {
     const nextParts = builtInParts.map((p) => ({ ...p }));
-    const nextTextures = { ...builtInTextures };
+    const nextTextures = overrides ? {} : { ...builtInTextures };
     if (overrides && typeof overrides === 'object') {
       const byIdLocal = new Map(nextParts.map((p) => [p.id, p]));
+      const isFallback = fallbackDetector(builtInParts,
+        Object.entries(overrides).map(([id, data]) => ({ id, url: data?.url })));
       await Promise.all(
         Object.entries(overrides).map(async ([id, data]) => {
           const target = byIdLocal.get(id);
-          if (!target || !data?.url) return;
+          if (!target || !data?.url || isFallback(id, data.url)) return;
           target.x = data.x;
           target.y = data.y;
           target.width = data.width;
@@ -2645,9 +2647,9 @@ async function main() {
         }),
       );
     }
-    if (hideMissing) {
+    if (overrides) {
       for (const p of nextParts) {
-        if (overrides?.[p.id]) continue;
+        if (nextTextures[p.id]) continue;
         const blank = makeCanvas(p.width, p.height);
         p.missing = true;
         p.url = blank.toDataURL('image/png');
@@ -2670,13 +2672,16 @@ async function main() {
       : customChars.find((item) => item.id === charId) || null;
     const resolvedId = targetCustom ? targetCustom.id : BUILTIN_CHARACTER_ID;
     const { parts: nextParts, textures: nextTextures } = await buildCharacterAssets(
-      targetCustom?.partOverrides,
-      targetCustom?.hideMissing,
+      targetCustom ? targetCustom.partOverrides ?? {} : null,
     );
     if (sequence !== switchSequence) return;
     if (layerDrag) endLayerDrag(true);
     warpDrag = null;
-    const nextState = edits.load(resolvedId);
+    // Missing art is a property of the stored character, even when browser
+    // settings are unavailable or predate the transparent placeholders.
+    const missing = nextParts.filter((p) => p.missing).map((p) => p.id);
+    const loaded = edits.load(resolvedId);
+    const nextState = missing.length ? withVisibility(loaded, missing, false) : loaded;
     for (const np of nextParts) {
       const live = partById.get(np.id);
       if (!live) continue;
@@ -2716,7 +2721,7 @@ async function main() {
           ? null
           : customChars.find((item) => item.id === charId);
         fileName = targetCustom ? targetCustom.name : BUILTIN_CHARACTER_NAME;
-        const built = await buildCharacterAssets(targetCustom?.partOverrides, targetCustom?.hideMissing);
+        const built = await buildCharacterAssets(targetCustom ? targetCustom.partOverrides ?? {} : null);
         exportDoc = { ...doc, parts: built.parts };
         exportTex = built.textures;
         const saved = edits.load(charId);
@@ -2982,7 +2987,7 @@ async function main() {
           ...(existing?.partOverrides || {}),
           ...partOverrides,
         };
-        const built = await buildCharacterAssets(mergedOverrides, existing?.hideMissing);
+        const built = await buildCharacterAssets(mergedOverrides);
         const thumbRender = createRenderer(
           { ...doc, parts: built.parts },
           built.textures,
@@ -3024,9 +3029,8 @@ async function main() {
         const fallbackName = file.name.replace(/\.psd$/i, '').trim() || tr('files.new');
         const charName = payload.name || inputName || fallbackName;
         const { missing, required } = missingParts(doc, Object.keys(partOverrides));
-        const hideMissing = missing.length > 0 &&
-          (restore ? payload.hideMissing : $('hideMissingParts').checked);
-        const built = await buildCharacterAssets(partOverrides, hideMissing);
+        const hideMissing = missing.length > 0;
+        const built = await buildCharacterAssets(partOverrides);
         const thumbRender = createRenderer(
           { ...doc, parts: built.parts },
           built.textures,
@@ -3046,7 +3050,9 @@ async function main() {
           hideMissing,
         });
         saving = false;
-        const savedEdits = !newState || edits.save(saved.id, newState, persistentStorage);
+        // Fresh PSDs have no user edits yet. Only restored backups need
+        // a separate settings write in addition to the character record.
+        const savedEdits = !payload.state || edits.save(saved.id, newState, persistentStorage);
         if (!restore && $('newCharName')) $('newCharName').value = '';
         customChars = await charStore.list();
         await applyCharacter(saved.id);
@@ -3241,8 +3247,11 @@ async function main() {
       requestAnimationFrame(frame);
       return;
     }
-    fpsFrames++;
-    fpsTimer += realDt;
+    // Measure actual intervals, independent of animation clamping and speed.
+    if (elapsed > 0) {
+      fpsFrames++;
+      fpsTimer += elapsed;
+    }
     if (fpsTimer >= 0.5) {
       if ($('fpsBadge'))
         $('fpsBadge').textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';

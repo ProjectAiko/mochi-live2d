@@ -5,6 +5,7 @@
 ## [0.5.0] — 未公開 / Unreleased
 
 ### 日本語
+- 自作キャラクターの不足パーツを透明にし、クリッピング元のない PSD レイヤーは非表示でクリッピングを解除します。レイヤー調整後の横髪の衝突判定と低フレームレート時の FPS 表示も修正しました。
 - 物理演算を毎秒 180 回の固定ステップに変更。髪の遅れ、耳の弾み、しっぽの連動、スカートの広がりを調整し、腰飾りの房と髪飾りを個別に設定できるようにしました。
 - 横髪が頬、肩、胸元へ入り込む動きを抑えます。物理ボーン、衝突範囲、接触点を表示し、0.25× と 0.5× で再生できます。
 - 10 グループのプリセットと、キャラクター別の風向き、強さ、突風、乱れを追加。以前のプロジェクトでは元の風力が使われます。
@@ -12,6 +13,7 @@
 - 狭い画面でパーツ一覧が操作パネルを押し出す問題と、再生速度の表示が切れる問題を修正しました。
 
 ### English
+- Missing custom parts stay transparent. PSD layers without a clipping base are exported hidden and unclipped. Side-lock collisions follow layer edits, and the FPS counter uses actual frame intervals.
 - Physics now runs at 180 fixed steps per second. Hair tips lag behind the roots, ears flex, the tail swings in stages and the skirt flares. The waist tassel and hair ornament have independent controls.
 - Side locks now respond to contact along the cheeks, shoulders and torso. Inspect bones, the collision zone and contact points at 0.25× or 0.5× speed.
 - Added presets for ten groups and per-character wind direction, strength, gusts and turbulence. Older projects retain their original motion-driven wind.
@@ -19,6 +21,7 @@
 - Fixed the collapsed layer list displacing controls on phones and the playback speed being cut off.
 
 ### 繁體中文
+- 自訂角色缺件時保持透明，匯出 PSD 時會隱藏缺少底層的剪裁圖層並解除剪裁。側髮碰撞會跟隨圖層調整，FPS 改用實際幀間隔計算。
 - 物理運算固定為每秒 180 次。調整髮尾延遲、耳尖回彈、尾巴分段擺動和裙襬展開，腰飾流蘇與頭飾可獨立設定。
 - 側髮會避開臉頰、肩膀與胸前的碰撞區。可用 0.25× 或 0.5× 檢視物理骨骼、碰撞範圍與接觸點。
 - 10 組部件均可套用參數預設。風向、強度、陣風和隨機擾動會隨角色儲存，舊專案沿用動作原有的風力。
@@ -26,6 +29,7 @@
 - 修正手機版圖層清單收合後仍占用高度，以及播放倍率顯示不完整的問題。
 
 ### 简体中文
+- 自定义角色缺件时保持透明，导出 PSD 时会隐藏缺少底层的剪贴图层并解除剪贴。侧发碰撞会跟随图层调整，FPS 改用实际帧间隔计算。
 - 物理运算固定为每秒 180 次。调整发梢延迟、耳尖回弹、尾巴分段摆动和裙摆展开，腰饰流苏与头饰可独立设置。
 - 侧发会避开脸颊、肩膀与胸前的碰撞区。可用 0.25× 或 0.5× 查看物理骨骼、碰撞范围与接触点。
 - 10 组部件均可应用参数预设。风向、强度、阵风和随机扰动随角色保存，旧项目沿用动作原有的风力。

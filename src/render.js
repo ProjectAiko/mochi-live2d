@@ -398,7 +398,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     if (contacts || motion.sideL.some(Boolean) || motion.sideR.some(Boolean)) {
       const zero = [0, 0, 0, 0];
       const rest = strands({ ...motion, sideL: zero, sideR: zero });
-      hair = constrainLocks(hair, rest, matrices, p, rig, turn, motion, contacts);
+      hair = constrainLocks(hair, rest, matrices, p, rig, turn, motion, contacts, { index, layers, warpOf });
     }
     const hairPart = (target, id) => {
       // A manually adjusted shadow is relative to the fringe.

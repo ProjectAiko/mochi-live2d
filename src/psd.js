@@ -77,7 +77,10 @@ export function exportPsdBuffer(
     const opacity = patch?.opacity ?? 1;
     // Visibility in the rig enables an expression for animation. Keep all
     // variants editable in the PSD, with only the resting pose switched on.
-    const hidden = !!p.hidden || patch?.visible === false;
+    // An orphaned clipping layer would attach to an unrelated layer below.
+    // Keep its pixels editable but suppress it in both PSD and composite.
+    const orphan = p.mask && (!textures[p.mask] || !byId.has(p.mask) || byId.get(p.mask).missing);
+    const hidden = !!orphan || !!p.hidden || patch?.visible === false;
 
     const tile = makeCanvas(p.width, p.height);
     tile.getContext('2d').drawImage(tex, 0, 0, p.width, p.height);
@@ -88,7 +91,7 @@ export function exportPsdBuffer(
       top,
       hidden,
       opacity,
-      clipping: !!p.mask,
+      clipping: !!p.mask && !orphan,
       canvas: tile,
     });
 

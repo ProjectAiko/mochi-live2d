@@ -420,7 +420,7 @@
           <h3 data-i18n="files.importTitle">新規キャラクター読込（PSD）</h3>
           <p id="importHint" class="files-card-desc" data-i18n="files.importHint">GIMP（ファイル → 名前を付けてエクスポート .psd）・Photoshop・CSP に対応。内蔵の 伏見アイコ(Aiko) を変更せず新規保存します。</p>
           <input id="newCharName" type="text" data-i18n-placeholder="files.namePlaceholder" placeholder="新しいキャラクター名（空欄ならファイル名）" data-i18n-aria="aria.name" aria-label="新しいキャラクター名">
-          <label class="import-option"><input id="hideMissingParts" type="checkbox" checked> <span data-i18n="files.hideMissing">PSD にないパーツを隠す</span></label>
+          <p class="files-card-desc" data-i18n="files.hideMissing">PSD にないパーツは透明になり、書き出す PSD には含まれません。</p>
           <div id="psdDropZone" class="drop-zone">
             <p data-i18n="files.dropHint">ここに .psd をドロップ、または下のボタンから選択</p>
             <button id="importPsd" class="primary" data-i18n="top.importPsd" data-i18n-title="top.importPsdTitle">PSD ファイルを選択して読込</button>
