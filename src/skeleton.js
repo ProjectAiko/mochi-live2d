@@ -76,6 +76,11 @@ export function crownOffset(p, rig = defaults) {
   const [x, y] = blendTurn(p.yaw, p.pitch).crown;
   return [x * rig.depth, y - EAR_REVEAL * crownReveal(p, 0)];
 }
+// Yaw leans both ears together. Nod flexes them away from each other.
+export function earMotion(motion, side, joint) {
+  const spread = motion.earSpread?.[joint] ?? 0;
+  return motion.ears[joint] + (side === 'R' ? -spread : spread);
+}
 export function poseBones(doc, p, motion, rig = defaults) {
   const yaw = Math.sin(p.yaw * rad),
     pitch = Math.sin(p.pitch * rad),
@@ -89,7 +94,7 @@ export function poseBones(doc, p, motion, rig = defaults) {
     neck: [neckAngle, yaw * 4 * rig.follow, 0],
     head: [roll - spineAngle - neckAngle, 4 * yaw, 14 * pitch],
   };
-  const swing = 0.043 * Math.tanh(motion.ears[3] / 7);
+
   for (const side of ['L', 'R']) {
     const d = side === 'R' ? -1 : 1;
     channels['arm' + side] = [
@@ -111,7 +116,7 @@ export function poseBones(doc, p, motion, rig = defaults) {
       rig['ear' + side] * rad +
         key.earTilt * rig.depth +
         d * key.spread +
-        swing +
+        0.05 * Math.tanh(earMotion(motion, side, 2) / 6) +
         (d < 0 ? -p.wink * 0.105 : 0),
       crownX,
       crownY,

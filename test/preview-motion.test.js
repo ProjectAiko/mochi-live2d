@@ -59,7 +59,7 @@ test('Linear motion, wind and breathing agree at shared times across refresh rat
         bodyX: t, bodyY: -t, breath: neutral.breath + t, wind: neutral.wind + t,
       }, groups, 1 / fps);
       if (i % (fps / 6) === 0)
-        samples.push(...motion.back, ...motion.lift.back, ...motion.lift.bust, ...motion.tail);
+        samples.push(...motion.back, ...motion.lift.back, ...motion.lift.bust, ...motion.tail, ...motion.ears, ...motion.earSpread);
     }
     return samples;
   }

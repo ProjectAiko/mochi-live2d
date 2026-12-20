@@ -248,6 +248,25 @@ const hairProfiles = {
 const hairRate = [1.48, 1.04, 0.74];
 const hairDeflection = [0.17, 0.47, 0.84];
 
+// Tail joints track the previous joint's angle. The stored values are
+// displacements, so scale by distance from the fixed base before blending.
+const tailReach = [0.2, 0.52, 0.96];
+const tailRate = [1.95, 1.4, 1.02];
+function swingTail(chain, input, frequency, damping, dt) {
+  let angle = input;
+  for (let i = 0; i < chain.length; i++) {
+    const target = tailReach[i] * (0.82 * angle + 0.18 * input);
+    // Extra proximal damping keeps a resonant tip from amplifying each link.
+    spring(chain[i], target, frequency * tailRate[i], damping + 0.09 * (2 - i), dt);
+    angle = chain[i].x / tailReach[i];
+  }
+}
+
+function spring(q, target, omega, drag, h) {
+  q.v = (q.v + (target - q.x) * omega * omega * h) / (1 + 2 * omega * drag * h);
+  q.x += h * q.v;
+}
+
 // Semi-implicit damped spring chain; each joint follows its parent.
 function integrate(chain, input, stiffness, damping, h, hair) {
   let parent = 0;
@@ -259,10 +278,7 @@ function integrate(chain, input, stiffness, damping, h, hair) {
       ? input * hairDeflection[n] +
         hair.follow * (parent - input * (hairDeflection[n - 1] ?? 0))
       : 0.48 * parent + input * (0.27 + 0.15 * n);
-    q.v =
-      (q.v + (target - q.x) * omega * omega * h) /
-      (1 + 2 * omega * drag * h);
-    q.x += h * q.v;
+    spring(q, target, omega, drag, h);
     parent = q.x;
   }
 }
@@ -285,6 +301,7 @@ export class Dynamics {
     this.links = Object.fromEntries(
       Object.keys(groupNames).map((k) => [k, chain()]),
     );
+    this.earSpread = chain();
     this.lifts = Object.fromEntries(LIFT_GROUPS.map((k) => [k, chain()]));
   }
   step(p, groups, dt, enabled = true) {
@@ -340,9 +357,9 @@ export class Dynamics {
         wind *
         (0.75 * Math.sin(t * 2.3) + 0.4 * Math.sin(t * 3.7 + 0.6));
       const inertia =
-        -speed * (ear ? 0.025 : hem ? 0.035 : tail ? 0.045 : bust ? 0.045 : 0.12);
+        -speed * (ear ? 0.043 : hem ? 0.035 : tail ? 0.045 : bust ? 0.045 : 0.12);
       const drive = tail
-        ? Math.sin(t * 2.55) * 32 - 0.85 * p.yaw
+        ? Math.sin(t * 2.55) * 32 - 0.65 * p.yaw - 18 * (p.bodyX ?? 0)
         : ear
           ? 1.6 * p.breath * Math.sin(t * 3.1)
           : hem
@@ -354,6 +371,12 @@ export class Dynamics {
       const hair = hairProfiles[key];
       const base = hair?.frequency ?? (ear ? 29 : tail ? 9 : hem ? 13 : 16);
       const frequency = base * Math.sqrt(stiffness);
+      if (tail) {
+        swingTail(chain, input, frequency, damping, dt);
+        continue;
+      }
+      // Pitch opens the ears in opposite directions, independent of yaw.
+      if (ear) integrate(this.earSpread, gain * nod * 0.045, frequency, damping, dt);
       integrate(chain, input, frequency, damping, dt, hair);
       // Raising the head leaves the tips behind, below their rest place.
       const lift = this.lifts[key];
@@ -375,6 +398,7 @@ export class Dynamics {
       );
     return {
       ...shape(this.links, SWING_LIMIT),
+      earSpread: [0, ...this.earSpread.map((joint) => joint.x)],
       lift: shape(this.lifts, LIFT_LIMIT),
     };
   }

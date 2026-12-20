@@ -7,7 +7,7 @@ import { createSurfaces } from './surfaces.js';
 import { createLayerBatch } from './layer-batch.js';
 import { hairSurface, featureSurface } from './head-shape.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
-import { defaults, point, poseBones, skinTorso } from './skeleton.js';
+import { defaults, earMotion, point, poseBones, skinTorso } from './skeleton.js';
 import { grid, deform, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
@@ -423,6 +423,12 @@ export function createRenderer(doc, textures, makeCanvas) {
       c.restore();
     };
     const part = (id) => draw(c, id, layers);
+    // The bone rotates around the crown. Only the free tip bends further.
+    const ear = (id) => {
+      const flex = 10 * Math.tanh(earMotion(motion, id.at(-1), 3) / 9);
+      if (Math.abs(flex) < 0.01) return part(id);
+      flow(c, id, [0, 0, 0.25 * flex, flex], layers, A[id][1], index[id].y);
+    };
     const jawShade =
       layers.face?.visible === false
         ? 0
@@ -568,7 +574,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         },
       },
       ...['R', 'L'].map((s) => ({ id: 'mid' + s, fn: () => hairPart(c, 'mid' + s) })),
-      ...['earR', 'earL'].map((id) => ({ id, fn: () => bone(id, () => part(id)) })),
+      ...['earR', 'earL'].map((id) => ({ id, fn: () => bone(id, () => ear(id)) })),
       { id: 'face', fn: drawFaceGroup },
       ...['sideR', 'sideL', 'bangs', 'flower'].map((name) => ({
         id: name,
