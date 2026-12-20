@@ -46,3 +46,37 @@ test('Timeline reuses previous samples, closes the loop, and invalidates on edit
   timeline.reset();
   assert.equal(at(13.105).back[3], 0);
 });
+
+test('Linear motion, wind and breathing agree at shared times across refresh rates', () => {
+  function run(fps) {
+    const d = new Dynamics();
+    d.step(neutral, groups, 1 / 60);
+    const samples = [];
+    for (let i = 1; i <= fps; i++) {
+      const t = i / fps;
+      const motion = d.step({
+        ...neutral, yaw: 24 * t, pitch: -18 * t, roll: 6 * t,
+        bodyX: t, bodyY: -t, breath: neutral.breath + t, wind: neutral.wind + t,
+      }, groups, 1 / fps);
+      if (i % (fps / 6) === 0)
+        samples.push(...motion.back, ...motion.lift.back, ...motion.lift.bust, ...motion.tail);
+    }
+    return samples;
+  }
+  const expected = run(60);
+  for (const fps of [24, 30, 90, 120, 144, 240]) {
+    const error = Math.max(...run(fps).map((x, i) => Math.abs(x - expected[i])));
+    assert.ok(error < 1e-8, `${fps} FPS deviated by ${error}`);
+  }
+});
+
+test('Partial physics ticks accumulate and are discarded after a long pause', () => {
+  const d = new Dynamics();
+  const still = d.positions();
+  assert.deepEqual(d.step(neutral, groups, 1 / 360), still);
+  assert.notDeepEqual(d.step(neutral, groups, 1 / 360), still);
+  d.step(neutral, groups, 1 / 360);
+  const turned = { ...neutral, yaw: 30 };
+  assert.deepEqual(d.step(turned, groups, 1), still);
+  assert.deepEqual(d.step(turned, groups, 1 / 360), still);
+});

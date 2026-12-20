@@ -3139,7 +3139,8 @@ async function main() {
   }
 
   function frame(now) {
-    const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.1);
+    const elapsed = last === null ? 0 : (now - last) / 1000;
+    const dt = Math.min(elapsed, 0.1);
     last = now;
     if (aligning) {
       if (dirty) draw();
@@ -3214,7 +3215,7 @@ async function main() {
     }
     if (mode !== 'paused') {
       if (!timelinePose)
-        motion = $('enabled').checked ? dyn.step(pose, state.groups, dt) : still;
+        motion = $('enabled').checked ? dyn.step(pose, state.groups, elapsed) : still;
       invalidate();
     }
     if (dirty) {

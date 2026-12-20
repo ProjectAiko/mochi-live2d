@@ -248,6 +248,9 @@ function integrate(chain, input, stiffness, damping, h) {
     parent = q.x;
   }
 }
+const PHYSICS_STEP = 1 / 180;
+const inputs = ['yaw', 'pitch', 'roll', 'bodyX', 'bodyY', 'breath', 'wind'];
+
 // Each group integrates a chain of three damped joints. A fixed anchor keeps the roots at rest.
 export class Dynamics {
   constructor() {
@@ -255,6 +258,8 @@ export class Dynamics {
   }
   reset() {
     this.clock = 0;
+    this.remainder = 0;
+    this.previousTick = null;
     this.turnLag = 0;
     this.nodLag = 0;
     this.last = null;
@@ -271,8 +276,27 @@ export class Dynamics {
       return this.positions();
     }
     if (dt <= 0) return this.positions();
-    const old = this.last ?? p;
+    const start = this.last ?? p;
     this.last = { ...p };
+    this.previousTick ??= start;
+    // Sample the pose at tick boundaries, even when a tick spans several frames.
+    const elapsed = this.remainder + dt;
+    const ticks = Math.floor(elapsed / PHYSICS_STEP + 1e-10);
+    for (let i = 1; i <= ticks; i++) {
+      const fraction = Math.min(1, (i * PHYSICS_STEP - this.remainder) / dt);
+      const sample = {};
+      for (const key of inputs) {
+        const from = start[key] ?? 0;
+        sample[key] = from + ((p[key] ?? 0) - from) * fraction;
+      }
+      this.tick(sample, this.previousTick, groups);
+      this.previousTick = sample;
+    }
+    this.remainder = Math.max(0, elapsed - ticks * PHYSICS_STEP);
+    return this.positions();
+  }
+  tick(p, old, groups) {
+    const dt = PHYSICS_STEP;
     // Carry unconsumed degrees across frames. Clipping just the velocity
     // would make the impulse of an instant pose change proportional to dt.
     this.turnLag += p.yaw - old.yaw + 1.65 * (p.roll - old.roll) +
@@ -285,52 +309,47 @@ export class Dynamics {
     const speed = turn / dt;
     const nod = tilt / dt;
     const breathVel = clamp((p.breath - old.breath) / dt, -10, 10);
-    const steps = Math.ceil(dt * 180),
-      h = dt / steps;
-    for (let j = 0; j < steps; j++) {
-      this.clock += h;
-      const t = this.clock;
-      for (const [key, chain] of Object.entries(this.links)) {
-        const [gain, stiffness, damping, wind] = groups[key];
-        const tail = key === 'tail',
-          ear = key === 'ears',
-          hem = key === 'skirt',
-          bust = key === 'bust';
-        const air =
-          p.wind *
-          wind *
-          (0.75 * Math.sin(t * 2.3) + 0.4 * Math.sin(t * 3.7 + 0.6));
-        const inertia =
-          -speed * (ear ? 0.025 : hem ? 0.035 : tail ? 0.045 : bust ? 0.045 : 0.12);
-        const drive = tail
-          ? Math.sin(t * 2.55) * 32 - 0.85 * p.yaw
-          : ear
-            ? 1.6 * p.breath * Math.sin(t * 3.1)
-            : hem
-              ? -0.35 * p.yaw
-              : bust
-                ? 0.22 * p.roll - 0.12 * p.yaw
-                : 0.65 * p.roll;
-        const input = gain * (drive + inertia + air * (ear ? 4 : hem ? 6 : bust ? 4.5 : 17));
-        const base = ear ? 29 : tail ? 9 : hem ? 13 : bust ? 16 : 19;
-        integrate(chain, input, base * Math.sqrt(stiffness), damping, h);
-        // Raising the head leaves the tips behind, below their rest place.
-        const lift = this.lifts[key];
-        if (lift) {
-          const liftInput = bust
-            ? gain * (nod * 0.09 + breathVel * 10)
-            : gain * nod * NOD_INERTIA;
-          integrate(
-            lift,
-            liftInput,
-            base * Math.sqrt(stiffness),
-            damping,
-            h,
-          );
-        }
+    this.clock += dt;
+    const t = this.clock;
+    for (const [key, chain] of Object.entries(this.links)) {
+      const [gain, stiffness, damping, wind] = groups[key];
+      const tail = key === 'tail',
+        ear = key === 'ears',
+        hem = key === 'skirt',
+        bust = key === 'bust';
+      const air =
+        p.wind *
+        wind *
+        (0.75 * Math.sin(t * 2.3) + 0.4 * Math.sin(t * 3.7 + 0.6));
+      const inertia =
+        -speed * (ear ? 0.025 : hem ? 0.035 : tail ? 0.045 : bust ? 0.045 : 0.12);
+      const drive = tail
+        ? Math.sin(t * 2.55) * 32 - 0.85 * p.yaw
+        : ear
+          ? 1.6 * p.breath * Math.sin(t * 3.1)
+          : hem
+            ? -0.35 * p.yaw
+            : bust
+              ? 0.22 * p.roll - 0.12 * p.yaw
+              : 0.65 * p.roll;
+      const input = gain * (drive + inertia + air * (ear ? 4 : hem ? 6 : bust ? 4.5 : 17));
+      const base = ear ? 29 : tail ? 9 : hem ? 13 : bust ? 16 : 19;
+      integrate(chain, input, base * Math.sqrt(stiffness), damping, dt);
+      // Raising the head leaves the tips behind, below their rest place.
+      const lift = this.lifts[key];
+      if (lift) {
+        const liftInput = bust
+          ? gain * (nod * 0.09 + breathVel * 10)
+          : gain * nod * NOD_INERTIA;
+        integrate(
+          lift,
+          liftInput,
+          base * Math.sqrt(stiffness),
+          damping,
+          dt,
+        );
       }
     }
-    return this.positions();
   }
   positions() {
     const shape = (chains, limit) =>
