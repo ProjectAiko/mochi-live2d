@@ -234,16 +234,34 @@ const NOD_INERTIA = 0.1;
 // length, so it saturates early enough that the shortest (bangs) cannot fold.
 const SWING_LIMIT = 95;
 export const LIFT_LIMIT = 18;
+// Short locks settle first. Longer locks transfer more movement through
+// the preceding joint instead of driving all three joints simultaneously.
+const sideLock = { frequency: 20, follow: 0.75 };
+const hairProfiles = {
+  bangs: { frequency: 24, follow: 0.62 },
+  sideL: sideLock,
+  sideR: sideLock,
+  back: { frequency: 19, follow: 0.86 },
+};
+// The scalp end resists bending. Keep the static tip gain near 0.84
+// across lengths so existing wind and amplitude settings stay useful.
+const hairRate = [1.48, 1.04, 0.74];
+const hairDeflection = [0.17, 0.47, 0.84];
+
 // Semi-implicit damped spring chain; each joint follows its parent.
-function integrate(chain, input, stiffness, damping, h) {
+function integrate(chain, input, stiffness, damping, h, hair) {
   let parent = 0;
   for (let n = 0; n < chain.length; n++) {
     const q = chain[n],
-      omega = stiffness / (1 + n * 0.16);
-    const target = 0.48 * parent + input * (0.27 + 0.15 * n);
+      omega = stiffness * (hair ? hairRate[n] : 1 / (1 + n * 0.16));
+    const drag = hair ? damping + 0.06 * (2 - n) : damping;
+    const target = hair
+      ? input * hairDeflection[n] +
+        hair.follow * (parent - input * (hairDeflection[n - 1] ?? 0))
+      : 0.48 * parent + input * (0.27 + 0.15 * n);
     q.v =
       (q.v + (target - q.x) * omega * omega * h) /
-      (1 + 2 * omega * damping * h);
+      (1 + 2 * omega * drag * h);
     q.x += h * q.v;
     parent = q.x;
   }
@@ -333,21 +351,17 @@ export class Dynamics {
               ? 0.22 * p.roll - 0.12 * p.yaw
               : 0.65 * p.roll;
       const input = gain * (drive + inertia + air * (ear ? 4 : hem ? 6 : bust ? 4.5 : 17));
-      const base = ear ? 29 : tail ? 9 : hem ? 13 : bust ? 16 : 19;
-      integrate(chain, input, base * Math.sqrt(stiffness), damping, dt);
+      const hair = hairProfiles[key];
+      const base = hair?.frequency ?? (ear ? 29 : tail ? 9 : hem ? 13 : 16);
+      const frequency = base * Math.sqrt(stiffness);
+      integrate(chain, input, frequency, damping, dt, hair);
       // Raising the head leaves the tips behind, below their rest place.
       const lift = this.lifts[key];
       if (lift) {
         const liftInput = bust
           ? gain * (nod * 0.09 + breathVel * 10)
           : gain * nod * NOD_INERTIA;
-        integrate(
-          lift,
-          liftInput,
-          base * Math.sqrt(stiffness),
-          damping,
-          dt,
-        );
+        integrate(lift, liftInput, frequency, damping, dt, hair);
       }
     }
   }
