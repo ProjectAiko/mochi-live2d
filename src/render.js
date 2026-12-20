@@ -1,3 +1,4 @@
+import { drawPhysics, earCurve } from './physics-guides.js';
 import { traceNeck, reveal, sampleSkin, shadeThroat } from './chin.js';
 import { createJaw } from './jaw.js';
 import { shadeFace, shadeJaw } from './complexion.js';
@@ -7,7 +8,7 @@ import { createSurfaces } from './surfaces.js';
 import { createLayerBatch } from './layer-batch.js';
 import { hairSurface, featureSurface } from './head-shape.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
-import { defaults, earMotion, point, poseBones, skinTorso } from './skeleton.js';
+import { defaults, point, poseBones, skinTorso } from './skeleton.js';
 import { grid, deform, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
@@ -393,10 +394,11 @@ export function createRenderer(doc, textures, makeCanvas) {
       return { ...cap, ...longHair(p, rig, turn, state, cap) };
     };
     let hair = strands(motion);
-    if (motion.sideL.some(Boolean) || motion.sideR.some(Boolean)) {
+    const contacts = debug.contacts ? [] : null;
+    if (contacts || motion.sideL.some(Boolean) || motion.sideR.some(Boolean)) {
       const zero = [0, 0, 0, 0];
       const rest = strands({ ...motion, sideL: zero, sideR: zero });
-      hair = constrainLocks(hair, rest, matrices, p, rig, turn, motion);
+      hair = constrainLocks(hair, rest, matrices, p, rig, turn, motion, contacts);
     }
     const hairPart = (target, id) => {
       // A manually adjusted shadow is relative to the fringe.
@@ -430,9 +432,9 @@ export function createRenderer(doc, textures, makeCanvas) {
     const part = (id) => draw(c, id, layers);
     // The bone rotates around the crown. Only the free tip bends further.
     const ear = (id) => {
-      const flex = 10 * Math.tanh(earMotion(motion, id.at(-1), 3) / 9);
-      if (Math.abs(flex) < 0.01) return part(id);
-      flow(c, id, [0, 0, 0.25 * flex, flex], layers, A[id][1], index[id].y);
+      const curve = earCurve(motion, id);
+      if (!curve[3]) return part(id);
+      flow(c, id, curve, layers, A[id][1], index[id].y);
     };
     const jawShade =
       layers.face?.visible === false
@@ -596,6 +598,9 @@ export function createRenderer(doc, textures, makeCanvas) {
     batch?.flush();
     if (debug.mesh || debug.bones || debug.warp)
       guides(target, doc, matrices, meshes, debug, warps, p);
+    if (contacts || debug.physicsGroup)
+      drawPhysics(target, { contacts, group: debug.physicsGroup, pixelRatio: debug.pixelRatio, index, layers,
+        matrices, p, rig, turn, motion, hair, warpOf, pivots: A });
     return { matrices, meshes };
   };
 }

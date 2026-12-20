@@ -30,13 +30,22 @@ function section(y, d) {
 
 // Both layers use the same correction at their join. Translate a whole
 // mesh row so a contact cannot flatten the strand or change its width.
-export function constrainLocks(hair, rest, matrices, p, rig, turn, motion) {
+export function constrainLocks(
+  hair,
+  rest,
+  matrices,
+  p,
+  rig,
+  turn,
+  motion,
+  traces,
+) {
   const head = matrices.head;
   const result = { ...hair };
   for (const side of ['R', 'L']) {
     const d = side === 'R' ? -1 : 1;
     const offsets = new Map();
-    function contact(y) {
+    function contact(y, trace) {
       if (y <= 310) return 0;
       if (offsets.has(y)) return offsets.get(y);
       const [edge, radius] = section(y, d);
@@ -45,7 +54,8 @@ export function constrainLocks(hair, rest, matrices, p, rig, turn, motion) {
       const [movingX, movingY] = hair[key](edge, y);
       let inward = d * (x - movingX);
       let correction = 0;
-      if (inward > 0) {
+      const approaching = inward > 0;
+      if (approaching || trace) {
         const blend = smooth((y - 465) / 100);
         const cheek =
           blend < 1 ? localFace(872 + d * radius, y, p, rig.depth)[0] : 0;
@@ -72,13 +82,27 @@ export function constrainLocks(hair, rest, matrices, p, rig, turn, motion) {
         const room = Math.max(0, clearance);
         const band = Math.min(6, room);
         const excess = inward - (room - band);
-        if (excess > 0) {
+        if (approaching && excess > 0) {
           const give = band ? band * Math.tanh(excess / band) : 0;
           correction = d * (excess - give) * smooth((y - 310) / 50);
+        }
+        if (trace) {
+          // Show the effective limit, including any overlap in the painted pose.
+          trace.push({
+            limit: point(head, x - d * room, v),
+            edge: point(head, movingX + correction, movingY),
+            correction,
+            key,
+          });
         }
       }
       offsets.set(y, correction);
       return correction;
+    }
+    if (traces) {
+      const trace = [];
+      for (let y = 315; y <= 830; y += 5) contact(y, trace);
+      traces.push(trace);
     }
     for (const key of ['side' + side, 'mid' + side]) {
       result[key] = (x, y) => {

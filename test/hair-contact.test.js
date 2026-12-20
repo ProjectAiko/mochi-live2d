@@ -82,3 +82,22 @@ test('Outward swing, roots and rear sheet remain unconstrained', () => {
     assert.deepEqual(hair.sideR(770, 290), raw.sideR(770, 290));
   }
 });
+
+test('Contact guides trace the solver without changing simulated hair', () => {
+  for (const direction of [-1, 0, 1]) {
+    const p = { ...neutral, yaw: 15, pitch: -10, roll: 10 };
+    const { rest, raw, hair, matrices, turn, motion } = sample(p, direction);
+    const traces = [];
+    const inspected = constrainLocks(raw, rest, matrices, p, defaults, turn, motion, traces);
+    assert.equal(traces.length, 2);
+    for (const [i, trace] of traces.entries()) {
+      const d = i === 0 ? -1 : 1;
+      assert.equal(trace.some((s) => Math.abs(s.correction) > 0.1), direction === -d);
+      for (const { edge, limit } of trace)
+        assert.ok([...edge, ...limit].every(Number.isFinite));
+    }
+    for (const id of ['sideR', 'midR', 'sideL', 'midL'])
+      for (let y = 310; y <= 830; y += 5)
+        assert.deepEqual(inspected[id](800, y), hair[id](800, y));
+  }
+});

@@ -1015,6 +1015,27 @@ aside#rightPanel h2 {
   gap: 8px;
 }
 
+#physics .line select {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+#physics .loops label,
+#physics label.line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+#physics .line span {
+  white-space: nowrap;
+}
+#physics small {
+  color: var(--mochi-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 /* Head position */
 .xy-header {
   display: flex;

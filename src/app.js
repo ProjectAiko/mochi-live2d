@@ -178,6 +178,8 @@ async function main() {
     view = 1,
     dirty = true,
     last = null,
+    speed = 1,
+    idleTime = null,
     activeTab = 'pose',
     warpHover = -1,
     warpDrag = null,
@@ -359,7 +361,7 @@ async function main() {
     }
     syncWarpButtons();
 
-    $('time').textContent = t.toFixed(2) + ' / ' + duration + 's';
+    $('time').textContent = t.toFixed(2) + ' / ' + duration + 's' + (speed === 1 ? '' : ' · ' + speed + '×');
     for (const button of $('clips').children)
       button.classList.toggle(
         'on',
@@ -1731,9 +1733,37 @@ async function main() {
   for (const p of [...doc.parts].reverse())
     part.add(new Option(labelFor(p.id) + ' · ' + p.id, p.id));
 
+  // Presets scale the model's defaults, never the last preset applied.
+  const profiles = {
+    default: [1, 1, 1, 1],
+    soft: [1.15, 0.68, 1.15, 1.2],
+    bouncy: [1.18, 1.18, 0.65, 1],
+    firm: [0.7, 1.65, 1.35, 0.7],
+  };
+  function profileValues(name) {
+    return doc.groups[group.value].map((v, i) =>
+      clamp(Math.round(v * profiles[name][i] * 100) / 100, ...limits[i]));
+  }
+  function syncPreset() {
+    $('physicsPreset').value = Object.keys(profiles).find((name) =>
+      profileValues(name).every((v, i) => v === state.groups[group.value][i])) ?? 'custom';
+  }
+  $('physicsPreset').onchange = () => {
+    state.groups[group.value] = profileValues($('physicsPreset').value);
+    commitEdit();
+    syncGroup();
+    refreshPhysics();
+  };
+  $('physicsBones').onchange = $('physicsContacts').onchange = invalidate;
+  $('physicsSpeed').onchange = () => {
+    speed = Number($('physicsSpeed').value);
+    syncPose();
+  };
+
   const params = limits.map((bounds, i) =>
     range('params', tr('phys.p' + i), ...bounds, 0.01, (v, gesture) => {
       state.groups[group.value][i] = v;
+      syncPreset();
       commitEdit(gesture);
       refreshPhysics();
     }),
@@ -1779,6 +1809,8 @@ async function main() {
     setWind({ ...state.wind, direction: Number($('windDirection').value) });
 
   function syncGroup() {
+    syncPreset();
+    invalidate();
     syncWind();
     syncPose();
     params.forEach((set, i) => set(state.groups[group.value][i]));
@@ -3163,6 +3195,9 @@ async function main() {
       state.rig,
       {
         bones: $('bones').checked,
+        pixelRatio: ratio,
+        physicsGroup: activeTab === 'physics' && $('physicsBones').checked ? group.value : null,
+        contacts: activeTab === 'physics' && $('physicsContacts').checked,
         mesh:
           $('mesh').checked &&
           ($('surface').value === 'all' || $('surface').value),
@@ -3184,7 +3219,9 @@ async function main() {
 
   function frame(now) {
     const elapsed = last === null ? 0 : (now - last) / 1000;
-    const dt = Math.min(elapsed, 0.1);
+    const realDt = Math.min(elapsed, 0.1);
+    const dt = realDt * speed;
+    idleTime = idleTime === null ? now * 0.001 : idleTime + elapsed * speed;
     last = now;
     if (aligning) {
       if (dirty) draw();
@@ -3193,7 +3230,7 @@ async function main() {
       return;
     }
     fpsFrames++;
-    fpsTimer += dt;
+    fpsTimer += realDt;
     if (fpsTimer >= 0.5) {
       if ($('fpsBadge'))
         $('fpsBadge').textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
@@ -3201,7 +3238,7 @@ async function main() {
       fpsTimer = 0;
     }
     if (mode === 'idle') {
-      const target = idlePose(now * 0.001);
+      const target = idlePose(idleTime);
       const blend = Math.min(1, dt * 6);
       for (const k of Object.keys(neutral)) {
         if (k === 'blink' || k === 'breath') pose[k] = target[k];
@@ -3221,12 +3258,12 @@ async function main() {
       pose.roll += (mx * 8 - pose.roll) * lerp;
       pose.gaze += (mx - pose.gaze) * Math.min(1, dt * 12);
       pose.gazeY += (-my - (pose.gazeY ?? 0)) * Math.min(1, dt * 12);
-      pose.breath = (Math.sin(now * 0.002) + 1) * 0.5;
+      pose.breath = (Math.sin(idleTime * 2) + 1) * 0.5;
       syncPose();
     } else if (mode === 'camera') {
       updateCameraTracking(now);
       const tSec = now * 0.001;
-      const fast = Math.min(1, dt * 18);
+      const fast = Math.min(1, realDt * 18);
       const step = (k) =>
         camOpts.smooth
           ? camFilters[k].filter(camTarget[k], tSec)
@@ -3239,7 +3276,7 @@ async function main() {
       syncPose();
     }
     if (micActive) {
-      updateMicLipSync(dt);
+      updateMicLipSync(realDt);
       if (mode === 'camera') {
         if (micOpen > pose.open) pose.open = micOpen;
         if (micOpen > 0.12 && micOpen >= (camTarget.open ?? 0) * 0.85) {
@@ -3258,8 +3295,13 @@ async function main() {
       invalidate();
     }
     if (mode !== 'paused') {
-      if (!timelinePose)
-        motion = $('enabled').checked ? dyn.step(pose, state.groups, elapsed, true, state.wind) : still;
+      if (!timelinePose) {
+        // A suspended tab must reset springs even during slow playback.
+        const physicsDt = elapsed > 0.25 ? elapsed : elapsed * speed;
+        motion = $('enabled').checked
+          ? dyn.step(pose, state.groups, physicsDt, true, state.wind)
+          : still;
+      }
       invalidate();
     }
     if (dirty) {

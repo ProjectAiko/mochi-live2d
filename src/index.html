@@ -238,8 +238,34 @@
 
       <section id="physics" hidden>
         <div class="card-box">
+          <div class="line">
+            <h2 data-i18n="phys.inspect">動きの確認</h2>
+            <label><span data-i18n="phys.speed">再生速度</span>
+              <select id="physicsSpeed">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+              </select>
+            </label>
+          </div>
+          <div class="loops">
+            <label><input type="checkbox" id="physicsBones"> <span data-i18n="phys.bones">物理ボーン</span></label>
+            <label><input type="checkbox" id="physicsContacts"> <span data-i18n="phys.contacts">衝突範囲</span></label>
+          </div>
+          <small data-i18n="phys.legend">黄色は選択中のボーン、ピンクは髪の衝突範囲、オレンジは接触点です。</small>
+        </div>
+        <div class="card-box">
           <div class="line"><h2 data-i18n="phys.title">揺れ物設定</h2><label><input id="enabled" type="checkbox" checked> <span data-i18n="phys.enable">物理を有効化</span></label></div>
           <select id="group" data-i18n-aria="aria.group" aria-label="物理グループ"></select>
+          <label class="line"><span data-i18n="phys.preset">プリセット</span>
+            <select id="physicsPreset">
+              <option value="default" data-i18n="phys.default">標準</option>
+              <option value="soft" data-i18n="phys.soft">柔らかい</option>
+              <option value="bouncy" data-i18n="phys.bouncy">弾む</option>
+              <option value="firm" data-i18n="phys.firm">硬め</option>
+              <option value="custom" disabled data-i18n="wind.custom">カスタム</option>
+            </select>
+          </label>
           <div id="params"></div>
           <button id="resetGroup" data-i18n="phys.reset">このグループを戻す</button>
         </div>
