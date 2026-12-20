@@ -1,3 +1,4 @@
+import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
 import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
 import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder } from './layer-stage.js';
@@ -294,8 +295,12 @@ async function main() {
   ];
   const sliders = controls.map(([key, min, max]) => [
     key,
-    range('poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v) => {
+    range('poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v, gesture) => {
       changeMode('manual');
+      if (key === 'wind' && state.wind) {
+        setWind({ ...state.wind, strength: v }, gesture);
+        return;
+      }
       pose[key] = v;
       if (key === 'wind') manualWind = v;
       if (key === 'round' && v > 0 && pose.open < 0.1) pose.open = 0.6;
@@ -338,7 +343,8 @@ async function main() {
   }
 
   function syncPose() {
-    for (const [key, set] of sliders) set(pose[key]);
+    for (const [key, set] of sliders)
+      set(key === 'wind' && state.wind ? state.wind.strength : pose[key]);
     syncXYUI();
     const duration = preview.duration;
     $('seek').max = duration;
@@ -1736,7 +1742,45 @@ async function main() {
     timeline.reset();
     invalidate();
   }
+  const windKeys = ['strength', 'gust', 'turbulence'];
+  const windSliders = windKeys.map((key) =>
+    range('windControls', tr('wind.' + key), 0, key === 'strength' ? 2 : 1, 0.01,
+      (v, gesture) => setWind({ ...state.wind, [key]: v }, gesture)),
+  );
+  function syncWind() {
+    const config = state.wind;
+    const preset = config && Object.keys(windPresets).find((name) =>
+      Object.keys(windPresets[name]).every((key) => windPresets[name][key] === config[key]),
+    );
+    $('windPreset').value = config ? preset || 'custom' : 'auto';
+    $('windDirection').disabled = !config;
+    $('windDirection').value = String(config?.direction ?? 0);
+    windSliders.forEach((set, i) => {
+      set(config?.[windKeys[i]] ?? 0);
+      set.disabled(!config);
+    });
+  }
+  function setWind(config, gesture) {
+    if (config) state.wind = { ...config };
+    else delete state.wind;
+    commitEdit(gesture);
+    syncWind();
+    syncPose();
+    refreshPhysics();
+    if (mode === 'paused' && !timelinePose && !aligning) changeMode('manual');
+  }
+  $('windPreset').onchange = () => {
+    const name = $('windPreset').value;
+    setWind(name === 'custom'
+      ? { ...windPresets.calm, strength: 1 }
+      : windPresets[name]);
+  };
+  $('windDirection').onchange = () =>
+    setWind({ ...state.wind, direction: Number($('windDirection').value) });
+
   function syncGroup() {
+    syncWind();
+    syncPose();
     params.forEach((set, i) => set(state.groups[group.value][i]));
   }
   group.onchange = syncGroup;
@@ -2991,7 +3035,7 @@ async function main() {
 
   function sampleTimelineMotion() {
     if (timelinePose) {
-      motion = $('enabled').checked ? timeline.at(preview, state.groups, t) : still;
+      motion = $('enabled').checked ? timeline.at(preview, state.groups, t, state.wind) : still;
     }
   }
 
@@ -3215,7 +3259,7 @@ async function main() {
     }
     if (mode !== 'paused') {
       if (!timelinePose)
-        motion = $('enabled').checked ? dyn.step(pose, state.groups, elapsed) : still;
+        motion = $('enabled').checked ? dyn.step(pose, state.groups, elapsed, true, state.wind) : still;
       invalidate();
     }
     if (dirty) {
@@ -3240,6 +3284,7 @@ async function main() {
     }
     for (const [key, set] of sliders) set.label(tr('ctrl.' + key));
     params.forEach((set, i) => set.label(tr('phys.p' + i)));
+    windSliders.forEach((set, i) => set.label(tr('wind.' + windKeys[i])));
     offsetX.label(tr('layer.offsetX'));
     offsetY.label(tr('layer.offsetY'));
     layerScale.label(tr('layer.scale'));

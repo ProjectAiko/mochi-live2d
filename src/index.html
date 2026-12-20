@@ -243,6 +243,26 @@
           <div id="params"></div>
           <button id="resetGroup" data-i18n="phys.reset">このグループを戻す</button>
         </div>
+        <div class="card-box">
+          <h2 data-i18n="wind.title">風の設定</h2>
+          <select id="windPreset" data-i18n-aria="wind.title" aria-label="風の設定">
+            <option value="auto" data-i18n="wind.auto">モーションに従う</option>
+            <option value="calm" data-i18n="wind.calm">無風</option>
+            <option value="breeze" data-i18n="wind.breeze">そよ風</option>
+            <option value="gusts" data-i18n="wind.gusts">突風</option>
+            <option value="strong" data-i18n="wind.strong">強風</option>
+            <option value="custom" data-i18n="wind.custom">カスタム</option>
+          </select>
+          <label class="line"><span data-i18n="wind.direction">風向き</span>
+            <select id="windDirection">
+              <option value="-1" data-i18n="wind.left">← 左へ</option>
+              <option value="1" data-i18n="wind.right">→ 右へ</option>
+              <option value="0" data-i18n="wind.alternate">↔ 往復</option>
+            </select>
+          </label>
+          <div id="windControls"></div>
+          <small data-i18n="wind.hint">モーションに従うと、ポーズやクリップの風力を使います。ほかの設定はすべてのモードに適用されます。</small>
+        </div>
         <p data-i18n="phys.hint">剛性が高いほど戻りが速く、減衰が高いほど跳ね返りが抑えられます。「風」クリップで確認できます。</p>
       </section>
 

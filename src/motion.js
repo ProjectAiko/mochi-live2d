@@ -1,3 +1,4 @@
+import { readWind, windAt } from './wind.js';
 import { readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
 // Simulation time is independent of the display refresh rate. Angles in the UI are degrees.
@@ -307,7 +308,7 @@ export class Dynamics {
     this.earSpread = chain();
     this.lifts = Object.fromEntries(LIFT_GROUPS.map((k) => [k, chain()]));
   }
-  step(p, groups, dt, enabled = true) {
+  step(p, groups, dt, enabled = true, windSettings) {
     if (!enabled || dt > 0.25) {
       this.reset();
       this.last = { ...p };
@@ -327,13 +328,13 @@ export class Dynamics {
         const from = start[key] ?? 0;
         sample[key] = from + ((p[key] ?? 0) - from) * fraction;
       }
-      this.tick(sample, this.previousTick, groups);
+      this.tick(sample, this.previousTick, groups, windSettings);
       this.previousTick = sample;
     }
     this.remainder = Math.max(0, elapsed - ticks * PHYSICS_STEP);
     return this.positions();
   }
-  tick(p, old, groups) {
+  tick(p, old, groups, windSettings) {
     const dt = PHYSICS_STEP;
     // Carry unconsumed degrees across frames. Clipping just the velocity
     // would make the impulse of an instant pose change proportional to dt.
@@ -349,15 +350,13 @@ export class Dynamics {
     const breathVel = clamp((p.breath - old.breath) / dt, -10, 10);
     this.clock += dt;
     const t = this.clock;
+    const airflow = windAt(t, p.wind, windSettings);
     for (const [key, chain] of Object.entries(this.links)) {
       const [gain, stiffness, damping, wind] = groups[key];
       const tail = key === 'tail',
         ear = key === 'ears',
         bust = key === 'bust';
-      const air =
-        p.wind *
-        wind *
-        (0.75 * Math.sin(t * 2.3) + 0.4 * Math.sin(t * 3.7 + 0.6));
+      const air = airflow * wind;
       if (key === 'skirt') {
         // The waistband follows the hips. The lower fabric catches the wind.
         const force = -0.35 * p.yaw - 14 * (p.bodyX ?? 0) - speed * 0.055 + air * 11;
@@ -491,6 +490,7 @@ export function readSettings(doc, raw, onWarpLimit) {
     layers[id] = clean;
   }
   const out = { groups, layers };
+  if (obj.wind !== undefined) out.wind = readWind(obj.wind);
   if (obj.layerOrder !== undefined) {
     const baseIds = doc.parts.filter((p) => !p.mask).map((p) => p.id);
     const valid = new Set(baseIds);

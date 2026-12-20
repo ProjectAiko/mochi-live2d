@@ -582,3 +582,37 @@ test('Auto system language on first run, manual override, live layer names and P
   assert.equal(restored.langSelect.value, 'zh-CN');
   assert.equal(restored.part.children.find((opt) => opt.value === 'back').textContent, '后发 · back');
 });
+
+test('Wind controls support presets, undo and settings restore without losing manual wind', async () => {
+  const { elements: e, downloads } = await openEditor();
+  const preset = (value) => {
+    e.windPreset.value = value;
+    e.windPreset.onchange();
+  };
+  const strength = e.windControls.children[0].children[1];
+  const poseWind = e.poses.children.at(-1).children[1];
+  poseWind.value = 0.31;
+  poseWind.oninput();
+  assert.equal(e.windPreset.value, 'auto');
+  assert.equal(strength.disabled, true);
+  preset('breeze');
+  assert.equal(+strength.value, 0.55);
+  e.windDirection.value = '-1';
+  e.windDirection.onchange();
+  assert.equal(e.windPreset.value, 'custom');
+  e.editUndo.onclick();
+  assert.equal(e.windPreset.value, 'breeze');
+  e.editRedo.onclick();
+  assert.equal(+e.windDirection.value, -1);
+  strength.value = 1.23;
+  strength.oninput();
+  assert.equal(+poseWind.value, 1.23);
+  e.save.onclick();
+  const saved = JSON.parse(await downloads[0].text());
+  assert.deepEqual(saved.wind, { strength: 1.23, direction: -1, gust: 0.24, turbulence: 0.22 });
+  preset('auto');
+  assert.equal(+poseWind.value, 0.31);
+  await e.file.onchange({ target: { files: downloads } });
+  assert.equal(+strength.value, 1.23);
+  assert.equal(+e.windDirection.value, -1);
+});

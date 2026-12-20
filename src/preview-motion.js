@@ -21,8 +21,9 @@ export class PreviewMotion {
     this.frames = [];
   }
 
-  at(clip, groups, seconds) {
-    if (this.clip !== clip || this.groups !== groups) {
+  at(clip, groups, seconds, wind) {
+    if (this.clip !== clip || this.groups !== groups || this.wind !== wind) {
+      this.wind = wind;
       this.clip = clip;
       this.groups = groups;
       this.solver = new Dynamics();
@@ -36,7 +37,7 @@ export class PreviewMotion {
     const hi = Math.ceil(frame);
     while (this.frames.length <= hi) {
       const pose = clip.sample(this.frames.length / FPS);
-      this.frames.push(this.solver.step(pose, groups, 1 / FPS));
+      this.frames.push(this.solver.step(pose, groups, 1 / FPS, true, wind));
     }
     // All inspection clips end in the starting pose. Ease the remaining
     // spring displacement to rest at the join, including the autonomous tail.

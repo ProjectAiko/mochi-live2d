@@ -62,7 +62,7 @@ ffmpeg.stdin.on('error', (e) => {
 g.imageSmoothingQuality = 'high';
 for (let i = 0; i < 16 * fps; i++) {
   const pose = performancePose(i / fps);
-  const motion = timeline.at(clip, settings.groups, i / fps);
+  const motion = timeline.at(clip, settings.groups, i / fps, settings.wind);
   c.clearRect(0, 0, doc.w, doc.h);
   render(c, pose, motion, settings.layers, settings.rig, {}, settings.warps);
   g.fillStyle = '#f1edf6';
