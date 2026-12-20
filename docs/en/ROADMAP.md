@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Development version [v0.5.0](./README.md) · Implemented, pending release
+Latest release [v0.5.0](./README.md) · 2026-12-20
 
 ## v0.4 Character Editor (Completed)
 
@@ -10,7 +10,7 @@ Development version [v0.5.0](./README.md) · Implemented, pending release
 - [x] Per-layer scale, rotation, custom pivot, opacity, locking, and stacking order
 - [x] Per-character storage, project backup/restore, and layered PSD import/export
 
-## v0.5 Physics Upgrade (Implemented, pending release)
+## v0.5 Physics Upgrade (Completed)
 
 - [x] Spring motion for hair, ears, tail, skirt, waist tassel and hair ornament, with side-lock collisions at the cheeks, shoulders and torso
 - [x] Wind controls, physics bone overlay, presets, and slow-motion playback

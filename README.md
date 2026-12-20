@@ -24,7 +24,7 @@ Mochi Live2D Studio は、ブラウザで動く 2D キャラクターエディ�
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/%E3%83%96%E3%83%A9%E3%82%A6%E3%82%B6%E3%81%A7%E8%A9%A6%E3%81%99-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Mochi Live2D Studio をブラウザで試す"></a>
 </p>
 
-インストールも登録も不要です。公開版は v0.4.1 です。v0.5.0 は公開前の確認中です。 更新内容は [CHANGELOG](./CHANGELOG.md) をご覧ください。
+インストールも登録も不要です。2026-12-20 に v0.5.0 を公開しました。更新内容は [CHANGELOG](./CHANGELOG.md) をご覧ください。
 
 **手元でビルドする場合**は、Node.js 22 以上が必要です。
 

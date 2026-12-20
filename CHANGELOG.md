@@ -2,7 +2,7 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
-## [0.5.0] — 未公開 / Unreleased
+## [0.5.0] - 2026-12-20
 
 ### 日本語
 - 自作キャラクターの不足パーツを透明にし、クリッピング元のない PSD レイヤーは非表示でクリッピングを解除します。レイヤー調整後の横髪の衝突判定と低フレームレート時の FPS 表示も修正しました。
