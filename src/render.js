@@ -1,6 +1,7 @@
 import { traceNeck, reveal, sampleSkin, shadeThroat } from './chin.js';
 import { createJaw } from './jaw.js';
 import { shadeFace, shadeJaw } from './complexion.js';
+import { constrainLocks } from './hair-contact.js';
 import { longHair } from './long-hair.js';
 import { createSurfaces } from './surfaces.js';
 import { createLayerBatch } from './layer-batch.js';
@@ -382,8 +383,16 @@ export function createRenderer(doc, textures, makeCanvas) {
     const turn = blendTurn(p.yaw, p.pitch);
     const yaw = Math.sin(p.yaw * rad);
     const warpOf = createWarpEvaluator(warps, p.yaw, p.pitch);
-    const cap = hairSurface(p, rig, turn, motion);
-    const hair = { ...cap, ...longHair(p, rig, turn, motion, cap) };
+    const strands = (state) => {
+      const cap = hairSurface(p, rig, turn, state);
+      return { ...cap, ...longHair(p, rig, turn, state, cap) };
+    };
+    let hair = strands(motion);
+    if (motion.sideL.some(Boolean) || motion.sideR.some(Boolean)) {
+      const zero = [0, 0, 0, 0];
+      const rest = strands({ ...motion, sideL: zero, sideR: zero });
+      hair = constrainLocks(hair, rest, matrices, p, rig, turn, motion);
+    }
     const hairPart = (target, id) => {
       // A manually adjusted shadow is relative to the fringe.
       let offsets = layers;
