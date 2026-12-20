@@ -144,7 +144,7 @@ test('Iris and inner mouth remain clipped during turns, partial blinks and speec
     assert.ok(result.eyeR && result.eyeL && result.mouth);
   }
 });
-test('All 15 rendered surfaces keep winding in diagonal speech and hair motion', () => {
+test('All rendered surfaces including the lifted jaw keep winding in diagonal speech and hair motion', () => {
   for (const yaw of [-30, -15, 0, 15, 30])
     for (const pitch of [-30, 0, 30])
       for (const wind of [-95, 95]) {
@@ -167,14 +167,15 @@ test('All 15 rendered surfaces keep winding in diagonal speech and hair motion',
           },
           { ...defaults, depth: 1.25, rear: 1.25 },
         );
-        assert.equal(Object.keys(meshes).length, 15);
+        assert.equal(Object.keys(meshes).length, pitch > 0 ? 16 : 15);
         for (const [id, { uv, vertices: v, triangles }] of Object.entries(
           meshes,
         )) {
           for (const [i, j, k] of triangles)
             assert.ok(
-              area(v[i], v[j], v[k]) > 0.15 * area(uv[i], uv[j], uv[k]),
-              id,
+              // The jaw UVs span a 768 × 160 texture for a 156 × 6–16 strip.
+              area(v[i], v[j], v[k]) > (id === 'jaw' ? 0.001 : 0.15) * area(uv[i], uv[j], uv[k]),
+              [id, yaw, pitch, i, j, k].join(' '),
             );
         }
       }

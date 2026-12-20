@@ -117,7 +117,7 @@
     [
       "Tail_Or_Wings",
       "tail",
-      "しっぽ"
+      "しっぽ・翼"
     ],
     [
       "Hair_Back",
@@ -127,12 +127,12 @@
     [
       "Arm_R",
       "armR",
-      "右袖と手"
+      "右腕と手"
     ],
     [
       "Arm_L",
       "armL",
-      "左袖と手"
+      "左腕と手"
     ],
     [
       "Leg_Thigh_LR",
@@ -152,7 +152,7 @@
     [
       "Outfit_Skirt",
       "skirt",
-      "スカート"
+      "下半身の衣装"
     ],
     [
       "Neck",
@@ -167,7 +167,7 @@
     [
       "Outfit_Accessory",
       "belt",
-      "腰飾り"
+      "衣装の飾り"
     ],
     [
       "Hair_Mid",
@@ -177,7 +177,7 @@
     [
       "Ear_Animal_LR",
       "ear*",
-      "獣耳"
+      "獣耳・角"
     ],
     [
       "Head_Base",
@@ -277,7 +277,7 @@
     [
       "Ornament_Head",
       "flower",
-      "髪飾り"
+      "頭の飾り"
     ]
   ],
   "skeleton": [

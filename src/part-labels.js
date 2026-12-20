@@ -1,17 +1,27 @@
 // The same base names identify paired PSD layers and grouped entries in the editor.
 const names = {
-  tail: { ja: 'しっぽ', en: 'Tail', 'zh-CN': '尾巴', 'zh-TW': '尾巴' },
+  tail: {
+    ja: 'しっぽ・翼',
+    en: 'Tail or Wings',
+    'zh-CN': '尾巴或翅膀',
+    'zh-TW': '尾巴或翅膀',
+  },
   back: { ja: '後ろ髪', en: 'Back Hair', 'zh-CN': '后发', 'zh-TW': '後髮' },
   arm: {
-    ja: '袖と手',
-    en: 'Sleeve and Hand',
-    'zh-CN': '袖子与手',
-    'zh-TW': '袖與手',
+    ja: '腕と手',
+    en: 'Arm and Hand',
+    'zh-CN': '手臂与手',
+    'zh-TW': '手臂與手',
   },
   thigh: { ja: '太もも', en: 'Thigh', 'zh-CN': '大腿', 'zh-TW': '大腿' },
   calf: { ja: 'すね', en: 'Lower Leg', 'zh-CN': '小腿', 'zh-TW': '小腿' },
   shoe: { ja: '靴', en: 'Shoe', 'zh-CN': '鞋子', 'zh-TW': '鞋子' },
-  skirt: { ja: 'スカート', en: 'Skirt', 'zh-CN': '裙摆', 'zh-TW': '裙襬' },
+  skirt: {
+    ja: '下半身の衣装',
+    en: 'Lower Garment',
+    'zh-CN': '下身服装',
+    'zh-TW': '下身服裝',
+  },
   neck: {
     ja: '首の補正',
     en: 'Neck Patch',
@@ -20,10 +30,10 @@ const names = {
   },
   body: { ja: '上半身', en: 'Upper Body', 'zh-CN': '上身', 'zh-TW': '上身' },
   belt: {
-    ja: '腰飾り',
-    en: 'Waist Accessory',
-    'zh-CN': '腰饰',
-    'zh-TW': '腰飾',
+    ja: '衣装の飾り',
+    en: 'Outfit Accessory',
+    'zh-CN': '服装配件',
+    'zh-TW': '服裝配件',
   },
   mid: {
     ja: '胸元の髪',
@@ -31,7 +41,12 @@ const names = {
     'zh-CN': '胸前发束',
     'zh-TW': '胸前髮束',
   },
-  ear: { ja: '獣耳', en: 'Animal Ear', 'zh-CN': '兽耳', 'zh-TW': '獸耳' },
+  ear: {
+    ja: '獣耳・角',
+    en: 'Animal Ear or Horn',
+    'zh-CN': '兽耳或角',
+    'zh-TW': '獸耳或角',
+  },
   face: {
     ja: '顔のベース',
     en: 'Face Base',
@@ -87,6 +102,31 @@ const names = {
   side: { ja: '横髪', en: 'Side Lock', 'zh-CN': '鬓发', 'zh-TW': '鬢髮' },
   bangs: { ja: '前髪', en: 'Bangs', 'zh-CN': '刘海', 'zh-TW': '瀏海' },
   flower: {
+    ja: '頭の飾り',
+    en: 'Head Accessory',
+    'zh-CN': '头部配件',
+    'zh-TW': '頭部配件',
+  },
+};
+
+// Names used up to v0.4.1, kept so that older PSD files still import.
+const previousNames = {
+  tail: { ja: 'しっぽ', en: 'Tail', 'zh-CN': '尾巴', 'zh-TW': '尾巴' },
+  arm: {
+    ja: '袖と手',
+    en: 'Sleeve and Hand',
+    'zh-CN': '袖子与手',
+    'zh-TW': '袖與手',
+  },
+  skirt: { ja: 'スカート', en: 'Skirt', 'zh-CN': '裙摆', 'zh-TW': '裙襬' },
+  belt: {
+    ja: '腰飾り',
+    en: 'Waist Accessory',
+    'zh-CN': '腰饰',
+    'zh-TW': '腰飾',
+  },
+  ear: { ja: '獣耳', en: 'Animal Ear', 'zh-CN': '兽耳', 'zh-TW': '獸耳' },
+  flower: {
     ja: '髪飾り',
     en: 'Hair Accessory',
     'zh-CN': '发饰',
@@ -94,15 +134,25 @@ const names = {
   },
 };
 
-export function partLabel(id, lang = 'ja') {
+function labelFrom(table, id, lang) {
   const key = id.replace(/[RL]$/, '');
-  const labels = names[key];
-  if (!labels) return id;
+  const labels = table[key];
+  if (!labels) return null;
   const name = labels[lang] ?? labels.ja;
   if (key === id) return name;
   const right = id.endsWith('R');
   if (lang === 'en') return (right ? 'Right ' : 'Left ') + name;
   return (right ? '右' : '左') + name;
+}
+
+export function partLabel(id, lang = 'ja') {
+  return labelFrom(names, id, lang) ?? id;
+}
+
+// Every name a PSD layer may use for this part in the given language.
+export function partLabelAliases(id, lang) {
+  const previous = labelFrom(previousNames, id, lang);
+  return previous ? [partLabel(id, lang), previous] : [partLabel(id, lang)];
 }
 
 export function psdLayerName(id, lang) {

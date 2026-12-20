@@ -509,6 +509,23 @@ aside#leftPanel.collapsed {
 }
 
 .part-lock:hover,
+.part-row.missing {
+  opacity: 1;
+}
+
+.part-row.missing .part-name {
+  color: var(--mochi-muted);
+  text-decoration: none;
+}
+
+.part-row.missing .part-sub {
+  color: var(--mochi-accent);
+}
+
+.part-eye:disabled {
+  visibility: hidden;
+}
+
 .part-eye:hover {
   color: var(--mochi-text);
   background: var(--mochi-panel);
@@ -1713,6 +1730,14 @@ section.files-page {
   font-size: 11px;
   color: var(--mochi-muted);
   line-height: 1.55;
+}
+
+.import-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .drop-zone {

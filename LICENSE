@@ -4,7 +4,7 @@ Mochi Live2D Studio uses a split license separating **source code** from **chara
 
 ## Source Code — GNU GPL v3.0
 
-All source code, build scripts, tests, and workflows in this repository (including `src/`, `tools/`, `test/`, `.github/`, and `package.json`) are licensed under the **GNU General Public License v3.0 (GPL-3.0)**.
+All source code, build scripts, tests, and workflows in this repository (including `src/`, `tools/`, `test/`, `.github/`, and `package.json`) are licensed under the **GNU General Public License v3.0 (GPL-3.0)**. The layer separation prompts in [`prompts/layer-separation.md`](./prompts/layer-separation.md) use the same license.
 
 See [`LICENSE-CODE`](./LICENSE-CODE) for the full text.
 

@@ -18,7 +18,6 @@ const textures = Object.fromEntries(
     ]),
   ),
 );
-if (doc.chin) textures.chin = await loadImage(doc.chin);
 const render = createRenderer(doc, textures, createCanvas);
 const body = createCanvas(doc.w, doc.h),
   c = body.getContext('2d');

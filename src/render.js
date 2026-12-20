@@ -1,4 +1,5 @@
-import { traceNeck, softenContour, reveal, paintUnderside } from './chin.js';
+import { traceNeck, reveal, sampleSkin, shadeThroat } from './chin.js';
+import { createJaw } from './jaw.js';
 import { shadeFace, shadeJaw } from './complexion.js';
 import { longHair } from './long-hair.js';
 import { createSurfaces } from './surfaces.js';
@@ -24,7 +25,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     m = scratch.getContext('2d');
   const buffers = new Map();
   const surface = createSurfaces(index, textures, makeCanvas);
-  function draw(c, id, layers, alpha = 1) {
+  function draw(c, id, layers, alpha = 1, texture = textures[id]) {
     const part = index[id],
       patch = layers[id];
     if (!part || patch?.visible === false || alpha <= 0) return;
@@ -41,7 +42,7 @@ export function createRenderer(doc, textures, makeCanvas) {
       const py = y + part.height * (patch?.pivotY ?? 0.5);
       around(c, [px, py], rotation * rad, scale, scale);
     }
-    c.drawImage(textures[id], x, y);
+    c.drawImage(texture, x, y);
     c.restore();
   }
   function clipped(c, mask, inside, layers, moveX = 0, moveY = 0, lid = 1) {
@@ -123,6 +124,8 @@ export function createRenderer(doc, textures, makeCanvas) {
   const painters = Object.fromEntries(
     Object.keys(topology).map((key) => [key, createPainter(makeCanvas)]),
   );
+  const skin = sampleSkin(index.face, textures.face, makeCanvas);
+  const drawJaw = createJaw(makeCanvas, index.face, textures.face, skin);
   const skinSources = {};
   for (const key of ['neck', 'body']) {
     const { width, height } = index[key],
@@ -416,8 +419,8 @@ export function createRenderer(doc, textures, makeCanvas) {
         ? 0
         : rig.shade * Math.min(1, Math.hypot(p.yaw * rig.depth, p.pitch) / 30);
     const amount = layers.face?.visible === false ? 0 : reveal(p);
-    let neckMask, inset;
-    const castJaw = jawShade || amount
+    let inset, neckMask;
+    const castJaw = jawShade || amount * rig.jawShadow
       ? (ctx) => {
           const x = 874 + (layers.face?.x || 0);
           const y = 522 + (layers.face?.y || 0);
@@ -433,9 +436,9 @@ export function createRenderer(doc, textures, makeCanvas) {
           for (let i = 1; i < inset.length; i++) ctx.lineTo(...inset[i]);
           ctx.closePath();
           ctx.clip();
-          paintUnderside(ctx, matrices.head, chin, p, textures.chin, rig);
+          shadeThroat(ctx, matrices.head, chin, p, rig, skin);
           shadeJaw(ctx, matrices.head, chin, p.yaw / 30, p.pitch / 30,
-            jawShade, amount);
+            jawShade, amount * rig.jawShadow);
 
         }
       : null;
@@ -527,7 +530,12 @@ export function createRenderer(doc, textures, makeCanvas) {
           ? null
           : (ctx) => hairPart(ctx, 'shadow');
       painters.face(c, meshes.face, face.source, face.x, face.y, castShadow,
-        neckMask && amount ? (tile) => softenContour(tile, neckMask, amount, p.yaw / 30) : null);
+        drawJaw && amount && (rig.jawLift || rig.jawFade) && (layers.face?.opacity ?? 1) > 0
+          ? (tile) => {
+              const jaw = drawJaw(c, matrices.head, p, rig, amount, tile, layers.face, warpOf, neckMask);
+              if (jaw) meshes.jaw = jaw;
+            }
+          : null);
       if (isolated?.includes('shadow')) hairPart(c, 'shadow');
       drawFeatures(c, p, rig, layers, meshes, matrices.head, warpOf, isolated);
     };

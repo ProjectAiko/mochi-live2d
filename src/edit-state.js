@@ -1,4 +1,5 @@
 import { readSettings } from './motion.js';
+import { compactLayer } from './layer-stage.js';
 import { defaults } from './skeleton.js';
 import { emptyWarps } from './warp.js';
 
@@ -53,6 +54,22 @@ export function createEditStore(doc) {
   return { load, save, remove };
 }
 
+// Movement needs these parts. Without one the face or body has a hole, or the
+// eyes or mouth vanish during a blink or a vowel.
+const REQUIRED_PART = /^(face|neck|body|smile|round|cavity|(white|iris|upper|shut)[RL])$/;
+
+export function missingParts(doc, importedIds) {
+  const imported = new Set(importedIds);
+  const missing = doc.parts.map((p) => p.id).filter((id) => !imported.has(id));
+  return { missing, required: missing.filter((id) => REQUIRED_PART.test(id)) };
+}
+
+export function withVisibility(state, ids, visible) {
+  const layers = { ...state.layers };
+  for (const id of ids) layers[id] = compactLayer({ ...layers[id], visible });
+  return { ...state, layers };
+}
+
 export class EditHistory {
   constructor(state) {
     this.entries = [JSON.stringify(state)];
@@ -95,13 +112,14 @@ export function projectFile(doc, name, state) {
     format: 'mochi-character/1',
     name,
     settings: settingsFile(doc, state),
-    parts: doc.parts.map(({ id, x, y, width, height, url }) => ({
+    parts: doc.parts.map(({ id, x, y, width, height, url, missing }) => ({
       id,
       x,
       y,
       width,
       height,
       url,
+      ...(missing && { missing }),
     })),
   };
 }
@@ -134,7 +152,8 @@ export function readProject(doc, raw) {
   }
   return {
     name: project.name.trim(),
-    updates: project.parts,
+    updates: project.parts.filter((p) => p.missing !== true),
+    hideMissing: project.parts.some((p) => p.missing === true),
     unmatched: [],
     state: {
       ...initialEdits(doc),

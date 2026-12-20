@@ -86,8 +86,8 @@ test('All four PSD languages preserve IDs and can be read into a Japanese projec
   tile.getContext('2d').fillRect(0, 0, 8, 8);
   const textures = Object.fromEntries(doc.parts.map(({ id }) => [id, tile]));
   for (const [lang, back, right] of [
-    ['ja', '後ろ髪', '右獣耳'], ['en', 'Back Hair', 'Right Animal Ear'],
-    ['zh-TW', '後髮', '右獸耳'], ['zh-CN', '后发', '右兽耳'],
+    ['ja', '後ろ髪', '右獣耳・角'], ['en', 'Back Hair', 'Right Animal Ear or Horn'],
+    ['zh-TW', '後髮', '右獸耳或角'], ['zh-CN', '后发', '右兽耳或角'],
   ]) {
     const buf = exportPsdBuffer(doc, textures, {}, makeCanvas, lang);
     const names = readPsd(buf, { useImageData: true }).children.map((p) => p.name);

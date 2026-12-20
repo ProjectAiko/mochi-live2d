@@ -105,6 +105,7 @@ export function createCharacterStore(options = {}) {
       updatedCount: Number(record.updatedCount || 0),
       thumbnail: String(record.thumbnail || ''),
       partOverrides: record.partOverrides ? structuredClone(record.partOverrides) : {},
+      hideMissing: record.hideMissing === true,
       createdAt: record.createdAt || now,
       updatedAt: now,
     };

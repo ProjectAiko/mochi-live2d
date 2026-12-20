@@ -230,9 +230,8 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   tick(228);
   assert.equal(elements.rig.hidden, false);
   assert.equal(+elements.poses.children[1].children[1].value, 30);
-  const [lift, paint, cover] = elements.jawControls.children;
+  const [lift, cover] = elements.jawControls.children;
   set(lift, 0.67);
-  set(paint, 0.42);
   set(cover, 0.71);
   elements.jawCompare.onclick();
   tick(245);
@@ -251,7 +250,6 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   elements.resetRig.onclick();
   await elements.file.onchange({target: {files: [downloads[3]]}});
   assert.equal(+lift.children[1].value, 0.67);
-  assert.equal(+paint.children[1].value, 0.42);
   assert.equal(+cover.children[1].value, 0.71);
 });
 
@@ -477,6 +475,70 @@ test('Character backup restores an independent copy and PSD updates apply placem
   assert.deepEqual(values(), [-8, 0.85, 1.4]);
 });
 
+test('PSD import marks absent parts as missing, never shows Aiko artwork for them, and shows them once supplied', async () => {
+  const { elements: e, downloads } = await openEditor({ localStorage: memorySettings() });
+  e.charGrid.replaceChildren = (...cards) => { e.charGrid.children = cards; };
+  initializeCanvas(createCanvas);
+  const dot = createCanvas(10, 10);
+  dot.getContext('2d').fillRect(0, 0, 10, 10);
+  const psdFile = (...names) => {
+    const data = writePsd({
+      width: 1750, height: 2336,
+      children: names.map((name) => ({ name, left: 600, top: 440, canvas: dot })),
+    });
+    return { name: 'Test.psd', arrayBuffer: async () => data };
+  };
+  const visible = (id) => {
+    e.part.value = id;
+    e.part.onchange();
+    return e.visible.checked;
+  };
+  const exportedIds = async () => {
+    await e.exportPsd.onclick();
+    const psd = readPsd(await downloads.pop().arrayBuffer(), {
+      skipLayerImageData: true, skipCompositeImageData: true, skipThumbnail: true,
+    });
+    return psd.children.map((layer) => layer.name.split(' · ')[0]);
+  };
+
+  e.hideMissingParts.checked = true;
+  await e.psdFile.onchange({ target: { files: [psdFile('back', 'nose')] } });
+  assert.equal(visible('back'), true, e.filesFeedback.textContent);
+  assert.equal(visible('tail'), false);
+  assert.equal(visible('glintR'), false);
+  assert.equal(visible('shutR'), false);
+  assert.match(e.filesFeedback.textContent, /欠けているパーツ 44 レイヤーは非表示/);
+  assert.equal(e.filesFeedback.textContent.split('閉じた目').length, 2);
+  assert.deepEqual((await exportedIds()).sort(), ['back', 'nose']);
+
+  // Show all must not reveal built-in artwork, and a backup keeps the gaps.
+  e.showAllParts.onclick();
+  assert.equal(visible('tail'), false);
+  e.backupProject.onclick();
+  const backup = downloads.pop();
+  const aikoTail = JSON.parse(e.model.textContent).parts.find((p) => p.id === 'tail').url;
+  assert.ok(!(await backup.text()).includes(aikoTail));
+  await e.projectFile.onchange({ target: { files: [Object.assign(backup, { name: 'Copy.mochi.json' })] } });
+  assert.equal(visible('tail'), false, e.filesFeedback.textContent);
+  assert.deepEqual((await exportedIds()).sort(), ['back', 'nose']);
+  await e.charGrid.children[1].children[1].children[2].children[0].onclick();
+
+  // A part the user hid stays hidden. A part added by this update appears.
+  e.part.value = 'nose';
+  e.part.onchange();
+  e.visible.onchange({ target: { checked: false } });
+  e.charGrid.children[1].children[1].children[2].children[3].onclick();
+  await e.updateCharPsdFile.onchange({ target: { files: [psdFile('tail', 'nose')] } });
+  assert.equal(visible('tail'), true, e.filesFeedback.textContent);
+  assert.equal(visible('nose'), false);
+  assert.equal(visible('skirt'), false);
+
+  e.hideMissingParts.checked = false;
+  await e.psdFile.onchange({ target: { files: [psdFile('back')] } });
+  assert.equal(visible('tail'), true);
+  assert.equal((await exportedIds()).length, 46);
+});
+
 test('Auto system language on first run, manual override, live layer names and PSD export', async () => {
   const localStorage = memorySettings();
   const navigator = { languages: ['zh-TW'] };
@@ -508,7 +570,7 @@ test('Auto system language on first run, manual override, live layer names and P
   assert.match(offset[2].title, /[a-z]/i);
   const names = e.partsList.children.map((row) => row.children[1].children[0].textContent);
   assert.ok(names.includes('Back Hair'));
-  assert.ok(names.includes('Animal Ear'));
+  assert.ok(names.includes('Animal Ear or Horn'));
   await e.exportPsd.onclick();
   const psd = readPsd(await downloads.pop().arrayBuffer(), {
     skipLayerImageData: true, skipCompositeImageData: true, skipThumbnail: true,

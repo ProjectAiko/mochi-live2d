@@ -1,60 +1,185 @@
-# Mochi Live2D Studio
+<h1 align="center">Mochi Live2D Studio</h1>
 
-[日本語](../../README.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/README.md) · [Chinese (Simplified)](../../docs/zh-CN/README.md)
+<p align="center">
+  <a href="../../README.md">日本語</a> · <b>English</b> · <a href="../zh-TW/README.md">Chinese (Traditional)</a> · <a href="../zh-CN/README.md">Chinese (Simplified)</a>
+</p>
 
-Edit a layered 2D character in your browser. The included 伏見アイコ(Aiko) model has 46 layers. Adjust their placement, shape facial expressions and tune motion locally.
+<p align="center">
+  <a href="https://github.com/ProjectAiko/mochi-live2d/actions/workflows/pages.yml"><img src="https://github.com/ProjectAiko/mochi-live2d/actions/workflows/pages.yml/badge.svg" alt="GitHub Pages deployment status"></a>
+  <a href="../../LICENSE-CODE"><img src="https://img.shields.io/badge/code-GPL--3.0-blue" alt="Code license: GPL-3.0"></a>
+  <a href="../../LICENSE-ASSETS"><img src="https://img.shields.io/badge/artwork-All%20Rights%20Reserved-b03060" alt="Character artwork: All Rights Reserved"></a>
+</p>
 
-**v0.4.1** · [Roadmap](./ROADMAP.md)
+<p align="center"><b>Turn layered artwork into a moving character, right in your browser.</b></p>
 
-![Mochi Live2D Studio editor walkthrough](../media/mochi-studio-demo.gif)
+<p align="center">
+  <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio in use: adjusting the layers of 伏見アイコ in the editor and playing her motions" width="840">
+</p>
 
-## Getting started
+Mochi Live2D Studio is a 2D character editor that runs in your browser. The built-in character, **伏見アイコ(Aiko)**, has 46 layers, so you can try head turns, expressions and hair physics as soon as the page opens. You can also import your own PSD as a new character. Editing and saving happen in your browser.
 
-Open a built `dist/index.html` directly for offline editing. It contains the artwork and code. A Git checkout excludes `dist/`. To build it, run the following commands from the project root with Node.js 22 or newer.
+## Get started
+
+<p>
+  <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
+</p>
+
+Nothing to install and no account needed. The current version is v0.4.1 (17 Dec 2026). See the [changelog](../../CHANGELOG.md) for what changed.
+
+**To build it yourself**, you need Node.js 22 or newer:
 
 ```sh
+git clone https://github.com/ProjectAiko/mochi-live2d.git
+cd mochi-live2d
 npm ci
 npm run build
-npm test
 ```
 
-The build produces `dist/index.html`, `dist/mochi.model.json` and a layered `dist/Mochi.psd`. For camera and microphone access, use HTTPS or localhost. Run `npx serve dist` and open the local URL printed in your terminal. To host it on GitHub Pages, set **Settings → Pages → Source** to **GitHub Actions**; pushing to `main` automatically builds and deploys via `.github/workflows/pages.yml`.
+Then open `dist/index.html` in your browser. The artwork and code are all in that one file, so you can edit offline.
 
-## Language and PSD compatibility
+The camera and microphone need HTTPS or localhost. The online version works as is. For your own build, run `npx serve dist` and open the URL printed in the terminal.
 
-The editor starts in **Auto · Follow System**, selecting the first supported browser language with Japanese as the fallback. Open **Settings → Language** to switch between Auto, Japanese, English, Traditional Chinese, or Simplified Chinese.
+## Features
 
-PSD names start with a stable English ID followed by the current display name. The same layer exports as `back · Back Hair` in English and `back · 後ろ髪` in Japanese. **Keep the ID and separator** when renaming layers. Import matches the ID first, even across languages, and accepts legacy Chinese names. The build always creates a Japanese PSD.
+- **Layer editing.** Drag parts on the canvas and adjust position, scale, rotation, opacity and stacking order, or lock a layer to protect it. The original PNGs never change. See [Adjust layers](#adjust-layers).
+- **Your own characters.** Import a layered PSD as a new character. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration).
+- **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
+- **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
+- **12 expressions and a 24-second demo.** Scrub the timeline and stop anywhere to check a movement.
+- **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
+- **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
-## Aligning the back hair
+## Make a model from one illustration
 
-1. Open the Layers tab and choose **Align layers**. Click an exposed lock on the still canvas or select Back Hair from the list. The teal guides mark the canvas center. Pink dashed guides mark the center of the layer bounds.
-2. Drag or enter offsets within ±150 px on each axis. Hold Shift to constrain movement, hold Alt to bypass snapping, or press Esc to cancel. Click the canvas and use the arrow keys for 1 px steps or Shift + arrows for 10 px steps.
-3. Aiko's base position already includes an 8 px correction to the left. Leave the horizontal offset at zero to keep it. Compare with **Original**, then use **Live preview** to check head turns and physics. Moving a layer preserves the PNG, warp mesh and physics settings.
-4. Press ⌘/Ctrl + Z to undo. Add Shift to redo. Each drag counts as one of up to 100 steps. Switching characters or reloading clears history.
+You can start from a single flat illustration. An AI tool separates the layers; you check them and put them together.
 
-![Layer alignment editor interface](../media/mochi-layer-align.jpg)
+**Steps for the AI:**
 
-## Saving your work
+1. Download the [layer separation prompts](../../prompts/layer-separation.md) and upload the file with your illustration to an AI tool that can read files and generate transparent PNGs. The first message to send is at the top of the file.
+2. Have it list the layers first, then try only the eyes, eyebrows and mouth.
+3. Once those line up with the original, have it save each remaining part as its own PNG.
 
-Imported artwork stays in IndexedDB and per-character edits in localStorage. Reopen the same URL in the same browser. If you see **Session only**, back up before reloading or closing the page.
+**Steps for you:**
 
-- **Back up project** exports a `.mochi.json` with all 46 images, base positions, offsets, visibility, rig, warps and physics. **Restore as new** creates an independent character.
-- Settings JSON contains only the edits for use with the same artwork.
-- Layered PSD preserves the adjusted coordinates. Updating a character resets offsets only for replaced layers so they are applied once. PNG exports a full-size transparent still.
+1. Check the layer list. Skip parts your character does not have, such as a tail or animal ears.
+2. Create a 1750 × 2336 px PSD in Photoshop, Clip Studio Paint, GIMP or a similar editor and stack all the PNGs. Name each layer after its PNG file, such as `Hair_Back`.
+3. Open **Characters & Files** and select **Choose PSD to Import**. Keep **Hide parts not in the PSD** checked. Skipped parts are not shown and are marked **Missing** in **Layers & Parts**.
+4. If the import message names missing parts needed for movement, such as the eyes or mouth, add them to the PSD and select **Update PSD** on the character.
+5. Adjust positions with **Align layers**, test head turns and expressions, then save a copy with **Back up project**.
 
-## Motion and tracking
+Sections 5 and 6 of the prompt file cover PSD assembly and the full checklist.
 
-- Scrub the 24-second demo, follow the mouse, use the pose sliders or XY pad, and try 12 expression presets.
-- For camera tracking, face forward with eyes open and mouth closed for about one second or use calibration. If MediaPipe's 468-point tracking is unavailable, the editor switches to basic tracking. An optional microphone drives lip sync.
-- Adjust nine head poses and 3×3 warp grids. Tune amplitude, stiffness, damping and wind for the hair, ears, tail, skirt and other parts.
+## Adjust layers
 
-Artwork lives in `assets/mochi/`, editor code in `src/`, build and preview scripts in `tools/`, and tests in `test/`.
+<p align="center">
+  <img src="../media/mochi-layer-align.jpg" alt="Align layers mode: the parts list on the left, the back hair outlined with center guides on the canvas, and offset controls on the right" width="840">
+</p>
+
+1. Open **Align layers** in the **Layer** tab. The character stops facing forward. Click a part on the canvas or pick it from the list on the left.
+2. Drag the part or type a value. The solid teal lines mark the canvas center. The dashed pink lines mark the center of the layer bounds.
+3. Check **Original** to compare with the unedited artwork, then switch to **Live preview** to check head turns and physics.
+
+| To do this | Use |
+| --- | --- |
+| Nudge by 1 px / 10 px | Click the canvas, then arrow keys / Shift + arrow keys |
+| Lock the drag direction | Hold Shift while dragging |
+| Turn snapping off for a moment | Hold Alt while dragging |
+| Cancel the drag | Esc |
+| Undo / redo | ⌘/Ctrl + Z / add Shift |
+
+| Setting | Range |
+| --- | --- |
+| Horizontal and vertical offset | ±150 px each |
+| Scale | 25%–250% |
+| Rotation | -180°–180° |
+| Pivot and opacity | 0%–100% |
+
+Undo keeps up to 100 steps, and one drag counts as one step. Switching characters or reloading the page clears the history.
+
+Aiko's back hair already has an 8 px correction to the left in its base position. Leave the horizontal offset at 0.
+
+## Make the character move
+
+- **Demo, Mouse and Manual.** Play the 24-second demo, have the character follow your cursor, or pose it with the sliders and XY pad.
+- **Camera.** Face forward with your eyes open and mouth closed for about one second to calibrate. Select **Zero** to calibrate again later. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load.
+- **Microphone.** Turn it on from the camera panel and the mouth follows your voice.
+
+## Save and export
+
+Your edits are saved automatically in the browser you are using. They will not appear in another browser or at another URL, and clearing site data deletes them. Back up any character you want to keep.
+
+| Goal | In **Characters & Files** |
+| --- | --- |
+| Continue on another computer | **Back up project** exports a `.mochi.json` with all 46 images and every adjustment. Load it with **Restore as new**. |
+| Try other settings on the same artwork | **Save Settings JSON** saves the settings without the images. |
+| Redraw a part | **Export Layered PSD**, edit it, then load it with **Update PSD**. Position and opacity are written to the PSD layers. Scale and rotation stay in the project only. |
+| Get a still image | **Export PNG** saves a full-size image with a transparent background. The button is also at the top right of the editor. |
+
+**Session only** means the browser could not save your work. Back up the project before you close or reload the page.
+
+## What leaves your browser
+
+| Data | Where it goes |
+| --- | --- |
+| Imported artwork and edits | Stay in your browser's IndexedDB and localStorage |
+| Camera video | Analyzed in your browser. The editor does not upload it |
+| Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
+
+When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. If you never turn it on, it contacts neither.
+
+Separating layers with AI happens outside the editor. Your illustration is uploaded to the AI service you choose, so check its terms first.
+
+## PSD layer names
+
+Exported layers are named `fixed English ID · display name`. The same back hair layer is `back · Back Hair` in English and `back · 後ろ髪` in Japanese.
+
+When you rename a layer, **keep the ID and separator at the start**. Import matches the ID first, so a PSD exported in another language still works. Legacy Chinese names are also accepted. The PSD made by `npm run build` always uses Japanese names.
+
+## FAQ
+
+**Can I open Live2D Cubism models?** No. The editor reads layered PSDs and its own `.mochi.json` files. It cannot import or export `.moc3`.
+
+**Do I need all 46 layers?** No. Skip the parts your character does not have, but include the ones needed for movement, such as the eyes and mouth.
+
+**Why does it say "No matching parts"?** The layer names do not match. Use the PNG file names, such as `Hair_Back`, or keep the ID at the start of each exported name.
+
+**Can I import a GIMP `.xcf`?** No. Export it as a `.psd` in GIMP first.
+
+**Why won't the camera open?** Check that the address is HTTPS or localhost and that the browser is allowed to use the camera. If you opened `dist/index.html` directly, use `npx serve dist` instead.
+
+**Can I stream with OBS?** There is no dedicated output yet. It is planned for v0.8.
+
+**Can I use Aiko as my VTuber avatar?** No. Her artwork is only for building, testing and trying this project. Characters you make with your own artwork do not have this limit.
+
+## Development
+
+```sh
+npm run build      # create dist/index.html, mochi.model.json and Mochi.psd
+npm test           # run the tests
+```
+
+| Folder | Contents |
+| --- | --- |
+| `src/` | Editor |
+| `assets/mochi/` | Aiko's artwork and rig settings |
+| `prompts/` | Layer separation prompts |
+| `tools/` | Build and preview scripts |
+| `test/` | Tests |
+
+To deploy your own version, set **Settings → Pages → Source** to **GitHub Actions** in your repository. Every push to `main` then runs the tests and deploys through `.github/workflows/pages.yml`. The built files contain Aiko's artwork, so read the [license](#license) before you publish one.
+
+## Roadmap
+
+Next is v0.5 with stronger physics, followed by a motion and expression editor, face and body tracking, and OBS output. There are no release dates yet. See the [full roadmap](./ROADMAP.md).
 
 ## License
 
-This project uses a split license separating source code from character artwork. See [LICENSE](../../LICENSE) for details.
+The code and the character artwork have different licenses. See [LICENSE](../../LICENSE) for details.
 
-- **Source code** (`src/`, `tools/`, `test/`, `.github/`, etc.): [GNU GPL v3.0](../../LICENSE-CODE)
-- **Character artwork & media** (`assets/mochi/`, `docs/media/`, and generated files containing 伏見アイコ(Aiko)'s artwork): **All Rights Reserved** ([LICENSE-ASSETS](../../LICENSE-ASSETS)). Permitted solely for building, testing, and trying Mochi Live2D Studio; redistribution, streaming/VTuber use, commercial use, and AI training are prohibited without permission.
-- Models, PSDs, and exports created with your own artwork remain entirely yours.
+| What | License |
+| --- | --- |
+| Code and layer separation prompts (`src/`, `tools/`, `test/`, `.github/`, `prompts/`) | [GNU GPL v3.0](../../LICENSE-CODE) |
+| 伏見アイコ(Aiko)'s artwork and media (`assets/mochi/`, `docs/media/`, and built files containing them) | [All Rights Reserved](../../LICENSE-ASSETS) |
+| Models and exports you make with your own artwork | Yours |
+
+Aiko's artwork may only be used to build, test and try this project. Using it in other projects or streams, redistributing it, commercial use and AI training all require written permission.

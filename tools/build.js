@@ -124,8 +124,7 @@ if (
   new Set(parts.map((p) => p.id)).size !== parts.length
 )
   throw Error('Invalid mask or duplicate ID');
-const chin = 'data:image/png;base64,' + (await readFile(dir + '/Chin_Underside.png')).toString('base64');
-const doc = { ...rig, w, h, parts, chin },
+const doc = { ...rig, w, h, parts },
   dist = 'dist/';
 await mkdir(dist, { recursive: true });
 await writeFile(dist + 'mochi.model.json', JSON.stringify(doc));

@@ -69,9 +69,9 @@ test('No collapsed or inverted triangles in 392 extreme pose combinations', () =
             }
           }
 });
-test('Looking up lengthens the chin below the mouth; looking down sinks the lower face', () => {
+test('Looking up raises the chin front to reveal the independent underside; looking down sinks the lower face', () => {
   const rows = (pitch) => {
-    const p = { ...neutral, pitch },
+    const p = { ...neutral, pitch, jawLift: defaults.jawLift },
       m = poseBones(doc, p, motion);
     return [416, 480, 522].map((y) => projectFace(m, 874, y, p)[1]);
   };
@@ -84,10 +84,10 @@ test('Looking up lengthens the chin below the mouth; looking down sinks the lowe
       drop: eye - eye0,
     };
   };
-  // Proportions calibrated to Fusion's pitch recentering (soft rounded chin).
+  // The face ends at the front edge. The jaw mesh supplies the remaining depth.
   const up = ratio(30),
     down = ratio(-30);
-  assert.ok(up.chin > 1.12 && up.chin < 1.45 && up.mouth < 0.98);
+  assert.ok(up.chin > 0.98 && up.chin < 1.03 && up.mouth < 0.98);
   assert.ok(down.chin < 0.92 && down.mouth > 0.88 && down.drop > 25);
 });
 test('The nose leads the side contour and the receding eye is narrower', () => {

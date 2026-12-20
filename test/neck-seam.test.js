@@ -16,7 +16,6 @@ test('Neck has continuous coverage through the collar and ink at both sides of t
       doc.parts.map(async (p) => [p.id, await loadImage(p.url)]),
     ),
   );
-  tex.chin = await loadImage(doc.chin);
   const render = createRenderer(doc, tex, createCanvas);
   const still = new Dynamics().positions();
   const c = createCanvas(260, 190).getContext('2d');

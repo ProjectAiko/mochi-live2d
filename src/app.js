@@ -1,5 +1,5 @@
 import { partLabel } from './part-labels.js';
-import { createEditStore, EditHistory, initialEdits, settingsFile, projectFile, readProject } from './edit-state.js';
+import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
 import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder } from './layer-stage.js';
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
@@ -147,12 +147,6 @@ async function main() {
       textures[p.id] = image;
     }),
   );
-  if (doc.chin) {
-    const image = new Image();
-    image.src = doc.chin;
-    await image.decode();
-    textures.chin = image;
-  }
   const builtInParts = doc.parts.map((p) => ({ ...p }));
   const builtInTextures = { ...textures };
   const charStore = createCharacterStore();
@@ -1833,8 +1827,10 @@ async function main() {
           pL = item.L;
         const lR = currentLayer(pR.id),
           lL = currentLayer(pL.id);
-        const anyVis = lR.visible || lL.visible;
-        const bothVis = lR.visible && lL.visible;
+        const visR = lR.visible && !pR.missing,
+          visL = lL.visible && !pL.missing;
+        const anyVis = visR || visL;
+        const bothVis = visR && visL;
         const anyLocked = lR.locked || lL.locked;
         if (anyVis) visCount++;
         if (
@@ -1863,15 +1859,15 @@ async function main() {
 
         const thumbs = document.createElement('div');
         thumbs.className = 'part-thumbs';
-        for (const [side, sp, sl, isSel] of [
-          ['R', pR, lR, selR],
-          ['L', pL, lL, selL],
+        for (const [side, sp, shown, isSel] of [
+          ['R', pR, visR, selR],
+          ['L', pL, visL, selL],
         ]) {
           const thumb = document.createElement('div');
           thumb.className =
             'part-thumb pair-thumb' +
             (isSel ? ' active' : '') +
-            (sl.visible ? '' : ' dim');
+            (shown ? '' : ' dim');
           thumb.title = labelFor(sp.id);
           thumb.onclick = (e) => {
             e.stopPropagation();
@@ -1899,6 +1895,12 @@ async function main() {
         sub.textContent = hasOff
           ? `R(${lR.x},${lR.y}) L(${lL.x},${lL.y})`
           : `${item.base}R / L`;
+        const gone = [pR, pL].filter((p) => p.missing);
+        if (gone.length) {
+          sub.textContent = tr('left.missing') + ' · ' +
+            (gone.length === 2 ? `${item.base}R / L` : gone[0].id);
+          if (gone.length === 2) row.className += ' missing';
+        }
         meta.append(name, sub);
 
         const lockBtn = document.createElement('button');
@@ -1929,13 +1931,15 @@ async function main() {
           renderPartsList();
           invalidate();
         };
+        eye.disabled = gone.length === 2;
 
         row.append(thumbs, meta, lockBtn, eye);
         frag.push(row);
       } else {
         const p = item.part;
         const l = currentLayer(p.id);
-        if (l.visible) visCount++;
+        const shown = l.visible && !p.missing;
+        if (shown) visCount++;
         if (
           query &&
           !labelFor(p.id).toLowerCase().includes(query) &&
@@ -1946,7 +1950,7 @@ async function main() {
         row.className =
           'part-row' +
           (part.value === p.id ? ' selected' : '') +
-          (l.visible ? '' : ' dim') +
+          (shown ? '' : ' dim') +
           (l.locked ? ' locked' : '');
         row.onclick = () => {
           part.value = p.id;
@@ -1972,7 +1976,10 @@ async function main() {
         if (l.scale !== 1) tags.push(`${Math.round(l.scale * 100)}%`);
         if (l.rotation) tags.push(`${Math.round(l.rotation)}°`);
         if (l.opacity < 1) tags.push(`α${Math.round(l.opacity * 100)}%`);
-        sub.textContent = tags.length ? `${p.id} · ${tags.join(' ')}` : p.id;
+        sub.textContent = p.missing
+          ? `${tr('left.missing')} · ${p.id}`
+          : tags.length ? `${p.id} · ${tags.join(' ')}` : p.id;
+        if (p.missing) row.className += ' missing';
         meta.append(name, sub);
 
         const lockBtn = document.createElement('button');
@@ -1986,13 +1993,14 @@ async function main() {
 
         const eye = document.createElement('button');
         eye.className = 'part-eye';
-        eye.title = l.visible ? tr('left.hidePart') : tr('left.showPart');
-        eye.innerHTML = l.visible ? EYE_OPEN_SVG : EYE_CLOSED_SVG;
+        eye.title = shown ? tr('left.hidePart') : tr('left.showPart');
+        eye.innerHTML = shown ? EYE_OPEN_SVG : EYE_CLOSED_SVG;
         eye.onclick = (e) => {
           e.stopPropagation();
           patch('visible', !l.visible, p.id);
           if (part.value === p.id) $('visible').checked = !l.visible;
         };
+        eye.disabled = !!p.missing;
 
         row.append(thumb, meta, lockBtn, eye);
         frag.push(row);
@@ -2013,7 +2021,7 @@ async function main() {
       for (const p of doc.parts)
         state.layers[p.id] = compactLayer({
           ...currentLayer(p.id),
-          visible: keep.has(p.id),
+          visible: keep.has(p.id) && !p.missing,
         });
       commitEdit();
       syncLayer();
@@ -2022,7 +2030,7 @@ async function main() {
   if ($('showAllParts')) {
     $('showAllParts').onclick = () => {
       for (const p of doc.parts) {
-        if (state.layers[p.id]) {
+        if (state.layers[p.id] && !p.missing) {
           state.layers[p.id] = compactLayer({ ...currentLayer(p.id), visible: true });
         }
       }
@@ -2053,7 +2061,8 @@ async function main() {
     const p = doc.parts.find((p) => p.id === part.value),
       l = currentLayer();
     syncPosition();
-    $('visible').checked = l.visible;
+    $('visible').checked = l.visible && !p.missing;
+    $('visible').disabled = !!p.missing;
     if ($('layerLocked')) $('layerLocked').checked = l.locked;
     if ($('resetLayerOrder')) $('resetLayerOrder').disabled = !state.layerOrder;
     $('source').textContent =
@@ -2071,13 +2080,16 @@ async function main() {
     invalidate();
   };
 
-  let previousJawLift = 1;
+  const jawKeys = ['jawLift', 'jawShadow', 'jawFade'];
+  const jawEnabled = () => jawKeys.some(key => state.rig[key] > 0);
+  const jawSettings = rig => Object.fromEntries(jawKeys.map(key => [key, rig[key]]));
+  let previousJaw = jawSettings(defaults);
   $('jawCompare').onclick = () => {
-    if (state.rig.jawLift > 0) {
-      previousJawLift = state.rig.jawLift;
-      state.rig.jawLift = 0;
+    if (jawEnabled()) {
+      previousJaw = jawSettings(state.rig);
+      for (const key of jawKeys) state.rig[key] = 0;
     } else {
-      state.rig.jawLift = previousJawLift;
+      Object.assign(state.rig, previousJaw);
     }
     commitEdit();
     syncRig();
@@ -2085,15 +2097,15 @@ async function main() {
   };
   const rigSliders = rigControls.map(([key, , lo, hi]) => [
     key,
-    range(['jawLift', 'chinPaint', 'crownCover'].includes(key) ? 'jawControls' : 'binding', tr('rig.' + key), lo, hi, hi > 2 ? 1 : 0.01, (value, gesture) => {
+    range(jawKeys.includes(key) || key === 'crownCover' ? 'jawControls' : 'binding', tr('rig.' + key), lo, hi, hi > 2 ? 1 : 0.01, (value, gesture) => {
       state.rig[key] = value;
       commitEdit(gesture);
-      if (key === 'jawLift') syncRig();
+      if (jawKeys.includes(key)) syncRig();
       invalidate();
     }),
   ]);
   function syncRig() {
-    $('jawCompare').textContent = state.rig.jawLift > 0 ? tr('rig.jawOff') : tr('rig.jawOn');
+    $('jawCompare').textContent = jawEnabled() ? tr('rig.jawOff') : tr('rig.jawOn');
     for (const [key, set] of rigSliders) set(state.rig[key]);
   }
   $('resetRig').onclick = () => {
@@ -2220,7 +2232,7 @@ async function main() {
   }
 
   function syncEdits() {
-    previousJawLift = state.rig.jawLift || 1;
+    previousJaw = jawSettings(jawEnabled() ? state.rig : defaults);
     syncLayer();
     syncRig();
     syncWarpButtons();
@@ -2455,7 +2467,7 @@ async function main() {
         ...readSettings(doc, await file.text(), () => { limited = true; }),
       };
       commitEdit();
-      previousJawLift = 1;
+      previousJaw = jawSettings(defaults);
       syncRig();
       syncWarpButtons();
       dyn.reset();
@@ -2523,7 +2535,9 @@ async function main() {
     return img;
   }
 
-  async function buildCharacterAssets(overrides) {
+  // Parts without artwork become transparent tiles, so no control, backup or
+  // export can bring the built-in artwork into a custom character.
+  async function buildCharacterAssets(overrides, hideMissing = false) {
     const nextParts = builtInParts.map((p) => ({ ...p }));
     const nextTextures = { ...builtInTextures };
     if (overrides && typeof overrides === 'object') {
@@ -2543,6 +2557,15 @@ async function main() {
         }),
       );
     }
+    if (hideMissing) {
+      for (const p of nextParts) {
+        if (overrides?.[p.id]) continue;
+        const blank = makeCanvas(p.width, p.height);
+        p.missing = true;
+        p.url = blank.toDataURL('image/png');
+        nextTextures[p.id] = blank;
+      }
+    }
     return { parts: nextParts, textures: nextTextures };
   }
 
@@ -2560,6 +2583,7 @@ async function main() {
     const resolvedId = targetCustom ? targetCustom.id : BUILTIN_CHARACTER_ID;
     const { parts: nextParts, textures: nextTextures } = await buildCharacterAssets(
       targetCustom?.partOverrides,
+      targetCustom?.hideMissing,
     );
     if (sequence !== switchSequence) return;
     if (layerDrag) endLayerDrag(true);
@@ -2573,6 +2597,7 @@ async function main() {
       live.width = np.width;
       live.height = np.height;
       live.url = np.url;
+      live.missing = np.missing;
     }
     for (const key of Object.keys(textures)) delete textures[key];
     Object.assign(textures, nextTextures);
@@ -2603,7 +2628,7 @@ async function main() {
           ? null
           : customChars.find((item) => item.id === charId);
         fileName = targetCustom ? targetCustom.name : BUILTIN_CHARACTER_NAME;
-        const built = await buildCharacterAssets(targetCustom?.partOverrides);
+        const built = await buildCharacterAssets(targetCustom?.partOverrides, targetCustom?.hideMissing);
         exportDoc = { ...doc, parts: built.parts };
         exportTex = built.textures;
         const saved = edits.load(charId);
@@ -2869,7 +2894,7 @@ async function main() {
           ...(existing?.partOverrides || {}),
           ...partOverrides,
         };
-        const built = await buildCharacterAssets(mergedOverrides);
+        const built = await buildCharacterAssets(mergedOverrides, existing?.hideMissing);
         const thumbRender = createRenderer(
           { ...doc, parts: built.parts },
           built.textures,
@@ -2886,7 +2911,12 @@ async function main() {
         saving = false;
         // The PSD now contains the adjusted coordinates. Keep unrelated
         // offsets and all rig settings, but don't apply imported offsets twice.
-        const updatedState = edits.load(targetCharId);
+        // A part supplied for the first time may have been hidden by the import.
+        const loadedState = edits.load(targetCharId);
+        const added = Object.keys(partOverrides).filter(
+          (id) => !existing?.partOverrides?.[id] && loadedState.layers[id]?.visible === false,
+        );
+        const updatedState = withVisibility(loadedState, added, true);
         for (const id of Object.keys(partOverrides)) {
           const patch = updatedState.layers[id];
           if (patch) updatedState.layers[id] = { ...patch, x: 0, y: 0 };
@@ -2905,13 +2935,19 @@ async function main() {
         const inputName = ($('newCharName')?.value || '').trim();
         const fallbackName = file.name.replace(/\.psd$/i, '').trim() || tr('files.new');
         const charName = payload.name || inputName || fallbackName;
-        const built = await buildCharacterAssets(partOverrides);
+        const { missing, required } = missingParts(doc, Object.keys(partOverrides));
+        const hideMissing = missing.length > 0 &&
+          (restore ? payload.hideMissing : $('hideMissingParts').checked);
+        const built = await buildCharacterAssets(partOverrides, hideMissing);
         const thumbRender = createRenderer(
           { ...doc, parts: built.parts },
           built.textures,
           makeCanvas,
         );
-        const thumbnail = renderCharacterThumbnail(thumbRender, payload.state);
+        const newState = hideMissing
+          ? withVisibility(payload.state ?? initialEdits(doc), missing, false)
+          : payload.state;
+        const thumbnail = renderCharacterThumbnail(thumbRender, newState);
         saving = true;
         const saved = await charStore.save({
           name: charName,
@@ -2919,9 +2955,10 @@ async function main() {
           updatedCount: updates.length,
           thumbnail,
           partOverrides,
+          hideMissing,
         });
         saving = false;
-        const savedEdits = !restore || edits.save(saved.id, payload.state, persistentStorage);
+        const savedEdits = !newState || edits.save(saved.id, newState, persistentStorage);
         if (!restore && $('newCharName')) $('newCharName').value = '';
         customChars = await charStore.list();
         await applyCharacter(saved.id);
@@ -2930,8 +2967,17 @@ async function main() {
             (savedEdits ? '' : ' · ' + tr('edit.session')), !savedEdits);
           return;
         }
+        const requiredNames = [...new Set(required.map(
+          (id) => partLabel(id.replace(/[RL]$/, ''), resolveLang()),
+        ))];
+        const stored = persistentStorage && savedEdits;
         showFilesFeedback(
-          reportImport('files.imported', saved.name, persistentStorage), !persistentStorage,
+          [
+            reportImport('files.imported', saved.name, stored),
+            hideMissing && tr('files.missingParts', { n: missing.length }),
+            hideMissing && requiredNames.length && tr('files.requiredParts', { names: requiredNames.join(', ') }),
+          ].filter(Boolean).join(' · '),
+          !stored,
         );
       }
     } catch (err) {

@@ -1,4 +1,4 @@
-import { partLabel, psdLayerName } from './part-labels.js';
+import { partLabelAliases, psdLayerName } from './part-labels.js';
 import { resolveLayerOrder } from './layer-stage.js';
 import { LANGS } from './i18n.js';
 import { initializeCanvas, readPsd, writePsd } from 'ag-psd';
@@ -70,7 +70,7 @@ export function exportPsdBuffer(
 
   for (const p of order) {
     const tex = textures[p.id];
-    if (!tex) continue;
+    if (!tex || p.missing) continue;
     const patch = layersState?.[p.id];
     const left = Math.round(p.x + (patch?.x || 0));
     const top = Math.round(p.y + (patch?.y || 0));
@@ -147,7 +147,9 @@ export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
   for (const p of doc.parts) {
     byId.set(p.id.toLowerCase(), [p]);
     byLabel.set(p.label.toLowerCase(), [p]);
-    for (const { id } of LANGS) byLabel.set(partLabel(p.id, id).toLowerCase(), [p]);
+    for (const { id } of LANGS) {
+      for (const label of partLabelAliases(p.id, id)) byLabel.set(label.toLowerCase(), [p]);
+    }
     if (p.source) {
       const sk = p.source.toLowerCase();
       if (!bySource.has(sk)) bySource.set(sk, []);
@@ -160,7 +162,9 @@ export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
     const partner = byId.get((m[1] + 'L').toLowerCase())?.[0];
     if (partner) {
       for (const { id } of LANGS) {
-        byPairName.set(partLabel(m[1], id).toLowerCase(), [p, partner]);
+        for (const label of partLabelAliases(m[1], id)) {
+          byPairName.set(label.toLowerCase(), [p, partner]);
+        }
       }
     }
   }

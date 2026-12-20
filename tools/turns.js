@@ -16,7 +16,6 @@ const doc = JSON.parse(await readFile('dist/mochi.model.json', 'utf8'));
 const textures = Object.fromEntries(
   await Promise.all(doc.parts.map(async (p) => [p.id, await loadImage(p.url)])),
 );
-if (doc.chin) textures.chin = await loadImage(doc.chin);
 const render = createRenderer(doc, textures, createCanvas);
 const still = new Dynamics().positions();
 const w = 410,

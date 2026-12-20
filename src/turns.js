@@ -112,27 +112,31 @@ export function projectDelta(
   // crisper V-taper when looking down, and clean far-cheek narrowing on yaw.
   const pitch = clamp(p.pitch / 30);
   const absPitch = Math.abs(pitch);
+  // Looking up rounds the V of the chin into the jaw. Ease it on a turn, where
+  // a full curve would square off the near jaw.
+  const t = jawLift(p);
+  const curve = t * (1 - 0.5 * yaw * yaw);
   const jawCurve = smooth((y - 468) / 46) * (1 - smooth((y - 538) / 28));
   const chinSide = smooth(Math.abs(dx) / 68);
   const pitchRoundX =
-    Math.sign(dx) * (pitch > 0 ? 1.8 : -0.6) * absPitch * jawCurve * chinSide;
+    Math.sign(dx) * (pitch > 0 ? mix(1.8, 6.5, curve) : -0.6) * absPitch * jawCurve * chinSide;
   const chinTip =
     smooth((y - 492) / 30) * (1 - smooth((Math.abs(dx) - 10) / 46));
-  const pitchRoundY = (pitch > 0 ? -1.4 : 0.8) * absPitch * chinTip;
+  const pitchRoundY = (pitch > 0 ? mix(-1.4, -5, curve) : 0.8) * absPitch * chinTip;
   const lateral = mix(u - dx * squeeze, du + 10 * yaw, round) + pitchRoundX;
   // Dampen the pitch-yaw cross slant outside the eye columns so diagonal
   // corners do not shear the temples and cheeks past the painted contour.
   const vRound = round * 0.72 * (1 - 0.35 * smooth((Math.abs(dx) - 66) / 44));
-  // Lift the facial plane slightly while preserving a gentle chin curve.
-  const t = jawLift(p);
+  // Lift the facial plane and round the tip into the jaw angles.
   const plane = smooth((y - 295) / 106) * (1 - smooth((Math.abs(dx) - 60) / 68));
   const tip = smooth((y - 482) / 42) * Math.exp(-(dx * dx) / 630);
   const jawSides = smooth((y - 466) / 43) * smooth(Math.abs(dx) / 34)
     * (1 - smooth((Math.abs(dx) - 52) / 44));
-  const vertical = mix(v, dv, vRound) + pitchRoundY - t * (3.6 * plane + 0.6 * tip - 0.9 * jawSides);
+  const vertical = mix(v, dv, vRound) + pitchRoundY - t * 3.6 * plane
+    - curve * (2.4 * plane + 2.6 * tip - 4.6 * jawSides);
   return [
     x + (lateral + volume) * depth,
-    y + vertical + 3 * p.open * jaw * jaw * (3 - 2 * jaw),
+    y + vertical - 10 * t * smooth((y - 480) / 42) * Math.exp(-dx * dx / 3000) + 3 * p.open * jaw * jaw * (3 - 2 * jaw),
   ];
 }
 export function localFace(x, y, p, depth) {

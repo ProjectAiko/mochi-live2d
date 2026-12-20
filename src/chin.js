@@ -9,70 +9,50 @@ export function jawLift(p) {
 }
 
 export function reveal(p) {
-  return smooth((p.pitch - 3) / 24) * (p.jawLift ?? 1);
+  return smooth((p.pitch - 3) / 24);
 }
 
-// Match pixels in model space after both meshes have been projected.
-// Fade the jaw ink only over the actual neck, shifting naturally with yaw
-// so UP-LEFT and UP-RIGHT soften along the throat side while keeping the
-// outer cheek line crisp.
-export function softenContour(face, neck, amount, yaw = 0) {
-  const { data, width } = face.pixels;
-  const mask = neck.pixels;
-  const left = Math.max(face.left, neck.left);
-  const right = Math.min(face.left + face.w, neck.left + neck.w);
-  const top = Math.max(face.top, neck.top);
-  const bottom = Math.min(face.top + face.h, neck.top + neck.h);
-  // Shift sampling bias slightly toward the throat side during diagonal lifts.
-  const bias = Math.round(-yaw * 4);
-  for (let y = top; y < bottom; y++) {
-    for (let x = left; x < right; x++) {
-      const i = 4 * ((y - face.top) * width + x - face.left);
-      if (!data[i + 3] || data[i + 1] > 218) continue;
-      const nx = x - neck.left;
-      const j = 4 * ((y - neck.top) * mask.width + nx);
-      const here = mask.data[j + 3] / 255;
-      if (here < 0.15) continue;
-      let support = 0;
-      for (let dx = 2; dx <= 10; dx += 2) {
-        const lx = x - dx + bias;
-        const rx = x + dx + bias;
-        if (lx < neck.left || rx >= neck.left + neck.w) break;
-        const lj = 4 * ((y - neck.top) * mask.width + (lx - neck.left));
-        const rj = 4 * ((y - neck.top) * mask.width + (rx - neck.left));
-        support += Math.min(mask.data[lj + 3], mask.data[rj + 3]) / 255;
-      }
-      const fade =
-        amount *
-        smooth(support / 4.2) *
-        here *
-        smooth((218 - data[i + 1]) / 95) *
-        0.95;
-      data[i] += (248 - data[i]) * fade;
-      data[i + 1] += (210 - data[i + 1]) * fade;
-      data[i + 2] += (198 - data[i + 2]) * fade;
-    }
+// Artwork coordinates before the face mesh is posed.
+const CHIN_X = 874;
+// Skin just above the chin, used when the face has no opaque pixels there.
+const FALLBACK_SKIN = [253, 232, 220];
+// Shades relative to the lit skin, so they follow each character's skin tone.
+const THROAT_CORE = [0.71, 0.4, 0.48];
+const THROAT_MID = [0.81, 0.54, 0.61];
+const THROAT_EDGE = [0.89, 0.7, 0.72];
+const shadeOf = (skin, ratio) => skin.map((v, i) => Math.round(v * ratio[i]));
+const rgba = (color, alpha = 1) => `rgba(${color.join(', ')}, ${alpha})`;
+
+export function sampleSkin(face, texture, makeCanvas) {
+  const w = 40, h = 12;
+  const ctx = makeCanvas(w, h).getContext('2d');
+  ctx.drawImage(texture, face.x - (CHIN_X - w / 2), face.y - 494);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 250) continue;
+    for (let k = 0; k < 3; k++) sum[k] += data[i + k];
+    count++;
   }
+  return count ? sum.map((v) => v / count) : FALLBACK_SKIN;
 }
 
-// The renderer clips this pass to the skinned neck. Keep the texture attached
-// to the jaw, with only a fraction of its lateral travel at the throat.
-export function paintUnderside(ctx, head, chin, p, texture, rig) {
-  const t = reveal(p);
+// Shadow the lifted jaw casts on the throat. The renderer clips it to the
+// skinned neck. It follows only a fraction of the jaw's lateral travel.
+export function shadeThroat(ctx, head, chin, p, rig, skin) {
+  const t = reveal(p) * rig.jawShadow;
   if (!t) return;
   const yaw = p.yaw / 30;
   ctx.save();
   ctx.transform(...head);
   ctx.translate(chin[0] - yaw * 14, chin[1] + 2);
   ctx.rotate(0.18 * yaw);
-  ctx.globalAlpha = t * (rig.chinPaint ?? 1);
-  // Use only the painted part of the supplied 2048px registration sheet.
-  if (texture) ctx.drawImage(texture, 753, 1085, 543, 276, -30, -15, 60, 31);
   ctx.scale(44, 24);
   const shade = ctx.createRadialGradient(0, -0.14, 0.05, 0, -0.14, 1.08);
-  shade.addColorStop(0, '#b45d69');
-  shade.addColorStop(0.52, '#cc7d86a8');
-  shade.addColorStop(1, '#e2a39e00');
+  shade.addColorStop(0, rgba(shadeOf(skin, THROAT_CORE)));
+  shade.addColorStop(0.52, rgba(shadeOf(skin, THROAT_MID), 0.66));
+  shade.addColorStop(1, rgba(shadeOf(skin, THROAT_EDGE), 0));
   ctx.fillStyle = shade;
   ctx.globalAlpha = Math.min(0.62, t * rig.shade * 0.44);
   ctx.fillRect(-1.2, -1.3, 2.4, 2.5);
@@ -80,7 +60,7 @@ export function paintUnderside(ctx, head, chin, p, texture, rig) {
 }
 
 // Reserve an ink margin using the actual neck silhouette after projection.
-// Both the uploaded patch and the soft shadow stay inside this contour.
+// The soft shadow stays inside this contour.
 export function traceNeck(tile) {
   const { data, width } = tile.pixels;
   const sides = [[], []];

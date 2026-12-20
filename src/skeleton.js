@@ -12,8 +12,9 @@ export const rigControls = [
   ['armL', '左腕角度', -6, 6, 0],
   ['earR', '右耳角度', -14, 14, 0],
   ['earL', '左耳角度', -14, 14, 0],
-  ['jawLift', '上向き補正', 0, 1, 1],
-  ['chinPaint', '顎底パッチ', 0, 1, 1],
+  ['jawLift', '顎の変形', 0, 1, 0.75],
+  ['jawShadow', '顎下の陰影', 0, 1, 0.85],
+  ['jawFade', '輪郭のぼかし', 0, 1, 0.68],
   ['crownCover', '後髪カバー', 0, 1, 1],
 ];
 export const defaults = Object.fromEntries(
@@ -22,7 +23,12 @@ export const defaults = Object.fromEntries(
 export function readRig(input) {
   const result = {};
   for (const [key, , min, max] of rigControls) {
-    const added = ['rear','shade','jawLift','chinPaint','crownCover'].includes(key);
+    const added = ['rear','shade','jawLift','jawShadow','jawFade','crownCover'].includes(key);
+    // Older saves used one slider for all three effects.
+    if ((key === 'jawShadow' || key === 'jawFade') && input?.[key] === undefined) {
+      result[key] = defaults[key] * (input?.jawLift ?? 1);
+      continue;
+    }
     const value =
       added && input?.[key] === undefined ? defaults[key] : input?.[key];
     if (!Number.isFinite(value) || value < min || value > max)
