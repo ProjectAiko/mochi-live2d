@@ -829,6 +829,9 @@ async function main() {
   const MP_BROW_R = [336, 296, 334, 293, 300];
   const MP_LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
   const MP_INNER_LIPS = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+  // Degrees off the camera at which the far eye begins to follow the near one, and at which it does nothing else.
+  const FAR_EYE_FADES = 15;
+  const FAR_EYE_GONE = 25;
 
   const camOpts = {
     privacy: true,
@@ -1193,7 +1196,7 @@ async function main() {
         rawPosZ = mat[14];
       } else {
         const nose = lm[1], leftC = lm[234], rightC = lm[454];
-        rawYaw = ((0.5 - (nose.x - leftC.x) / Math.max(0.05, rightC.x - leftC.x)) * 75);
+        rawYaw = (((nose.x - leftC.x) / Math.max(0.05, rightC.x - leftC.x) - 0.5) * 75);
         rawPitch = ((0.5 - nose.y) * 55);
         rawRoll = Math.atan2(lm[263].y - lm[33].y, lm[263].x - lm[33].x) * (180 / Math.PI);
         rawPosX = (nose.x - 0.5) * 40;
@@ -1205,6 +1208,7 @@ async function main() {
       );
       // MediaPipe raw-image coordinates: 33/133 = image-left (user's right eye -> screen right -> Mochi eyeL/winkL);
       // 362/263 = image-right (user's left eye -> screen left -> Mochi eyeR/wink).
+      // Blendshapes go by the user as well, so eyeBlinkLeft and browDownLeft belong to 362/263.
       const earImgL = dist(159, 145) / Math.max(0.01, dist(33, 133));
       const earImgR = dist(386, 374) / Math.max(0.01, dist(362, 263));
       const geoShutScreenR = clamp((0.23 - earImgL) / 0.11, 0, 1);
@@ -1273,8 +1277,13 @@ async function main() {
         // Independent left & right eye tracking (with user-tunable blink sensitivity).
         const bSens = clamp(camOpts.blinkSens ?? 1, 0.5, 1.8);
         const bThresh = 0.12 / bSens;
-        const shutScreenL = clamp((Math.max(bs.eyeBlinkRight || 0, geoShutScreenL) - bThresh) * 1.45 * bSens, 0, 1);
-        const shutScreenR = clamp((Math.max(bs.eyeBlinkLeft || 0, geoShutScreenR) - bThresh) * 1.45 * bSens, 0, 1);
+        const seenScreenL = clamp((Math.max(bs.eyeBlinkLeft || 0, geoShutScreenL) - bThresh) * 1.45 * bSens, 0, 1);
+        const seenScreenR = clamp((Math.max(bs.eyeBlinkRight || 0, geoShutScreenR) - bThresh) * 1.45 * bSens, 0, 1);
+        // On a turned head the far eye reads as open even while both look down, which would be a wink.
+        const near = rawYaw > 0 ? seenScreenR : seenScreenL;
+        const linked = clamp((Math.abs(rawYaw) - FAR_EYE_FADES) / (FAR_EYE_GONE - FAR_EYE_FADES), 0, 1);
+        const shutScreenL = seenScreenL + (near - seenScreenL) * linked;
+        const shutScreenR = seenScreenR + (near - seenScreenR) * linked;
         const bothBlink = Math.min(shutScreenL, shutScreenR);
         camTarget.blink = bothBlink;
         camTarget.wink = shutScreenL - bothBlink;
@@ -1304,7 +1313,8 @@ async function main() {
           ? clamp((mouthRatio - camCalib.mouthRatio) / 0.08, -1, 1)
           : 0;
         camTarget.mouthW = clamp((smileAmt * 0.95 + stretchAmt * 1.15 - puckerAmt * 1.25) + geoWidth * 0.5, -1, 1);
-        camTarget.mouthX = clamp(((bs.mouthLeft || 0) - (bs.mouthRight || 0)) * 1.8, -1, 1);
+        // Positive mouthX is screen right, which is the user's right in the mirror.
+        camTarget.mouthX = clamp(((bs.mouthRight || 0) - (bs.mouthLeft || 0)) * 1.8, -1, 1);
         // Calibrated mouth open with hysteresis & user-tunable mouth sensitivity.
         const mSens = clamp(camOpts.mouthSens ?? 1, 0.5, 1.8);
         const bsOpen = clamp(((bs.jawOpen || 0) - 0.11 / mSens) * 1.65 * mSens, 0, 1);
@@ -1326,16 +1336,16 @@ async function main() {
         // Independent left & right brow detection (supports angry furrow + single-brow raise).
         const sneer = ((bs.noseSneerLeft || 0) + (bs.noseSneerRight || 0)) * 0.5;
         const browInner = bs.browInnerUp || 0;
-        // Mirror-matched: image-right (Right blendshapes, browDistR) -> screen left (Mochi browR);
-        // image-left (Left blendshapes, browDistL) -> screen right (Mochi browL).
+        // Mirror-matched: image-right (user's Left blendshapes, browDistR) -> screen left (Mochi browR);
+        // image-left (user's Right blendshapes, browDistL) -> screen right (Mochi browL).
         const geoDownScreenL = clamp((camCalib.browDistR - browDistImgR) / Math.max(0.015, camCalib.browDistR * 0.18), 0, 1);
         const geoDownScreenR = clamp((camCalib.browDistL - browDistImgL) / Math.max(0.015, camCalib.browDistL * 0.18), 0, 1);
         const geoUpScreenL = clamp((browDistImgR - camCalib.browDistR) / Math.max(0.015, camCalib.browDistR * 0.16), 0, 1);
         const geoUpScreenR = clamp((browDistImgL - camCalib.browDistL) / Math.max(0.015, camCalib.browDistL * 0.16), 0, 1);
-        const angryScreenL = Math.max((bs.browDownRight || 0) * 1.85 + sneer * 0.4 + frownAmt * 0.3, geoDownScreenL);
-        const angryScreenR = Math.max((bs.browDownLeft || 0) * 1.85 + sneer * 0.4 + frownAmt * 0.3, geoDownScreenR);
-        const upScreenL = Math.max(browInner * 0.9, (bs.browOuterUpRight || 0) * 1.25, geoUpScreenL * 0.85);
-        const upScreenR = Math.max(browInner * 0.9, (bs.browOuterUpLeft || 0) * 1.25, geoUpScreenR * 0.85);
+        const angryScreenL = Math.max((bs.browDownLeft || 0) * 1.85 + sneer * 0.4 + frownAmt * 0.3, geoDownScreenL);
+        const angryScreenR = Math.max((bs.browDownRight || 0) * 1.85 + sneer * 0.4 + frownAmt * 0.3, geoDownScreenR);
+        const upScreenL = Math.max(browInner * 0.9, (bs.browOuterUpLeft || 0) * 1.25, geoUpScreenL * 0.85);
+        const upScreenR = Math.max(browInner * 0.9, (bs.browOuterUpRight || 0) * 1.25, geoUpScreenR * 0.85);
         const moodScreenL = clamp(upScreenL - angryScreenL, -1, 1);
         const moodScreenR = clamp(upScreenR - angryScreenR, -1, 1);
         camTarget.brow = (moodScreenL + moodScreenR) * 0.5;

@@ -12,6 +12,7 @@
 - 低負荷モードでは、出力を 30 FPS、エディターのプレビューを約 10 FPS に抑えます。
 - ブラウザソースのないソフトでは、別ウィンドウに出力して、背景をクロマキーで抜けます。
 - ほかのプログラムから、OBS の WebSocket を通して表情、動作、構図を操作できます。
+- カメラの追跡で、左右が逆になる問題を修正しました。片目だけを閉じても、キャラクターの両目が閉じることはなくなりました。片方の眉だけを上げたりひそめたりする動きや、口を片側に寄せる動きも、鏡と同じ側に出ます。顔を大きく横に向けている間は、両目が一緒に動きます。
 
 ### English
 - Added the Live tab. Enter the WebSocket password of OBS and press Add to current scene. The character appears in OBS with a transparent background and follows the camera, the mouse or your motion. This needs OBS 28 or newer. See [Stream with OBS](docs/en/OBS.md).
@@ -21,6 +22,7 @@
 - Low load runs the output at 30 FPS and the preview in the editor at about 10 FPS.
 - For programs without a browser source, a separate window shows the character on a color for the chroma key.
 - Other programs can change the expression, motion and view through the WebSocket server of OBS.
+- Fixed left and right in camera tracking. Closing one eye no longer closes both eyes of the character, and raising or lowering one eyebrow or pulling the mouth to one side now shows on the same side as in a mirror. While your head is turned far to one side, both eyes move together.
 
 ### 繁體中文
 - 新增「直播」分頁。輸入 OBS 的 WebSocket 密碼，按「加到目前場景」，角色就會以透明背景顯示在 OBS，並跟著鏡頭、滑鼠或動作一起動。需要 OBS 28 以上，做法見[用 OBS 直播](docs/zh-TW/OBS.md)。
@@ -30,6 +32,7 @@
 - 低負載模式會把輸出降為 30 FPS，編輯器裡的預覽約 10 FPS。
 - 軟體沒有瀏覽器來源時，可以輸出到獨立視窗，再用色度鍵去掉背景。
 - 其他程式可以透過 OBS 的 WebSocket 切換表情、動作和構圖。
+- 修正鏡頭追蹤左右相反的問題。只閉一隻眼時，角色不會再兩眼都閉；單邊挑眉、皺眉和歪嘴，也會出現在和鏡子裡相同的一側。頭轉得比較開時，兩眼會一起動。
 
 ### 简体中文
 - 新增“直播”标签页。输入 OBS 的 WebSocket 密码，点“添加到当前场景”，角色就会以透明背景显示在 OBS，并跟着摄像头、鼠标或动作一起动。需要 OBS 28 以上，做法见[用 OBS 直播](docs/zh-CN/OBS.md)。
@@ -39,6 +42,7 @@
 - 低负载模式会把输出降为 30 FPS，编辑器里的预览约 10 FPS。
 - 软件没有浏览器来源时，可以输出到独立窗口，再用色度键去掉背景。
 - 其他程序可以通过 OBS 的 WebSocket 切换表情、动作和构图。
+- 修正摄像头追踪左右相反的问题。只闭一只眼时，角色不会再两眼都闭；单边挑眉、皱眉和歪嘴，也会出现在和镜子里相同的一侧。头转得比较开时，两眼会一起动。
 
 ## [0.6.0] - 2026-12-22
 
