@@ -42,6 +42,13 @@ import {
 } from './warp.js';
 
 const $ = (id) => document.getElementById(id);
+// Sliders, checkboxes and menus keep the focus after use but have no undo of
+// their own. Only fields that hold text may keep the shortcut to themselves.
+const holdsText = (el) =>
+  !!el &&
+  (el.isContentEditable ||
+    el.tagName === 'TEXTAREA' ||
+    (el.tagName === 'INPUT' && !['range', 'checkbox'].includes(el.type)));
 const makeCanvas = (width, height) =>
   Object.assign(document.createElement('canvas'), { width, height });
 
@@ -611,7 +618,8 @@ async function main() {
       mouseX = clamp((e.clientX - (r.left + r.width / 2)) / (r.width / 2), -1, 1);
       mouseY = clamp((e.clientY - (r.top + r.height / 2)) / (r.height / 2), -1, 1);
     });
-    window.addEventListener?.('mouseleave', () => {
+    // The window itself never receives this event.
+    document.documentElement?.addEventListener?.('mouseleave', () => {
       mouseIn = false;
     });
   }
@@ -2374,8 +2382,7 @@ async function main() {
 
   if (typeof window !== 'undefined') {
     window.addEventListener?.('keydown', (e) => {
-      if (e.target?.matches?.('input, textarea, select, [contenteditable]') ||
-          !$('filesPage').hidden || !$('settingsModal').hidden) return;
+      if (holdsText(e.target) || !$('filesPage').hidden || !$('settingsModal').hidden) return;
       if (e.key === 'Escape' && layerDrag) endLayerDrag(true);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();

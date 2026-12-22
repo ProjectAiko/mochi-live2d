@@ -13,7 +13,8 @@ async function openEditor(globals = {}) {
     /MODEL_DATA|\/\*PROGRAM\*\/|<script[^>]+src=|<link[^>]+href=/,
   );
   const elements = {},
-    downloads = [];
+    downloads = [],
+    root = {};
   class Element {
     children = [];
     classList = { toggle() {} };
@@ -49,6 +50,7 @@ async function openEditor(globals = {}) {
     clientHeight: 640,
   });
   const document = {
+    documentElement: Object.assign(new Element(), listeners(root)),
     getElementById: (id) => elements[id],
     createElement: (tag) => {
       if (tag !== 'canvas') return new Element();
@@ -86,7 +88,20 @@ async function openEditor(globals = {}) {
     ...globals,
   });
   await started;
-  return { elements, downloads, tick: (time) => tick(time) };
+  return { elements, downloads, root, tick: (time) => tick(time) };
+}
+
+// Collects event handlers, so that a test can call root.mouseleave() or similar.
+function listeners(events) {
+  return {
+    addEventListener(type, handler) {
+      const earlier = events[type];
+      events[type] = (event) => {
+        earlier?.(event);
+        handler(event);
+      };
+    },
+  };
 }
 
 test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores settings', async () => {
@@ -720,4 +735,68 @@ test('Importing a PSD of another shape says so, and one of the same shape does n
   };
   assert.match(await load(1000, 1000), /「Test」を読み込みました.*1000 × 1000.*1750 × 2336/);
   assert.doesNotMatch(await load(875, 1168), /1750 × 2336/);
+});
+
+test('The undo shortcut works from sliders and menus but leaves text fields alone', async () => {
+  const page = {};
+  const { elements: e } = await openEditor({ window: listeners(page) });
+  e.filesPage.hidden = e.settingsModal.hidden = true;
+  const slider = e.params.children[0].children[1];
+  const start = +slider.value;
+  const press = (target, shiftKey = false) => {
+    let handled = false;
+    page.keydown({
+      key: 'z', metaKey: true, shiftKey, target,
+      preventDefault: () => { handled = true; },
+    });
+    return handled;
+  };
+  const drag = () => {
+    slider.value = start + 0.3;
+    slider.oninput();
+  };
+  for (const target of [
+    { tagName: 'INPUT', type: 'range' },
+    { tagName: 'INPUT', type: 'checkbox' },
+    { tagName: 'SELECT', type: 'select-one' },
+    { tagName: 'BODY' },
+  ]) {
+    drag();
+    assert.ok(press(target), target.type);
+    assert.equal(+slider.value, start, target.type);
+    assert.ok(press(target, true));
+    assert.equal(+slider.value, start + 0.3);
+    e.editUndo.onclick();
+  }
+  drag();
+  for (const target of [
+    { tagName: 'INPUT', type: 'text' },
+    { tagName: 'INPUT', type: 'number' },
+    { tagName: 'TEXTAREA', type: 'textarea' },
+    { tagName: 'DIV', isContentEditable: true },
+  ]) {
+    assert.ok(!press(target), target.type);
+    assert.equal(+slider.value, start + 0.3);
+  }
+});
+
+test('Mouse follow returns to the front when the pointer leaves the window', async () => {
+  const page = {};
+  const { elements: e, root, tick } = await openEditor({ window: listeners(page) });
+  e.screen.clientWidth = 0;
+  e.stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 640 });
+  const yaw = () => +e.poses.children[0].children[1].value;
+  let now = 0;
+  const wait = () => { for (let i = 0; i < 20; i++) tick((now += 100)); };
+  tick(now);
+  e.modeMouse.onclick();
+  page.mousemove({ clientX: 640, clientY: 320 });
+  wait();
+  assert.ok(yaw() > 20);
+  root.mouseleave?.({});
+  wait();
+  assert.ok(Math.abs(yaw()) < 0.5, `still turned by ${yaw()}`);
+  page.mousemove({ clientX: 0, clientY: 320 });
+  wait();
+  assert.ok(yaw() < -20);
 });
