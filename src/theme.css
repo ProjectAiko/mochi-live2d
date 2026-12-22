@@ -3,6 +3,7 @@
    ========================================================================= */
 :root,
 [data-theme='dark'] {
+  color-scheme: dark;
   --mochi-canvas: #15111a;
   --mochi-panel: #1e1726;
   --mochi-card: #282032;
@@ -28,6 +29,7 @@
 }
 
 [data-theme='light'] {
+  color-scheme: light;
   --mochi-canvas: #f8f5fc;
   --mochi-panel: #ffffff;
   --mochi-card: #faf7fc;
@@ -73,6 +75,7 @@ body {
   background-color: var(--mochi-canvas);
   color: var(--mochi-text);
   accent-color: var(--mochi-accent);
+  -webkit-user-select: none;
   user-select: none;
   transition:
     background-color 0.2s ease,
@@ -1209,6 +1212,28 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+}
+
+/* Firefox. One unknown name voids a whole rule, so these can't be shared. */
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--mochi-border);
+}
+
+input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--mochi-accent);
+  border: 2px solid var(--mochi-panel);
+  box-shadow: 0 0 0 2px var(--mochi-accent-soft);
+  transition: transform 0.12s ease;
+}
+
+input[type='range']:hover::-moz-range-thumb {
   transform: scale(1.16);
 }
 

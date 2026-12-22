@@ -10,6 +10,7 @@
 - 再生すると、髪、しっぽ、衣装も一緒に揺れます。ループして先頭に戻っても、揺れは途切れません。
 - キーフレームはキャラクターと一緒に自動で保存され、設定 JSON とプロジェクトのバックアップにも入ります。風は、これまでどおり「物理」タブの「風の設定」で調整します。
 - モーションだけをファイルに保存できます。「動作を書き出し」で `Mochi.motion.json` に保存し、「動作を読込」で好きなキャラクターに読み込みます。置き換わるのはキーフレームだけで、レイヤー、物理、輪郭の設定は変わりません。元に戻すこともできます。
+- Firefox でスライダーの線が表示されない問題と、Safari でドラッグ中に画面の文字が選択されてしまう問題を修正しました。ダークテーマでは、数値欄の矢印と空のチェックボックスも暗い色で表示します。
 
 ### English
 - Added the Keys tab, a timeline for building 10-second looping motions from keyframes. Its 21 tracks include head turns, gaze, eyes, mouth, eyebrows, blush and breathing. Drag a key to another time, or copy and paste it along the same track.
@@ -17,6 +18,7 @@
 - Hair, tail and clothes move with the motion and keep swinging when it loops back to the start.
 - Keyframes are saved with the character and included in settings JSON files and project backups. Wind is still set under Wind settings in the Phys tab.
 - A motion can be saved on its own. Export motion writes it to `Mochi.motion.json`, and Import motion loads it into any character. Only the keyframes are replaced, so layers, physics and face shape stay as they are, and you can undo it.
+- Sliders now show their track in Firefox, and dragging in Safari no longer selects interface text. In the dark theme, number arrows and empty check boxes are dark as well.
 
 ### 繁體中文
 - 新增「動作」分頁，可以在時間軸上放關鍵影格，做出 10 秒的循環動作。共 21 條軌道，包含轉頭、視線、眼睛、嘴巴、眉毛、臉紅和呼吸。影格可以拖到其他時間，也能在同一條軌道上複製貼上。
@@ -24,6 +26,7 @@
 - 播放時，頭髮、尾巴和衣服會跟著擺動，循環回到開頭也不會中斷。
 - 影格會隨角色自動儲存，也包含在設定 JSON 和專案備份裡。風力仍在「物理」分頁的「風力設定」調整。
 - 動作可以單獨存成檔案。按「匯出動作」存成 `Mochi.motion.json`，再用「匯入動作」載入到任何角色。載入時只換關鍵影格，圖層、物理和臉型不變，也可以復原。
+- 修正 Firefox 的滑桿沒有軌道線，以及在 Safari 拖曳時會反白介面文字的問題。深色主題的數字欄箭頭和未勾選的方格，也改成深色。
 
 ### 简体中文
 - 新增「动作」标签页，可以在时间轴上添加关键帧，做出 10 秒的循环动作。共 21 条轨道，包含转头、视线、眼睛、嘴巴、眉毛、脸红和呼吸。关键帧可以拖到其他时间，也能在同一条轨道上复制粘贴。
@@ -31,6 +34,7 @@
 - 播放时，头发、尾巴和衣服会跟着摆动，循环回到开头也不会中断。
 - 关键帧会随角色自动保存，也包含在设置 JSON 和项目备份里。风力仍在「物理」标签页的「风力设置」调整。
 - 动作可以单独保存为文件。点击「导出动作」保存为 `Mochi.motion.json`，再用「导入动作」载入到任何角色。载入时只替换关键帧，图层、物理和脸型不变，也可以撤销。
+- 修复 Firefox 的滑块没有轨道线，以及在 Safari 中拖动时会选中界面文字的问题。深色主题的数字框箭头和未勾选的方框，也改为深色。
 
 ## [0.5.1] - 2026-12-22
 
