@@ -29,7 +29,7 @@ async function openEditor(globals = {}) {
       this.append(item);
     }
     click() {
-      downloads.push(this.href);
+      downloads.push(this.href && Object.assign(this.href, { download: this.download }));
     }
   }
   for (const [, id] of html.matchAll(/id="([^"]+)"/g))
@@ -813,6 +813,12 @@ test('Curve presets and numeric edits preview, undo, copy and restore in setting
 });
 
 const openTab = (e, name) => e.tabs.children.find((b) => b.dataset.tab === name).onclick();
+const setKey = (e, time, value) => {
+  e.keySeek.oninput({ target: { value: time } });
+  e.keyValue.value = value;
+  e.keyValue.oninput();
+  e.keySet.onclick();
+};
 
 test('Undo, settings and character changes keep the mode after a visit to the timeline', async () => {
   const cameras = [];
@@ -966,6 +972,100 @@ test('Loaded keys become the current clip unless a demo is already on screen', a
   assert.deepEqual(await loadAfter(() => { run(); e.play.onclick(); }), [24, 0.1, 'デモ再生']);
 });
 
+test('An exported motion works on another character, keeps its layers and physics, and can be undone', async () => {
+  const { elements: e, downloads } = await openEditor();
+  e.charGrid.replaceChildren = (...cards) => { e.charGrid.children = cards; };
+  const settings = async () => {
+    e.save.onclick();
+    return JSON.parse(await downloads.pop().text());
+  };
+  openTab(e, 'animation');
+  assert.equal(e.keyExport.disabled, true);
+  setKey(e, 0, -20);
+  setKey(e, 400, 20);
+  e.keySeek.oninput({ target: { value: 200 } });
+  e.curvePreset.value = 'easeIn';
+  e.curvePreset.onchange();
+  assert.equal(e.keyExport.disabled, false);
+  // A value that is only being tried out is not part of the motion yet.
+  e.keyValue.value = 5;
+  e.keyValue.oninput();
+  e.keyExport.onclick();
+  const motion = downloads.pop();
+  assert.equal(motion.download, 'Mochi.motion.json');
+  const keyframes = { yaw: [[0, -20, [0.42, 0, 1, 1]], [400, 20]] };
+  assert.deepEqual(JSON.parse(await motion.text()), { format: 'mochi-motion/1', keyframes });
+
+  // Restoring a backup adds a second character and makes it the current one.
+  e.backupProject.onclick();
+  const backup = Object.assign(downloads.pop(), { name: 'Copy.mochi.json' });
+  await e.projectFile.onchange({ target: { files: [backup] } });
+  assert.equal(e.charGrid.children.length, 2, e.filesFeedback.textContent);
+  e.physicsPreset.value = 'soft';
+  e.physicsPreset.onchange();
+  const offset = e.offsets.children[0].children[1];
+  offset.value = 12;
+  offset.oninput();
+  for (const time of [0, 400]) {
+    e.keySeek.oninput({ target: { value: time } });
+    e.keyRemove.onclick();
+  }
+  assert.equal(e.keyExport.disabled, true);
+  // A track the motion does not use, which importing has to clear.
+  e.keyTrack.value = 'roll';
+  e.keyTrack.onchange();
+  setKey(e, 100, 5);
+  const before = await settings();
+  assert.deepEqual(before.keyframes, { roll: [[100, 5]] });
+
+  let dialogs = 0;
+  e.keyFile.click = () => dialogs++;
+  e.keyImport.onclick();
+  assert.equal(dialogs, 1);
+  const input = { files: [motion], value: 'Mochi.motion.json' };
+  await e.keyFile.onchange({ target: input });
+  assert.equal(e.status.textContent, '動作を読み込みました');
+  // Choosing the same file again has to count as a new choice.
+  assert.equal(input.value, '');
+  assert.equal(e.keyClock.textContent, '0.00s');
+  assert.equal(+e.poses.children[0].children[1].value, -20);
+  assert.deepEqual(await settings(), { ...before, keyframes });
+  e.keyUndo.onclick();
+  assert.deepEqual(await settings(), before);
+  e.keyRedo.onclick();
+  assert.deepEqual(await settings(), { ...before, keyframes });
+});
+
+test('A file that is not a motion is refused and leaves the timeline as it was', async () => {
+  const { elements: e, downloads } = await openEditor();
+  const settings = async () => {
+    e.save.onclick();
+    return downloads.pop();
+  };
+  openTab(e, 'animation');
+  setKey(e, 300, -20);
+  const file = await settings();
+  const before = await file.text();
+  e.keyValue.value = 10;
+  e.keyValue.oninput();
+  const wrongFrames = { format: 'mochi-motion/1', keyframes: { yaw: [[0, 99]] } };
+  for (const [choice, reason] of [
+    [file, /^読込失敗 ・ 動作ファイルではありません/],
+    [new Blob(['{']), /^読込失敗 ・ 動作ファイルではありません/],
+    [new Blob([JSON.stringify(wrongFrames)]), /^読込失敗 ・ キーフレームが無効です$/],
+  ]) {
+    await e.keyFile.onchange({ target: { files: [choice] } });
+    assert.match(e.status.textContent, reason);
+    assert.equal(+e.keyValue.value, 10);
+    assert.equal(e.keyClock.textContent, '3.00s');
+  }
+  // Closing the file dialog without a choice says nothing either.
+  const status = e.status.textContent;
+  await e.keyFile.onchange({ target: { files: [] } });
+  assert.equal(e.status.textContent, status);
+  assert.equal(await (await settings()).text(), before);
+});
+
 test('Trying a value on the timeline swings the hair, and undo drops it before any key', async () => {
   const { elements: e, tick } = await openEditor();
   const tryValue = (value) => {
@@ -1050,16 +1150,10 @@ test('Dragging a value on the timeline swings the hair like the pose slider', as
 test('A looping timeline carries hair swing across the join and holds it when paused', async () => {
   const { elements: e, tick } = await openEditor();
   const shot = () => e.screen.toBuffer('image/png');
-  const setKey = (time, value) => {
-    e.keySeek.oninput({ target: { value: time } });
-    e.keyValue.value = value;
-    e.keyValue.oninput();
-    e.keySet.onclick();
-  };
   e.views.children[2].onclick();
   openTab(e, 'animation');
-  setKey(0, -20);
-  setKey(1000, 25);
+  setKey(e, 0, -20);
+  setKey(e, 1000, 25);
   e.seek.oninput({ target: { value: 9.9 } });
   e.play.onclick();
   for (const now of [0, 100, 200]) tick(now);

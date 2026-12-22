@@ -213,7 +213,7 @@
       <section id="animation" hidden>
         <button id="keyReturn" data-i18n="kf.back" hidden>タイムラインに戻る</button>
         <div id="keyEditor">
-          <div class="key-tools"><h2 data-i18n="kf.title">キーフレーム</h2><button id="keyPlay"></button><strong class="mono" id="keyClock"></strong></div>
+          <div class="key-tools"><h2 data-i18n="kf.title">キーフレーム</h2><button id="keyPlay"></button><span id="keyStatus"></span><strong class="mono" id="keyClock"></strong></div>
           <div class="key-tools">
             <button id="keyPrev" data-i18n-title="kf.prev">◀</button>
             <input id="keySeek" type="range" min="0" max="1000" step="1" data-i18n-aria="aria.time">
@@ -233,7 +233,9 @@
           <div class="key-tools">
             <button id="keyUndo" data-i18n-title="edit.undo">↶</button>
             <button id="keyRedo" data-i18n-title="edit.redo">↷</button>
-            <span id="keyStatus"></span>
+            <button id="keyImport" data-i18n="kf.import">動作を読込</button>
+            <button id="keyExport" data-i18n="kf.export">動作を書き出し</button>
+            <input type="file" hidden id="keyFile" accept=".json">
           </div>
           <p data-i18n="kf.help">行をクリックし、値を調整してキーを追加。◆ をドラッグして移動。下の再生ボタンで確認できます。</p>
           <details id="curvePanel" open>

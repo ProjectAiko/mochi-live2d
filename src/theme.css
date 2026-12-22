@@ -1888,7 +1888,7 @@ section.files-page {
   gap: 6px;
 }
 .edit-actions button { padding: 5px 10px; }
-.edit-actions button:disabled { opacity: .42; cursor: default; }
+.edit-actions button:disabled, .key-tools button:disabled { opacity: .42; cursor: default; }
 #editStatus { margin-left: auto; color: var(--mochi-teal); font-size: 11px; }
 #editStatus.temporary { color: var(--mochi-gold); }
 .layer-coordinates {
@@ -1932,6 +1932,7 @@ section.files-page {
 #keyClock, #keyNumber { color: var(--mochi-gold-ink); font-size: 12px; margin-left: auto; }
 #keyStatus, .key-ruler { color: var(--mochi-muted); font-size: 10px; }
 #keySet { background: var(--mochi-accent); color: var(--mochi-accent-text); flex: 1; }
+#keyImport { margin-left: auto; }
 /* Share the lane's edges and give the labels no width, so that each one is
    centred on its grid line. */
 .key-ruler { justify-content: space-between; margin: 12px var(--lane-end) 4px calc(var(--name-width) + var(--key-gap)); }

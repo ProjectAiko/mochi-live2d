@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { editPoint, readTracks, sampleTracks } from '../src/keyframes.js';
+import {
+  editPoint,
+  hasKeys,
+  motionFile,
+  readMotion,
+  readTracks,
+  sampleTracks,
+} from '../src/keyframes.js';
 import { createEditStore, initialEdits } from '../src/edit-state.js';
 import { neutral } from '../src/motion.js';
 
@@ -139,4 +146,53 @@ test('Curve inputs stay bounded and malformed controls are rejected', () => {
       last = v;
     }
   }
+});
+
+test('A motion file holds nothing but the keys and reads back unchanged', () => {
+  const keyframes = {
+    yaw: [
+      [0, -20, [0.42, 0, 0.58, 1]],
+      [1000, 20],
+    ],
+    blink: [[100, 1]],
+  };
+  const file = JSON.stringify(motionFile(keyframes));
+  assert.deepEqual(JSON.parse(file), { format: 'mochi-motion/1', keyframes });
+  assert.deepEqual(readMotion(file), keyframes);
+});
+
+test('Only a track with a point counts as having keys', () => {
+  for (const empty of [undefined, {}, { yaw: [] }])
+    assert.equal(hasKeys(empty), false);
+  assert.equal(hasKeys({ yaw: [], blink: [[0, 1]] }), true);
+});
+
+test('Reading a motion refuses other files and malformed keys', () => {
+  const keyframes = { yaw: [[0, 10]] };
+  for (const other of [
+    '',
+    '{',
+    'null',
+    '[]',
+    '"mochi-motion/1"',
+    JSON.stringify(keyframes),
+    JSON.stringify({ format: 'mochi-project/1', id: 'test', keyframes }),
+    JSON.stringify({ format: 'mochi-motion/2', keyframes }),
+  ])
+    assert.throws(() => readMotion(other), /^Error: error\.motion$/, other);
+  for (const bad of [
+    undefined,
+    null,
+    [],
+    { wind: [[0, 1]] },
+    { yaw: [[0, 31]] },
+    { yaw: [[1001, 0]] },
+  ])
+    assert.throws(
+      () =>
+        readMotion(
+          JSON.stringify({ format: 'mochi-motion/1', keyframes: bad }),
+        ),
+      /^Error: error\.frames$/,
+    );
 });

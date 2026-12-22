@@ -96,6 +96,27 @@ export function readTracks(data) {
   return result;
 }
 
+export const hasKeys = (data) =>
+  Object.values(data ?? {}).some((points) => points.length);
+
+// A motion on its own names no character, so that every character can use it.
+const motionFormat = 'mochi-motion/1';
+
+export function motionFile(keyframes) {
+  return { format: motionFormat, keyframes };
+}
+
+export function readMotion(raw) {
+  let file;
+  try {
+    file = JSON.parse(raw);
+  } catch {
+    // Not even JSON. The check below reports it.
+  }
+  if (file?.format !== motionFormat) throw Error('error.motion');
+  return readTracks(file.keyframes);
+}
+
 export function editPoint(
   data,
   key,

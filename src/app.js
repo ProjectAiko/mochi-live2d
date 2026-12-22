@@ -1,4 +1,4 @@
-import { controls, sampleTracks, duration } from './keyframes.js';
+import { controls, sampleTracks, duration, hasKeys } from './keyframes.js';
 import { createTimelineEditor } from './timeline-editor.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
@@ -290,8 +290,6 @@ async function main() {
     auditioning = value;
     syncHistory();
   }
-  const hasKeys = () =>
-    Object.values(state.keyframes ?? {}).some((points) => points.length);
   function seekCustom(seconds) {
     // Choosing a track seeks to the moment already shown. Keep the hair as the
     // loop left it then.
@@ -323,6 +321,10 @@ async function main() {
       syncPose();
     },
     undo: moveHistory,
+    download,
+    report(key, err) {
+      $('status').textContent = tr(key) + (err ? explain(err) : '');
+    },
   });
   $('keyReturn').onclick = () => seekCustom(0);
   // Follow keyframes that changed outside the timeline without changing the
@@ -331,7 +333,7 @@ async function main() {
     if (preview !== custom && preview !== standIn) return;
     if (auditioning) return seekCustom(seconds);
     // Play would run an empty clip from the other tabs.
-    const clip = activeTab === 'animation' || hasKeys() ? custom : standIn;
+    const clip = activeTab === 'animation' || hasKeys(state.keyframes) ? custom : standIn;
     if (clip !== preview) seconds = 0;
     preview = clip;
     if (seconds !== t) looped = false;

@@ -1,10 +1,26 @@
 import { createCurveEditor } from './curve-editor.js';
-import { editPoint, ticks, tracks } from './keyframes.js';
+import {
+  editPoint,
+  hasKeys,
+  motionFile,
+  readMotion,
+  ticks,
+  tracks,
+} from './keyframes.js';
 
 const $ = (id) => document.getElementById(id);
 const percent = (time) => (time / ticks) * 100 + '%';
 
-export function createTimelineEditor({ tr, read, save, seek, audition, undo }) {
+export function createTimelineEditor({
+  tr,
+  read,
+  save,
+  seek,
+  audition,
+  undo,
+  download,
+  report,
+}) {
   let configured,
     key = 'yaw',
     time = 0,
@@ -130,8 +146,29 @@ export function createTimelineEditor({ tr, read, save, seek, audition, undo }) {
   $('keyPaste').onclick = () => change(time, clipboard[1], time, clipboard[2]);
   $('keyUndo').onclick = () => undo(-1);
   $('keyRedo').onclick = () => undo(1);
+  $('keyExport').onclick = () =>
+    download(
+      new Blob([JSON.stringify(motionFile(read()), null, 2)], {
+        type: 'application/json',
+      }),
+      'Mochi.motion.json',
+    );
+  $('keyImport').onclick = () => $('keyFile').click();
+  $('keyFile').onchange = async ({ target }) => {
+    const [file] = target.files;
+    if (!file) return;
+    try {
+      save(readMotion(await file.text()));
+      go(0);
+      report('kf.imported');
+    } catch (err) {
+      report('status.loadFail', err);
+    }
+    target.value = '';
+  };
   function refresh() {
     rendered = read();
+    $('keyExport').disabled = !hasKeys(rendered);
     for (const [name, item] of rows) {
       item.label.textContent = item.option.textContent = tr('ctrl.' + name);
       item.lane.textContent = '';
