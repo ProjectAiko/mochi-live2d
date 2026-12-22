@@ -884,7 +884,9 @@ test('Undo, settings and character changes keep the mode after a visit to the ti
 });
 
 test('Play runs the demo again once the timeline is left without keys', async () => {
-  const { elements: e, downloads } = await openEditor();
+  const { elements: e, tick } = await openEditor();
+  e.screen.clientWidth = 0;
+  tick(0);
   openTab(e, 'animation');
   assert.equal(+e.seek.max, 10);
   openTab(e, 'pose');
@@ -901,31 +903,67 @@ test('Play runs the demo again once the timeline is left without keys', async ()
   assert.equal(+e.seek.max, 10);
   assert.match(e.status.textContent, /キーフレーム/);
   // Undoing the only key from another tab empties the timeline as well, and
-  // redoing it brings the timeline back.
+  // redoing it brings the timeline back. Each clip starts at its beginning.
+  tick(100);
+  assert.equal(+e.seek.value, 0.1);
   const lit = new Set();
   for (const button of e.clips.children)
     button.classList = { toggle: (_, on) => (on ? lit.add(button) : lit.delete(button)) };
   e.editUndo.onclick();
   assert.equal(+e.seek.max, 24);
+  assert.equal(+e.seek.value, 0);
   assert.match(e.status.textContent, /デモ再生/);
   assert.deepEqual([...lit], [e.clips.children[0]]);
   openTab(e, 'physics');
+  tick(200);
   e.editRedo.onclick();
   assert.equal(+e.seek.max, 10);
+  assert.equal(+e.seek.value, 0);
   assert.match(e.status.textContent, /キーフレーム/);
   assert.equal(lit.size, 0);
 
-  // Another file starts at its own beginning, not in the middle of a demo.
-  e.save.onclick();
-  e.editUndo.onclick();
-  await e.file.onchange({ target: { files: [downloads.pop()] } });
-  assert.equal(+e.seek.max, 24);
-  e.editUndo.onclick();
   // A demo that was picked by hand stays, whatever the history brings back.
+  e.editUndo.onclick();
   e.clips.children[1].onclick();
   e.editRedo.onclick();
   assert.equal(+e.seek.max, 24);
   assert.equal(+e.seek.value, 4);
+});
+
+test('Loaded keys become the current clip unless a demo is already on screen', async () => {
+  const { elements: e, downloads, tick } = await openEditor();
+  e.screen.clientWidth = 0;
+  let now = 0;
+  tick(now);
+  openTab(e, 'animation');
+  e.keySet.onclick();
+  e.save.onclick();
+  const file = downloads.pop();
+  e.keyUndo.onclick();
+  // Loads the file on another tab, while the demo stands in for the empty timeline.
+  const loadAfter = async (prepare) => {
+    openTab(e, 'animation');
+    openTab(e, 'pose');
+    assert.equal(+e.seek.max, 24);
+    prepare();
+    await e.file.onchange({ target: { files: [file] } });
+    const result = [+e.seek.max, +e.seek.value];
+    e.play.onclick();
+    const playing = e.status.textContent;
+    e.editUndo.onclick();
+    return [...result, playing.split(' · ')[0]];
+  };
+  const run = () => {
+    e.play.onclick();
+    tick((now += 100));
+  };
+  const keys = [10, 0, 'キーフレーム'];
+  assert.deepEqual(await loadAfter(() => {}), keys);
+  assert.deepEqual(await loadAfter(e.modeIdle.onclick), keys);
+  assert.deepEqual(await loadAfter(() => { run(); e.modeMouse.onclick(); }), keys);
+  // A demo that has started keeps its place, playing or paused.
+  assert.deepEqual((await loadAfter(run)).slice(0, 2), [24, 0.1]);
+  assert.deepEqual(await loadAfter(() => { run(); e.play.onclick(); }), [24, 0.1, 'デモ再生']);
 });
 
 test('Trying a value on the timeline swings the hair, and undo drops it before any key', async () => {
@@ -961,6 +999,10 @@ test('Trying a value on the timeline swings the hair, and undo drops it before a
   assert.equal(e.keyUndo.disabled, false);
   e.keyUndo.onclick();
   assert.equal(+e.keyValue.value, 0);
+  assert.equal(e.keyUndo.disabled, true);
+  tryValue(-15);
+  openTab(e, 'pose');
+  openTab(e, 'animation');
   assert.equal(e.keyUndo.disabled, true);
   tryValue(-15);
   e.keySet.onclick();
@@ -1047,6 +1089,18 @@ test('A looping timeline carries hair swing across the join and holds it when pa
   e.seek.oninput({ target: { value: 0.1 } });
   tick(296);
   assert.ok(scrubbed.equals(shot()));
+  // Nor does a loop of the demo count, when it stops at the same moment.
+  e.keySeek.oninput({ target: { value: 0 } });
+  tick(312);
+  const start = shot();
+  e.clips.children[0].onclick();
+  e.seek.oninput({ target: { value: 23.95 } });
+  e.play.onclick();
+  tick(364);
+  assert.ok(+e.seek.value < 0.005);
+  e.keyReturn.onclick();
+  tick(380);
+  assert.ok(start.equals(shot()));
 });
 
 test('Importing a PSD of another shape says so, and one of the same shape does not', async () => {

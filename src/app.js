@@ -342,8 +342,9 @@ async function main() {
   }
   function restoreTimeline() {
     editor.reset();
-    // The keys of another file or character must not cut into a running demo.
-    if (preview === standIn) preview = previews.demo;
+    // The keys of another file or character must not cut into a demo that has
+    // started and is still on screen.
+    if (preview === standIn && timelinePose && t) preview = previews.demo;
     syncTimeline(0);
   }
   const invalidate = () => {
