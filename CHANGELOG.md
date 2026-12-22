@@ -2,6 +2,28 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.5.1] - 2026-12-22
+
+### 日本語
+- 縦横比の異なる PSD を読み込むと、キャラクターが伸び縮みする問題を修正しました。高さに合わせて中央に配置し、左右にはみ出した部分は切り取ります。該当する場合は、読み込み後のメッセージでお知らせします。以前の版で読み込んで形が崩れたキャラクターは、PSD をもう一度読み込むと直ります。
+- スライダーやメニューを操作した直後に ⌘/Ctrl + Z が効かない問題を修正しました。文字入力欄では、これまでどおり入力内容だけを元に戻します。
+- マウス追従中にポインターがウィンドウの外へ出ると、キャラクターが正面に戻るようにしました。
+
+### English
+- PSDs with a different aspect ratio no longer stretch the character. The artwork is scaled by height and centered, anything beyond the sides is cropped, and the import message says so. To repair a character distorted by an earlier version, import its PSD again.
+- ⌘/Ctrl + Z now works right after using a slider or a menu. Text fields keep their own undo.
+- In Mouse Follow mode, the character faces front again when the pointer leaves the window.
+
+### 繁體中文
+- 匯入畫布比例不同的 PSD 時，角色不再變形。圖稿會依高度等比例置中，左右超出的部分會裁掉，匯入後也會顯示提示。舊版匯入後已經變形的角色，重新匯入 PSD 就能修正。
+- 操作滑桿或選單後，可以直接按 ⌘/Ctrl + Z 復原。文字欄位仍使用自己的復原。
+- 在滑鼠跟隨模式下，游標離開視窗後，角色會轉回正面。
+
+### 简体中文
+- 导入画布比例不同的 PSD 时，角色不再变形。图稿会按高度等比例居中，左右超出的部分会裁掉，导入后也会显示提示。旧版导入后已经变形的角色，重新导入 PSD 就能修复。
+- 操作滑块或菜单后，可以直接按 ⌘/Ctrl + Z 撤销。文本框仍使用自己的撤销。
+- 在鼠标跟随模式下，光标离开窗口后，角色会转回正面。
+
 ## [0.5.0] - 2026-12-20
 
 ### 日本語
