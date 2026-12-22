@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Dynamics, neutral, performancePose, DEMO_DURATION } from '../src/motion.js';
+import { Dynamics, clamp, neutral, performancePose, DEMO_DURATION } from '../src/motion.js';
 import { PreviewMotion } from '../src/preview-motion.js';
 
 const { groups } = JSON.parse(readFileSync('assets/mochi/rig.json', 'utf8'));
@@ -83,4 +83,45 @@ test('Partial physics ticks accumulate and are discarded after a long pause', ()
   const turned = { ...neutral, yaw: 30 };
   assert.deepEqual(d.step(turned, groups, 1), still);
   assert.deepEqual(d.step(turned, groups, 1 / 360), still);
+});
+
+// A 0.4 second head turn that holds its end pose, unlike the inspection clips.
+const turnAt = (start) => ({
+  open: true,
+  duration: 10,
+  sample: (t) => ({ ...neutral, yaw: 30 * clamp((t - start) / 0.4, 0, 1) }),
+});
+
+test('An open clip swings as freely at its end as in the middle', () => {
+  const peak = (start) => {
+    const timeline = new PreviewMotion();
+    const clip = turnAt(start);
+    let most = 0;
+    for (let i = 0; i <= 24; i++)
+      most = Math.max(most, Math.abs(timeline.at(clip, groups, start + i / 60).back[3]));
+    return most;
+  };
+  assert.ok(peak(5) > 5);
+  assert.ok(Math.abs(peak(9.6) - peak(5)) < 1e-6);
+});
+
+test('An open clip carries its springs into the next pass, and scrubbing starts at rest', () => {
+  const timeline = new PreviewMotion();
+  const clip = turnAt(9.6);
+  const at = (t, looped) => timeline.at(clip, groups, t, undefined, looped);
+  const back = (t, looped) => at(t, looped).back[3];
+  assert.equal(back(0), 0);
+  assert.equal(back(0.2), 0);
+  // The end of one pass and the start of the next are the same moment.
+  assert.deepEqual(at(0, true), at(10));
+  // The head snaps from 30 back to 0 at the join, so the hair is thrown.
+  assert.ok(Math.abs(back(0.2, true) - back(0, true)) > 5);
+  let step = 0;
+  for (let i = 0; i < 60; i++)
+    step = Math.max(step, Math.abs(back((i + 1) / 60, true) - back(i / 60, true)));
+  assert.ok(step < 6, `hair jumped by ${step} in one frame`);
+  // Later passes repeat the second one, including the tail's own sway.
+  for (const group of ['back', 'tail', 'skirt'])
+    assert.ok(Math.abs(at(10, true)[group][3] - at(10)[group][3]) < 0.01, group);
+  assert.equal(back(0.2), 0);
 });

@@ -930,3 +930,30 @@ test('Trying a value on the timeline swings the hair, and undo drops it before a
   assert.equal(+e.keyValue.value, 0);
   assert.equal(e.keyRemove.disabled, true);
 });
+
+test('A looping timeline carries hair swing across the join and holds it when paused', async () => {
+  const { elements: e, tick } = await openEditor();
+  const shot = () => e.screen.toBuffer('image/png');
+  const setKey = (time, value) => {
+    e.keySeek.oninput({ target: { value: time } });
+    e.keyValue.value = value;
+    e.keyValue.oninput();
+    e.keySet.onclick();
+  };
+  e.views.children[2].onclick();
+  openTab(e, 'animation');
+  setKey(0, -20);
+  setKey(1000, 25);
+  e.seek.oninput({ target: { value: 9.9 } });
+  e.play.onclick();
+  for (const now of [0, 100, 200]) tick(now);
+  assert.ok(Math.abs(+e.seek.value - 0.1) < 1e-8);
+  const looped = shot();
+  e.play.onclick();
+  tick(216);
+  assert.ok(looped.equals(shot()));
+  // The same moment reached by scrubbing has not been through the join.
+  e.seek.oninput({ target: { value: 0.1 } });
+  tick(232);
+  assert.ok(!looped.equals(shot()));
+});

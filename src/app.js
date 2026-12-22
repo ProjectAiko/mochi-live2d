@@ -168,6 +168,7 @@ async function main() {
   const timeline = new PreviewMotion();
   const still = dyn.positions();
   let timelinePose = false;
+  let looped = false;
   let manualWind = 0;
   let pose = { ...neutral },
     state = initialEdits(doc),
@@ -269,7 +270,7 @@ async function main() {
     },
   };
   const custom = {
-    key: 'kf.title', duration,
+    key: 'kf.title', duration, open: true,
     sample: seconds => sampleTracks(state.keyframes, seconds, neutral),
   };
   let preview = previews.demo;
@@ -313,6 +314,7 @@ async function main() {
       preview = previews.demo;
       seconds = 0;
     }
+    if (seconds !== t) looped = false;
     t = seconds;
     if (timelinePose) pose = preview.sample(t);
     updateModeStatus();
@@ -470,6 +472,7 @@ async function main() {
 
   function jump(seconds, play) {
     t = seconds;
+    looped = false;
     pose = preview.sample(t);
     // Coalesce rapid seek events. The next draw or export samples the last one.
     timelinePose = true;
@@ -3135,7 +3138,9 @@ async function main() {
 
   function sampleTimelineMotion() {
     if (timelinePose) {
-      motion = $('enabled').checked ? timeline.at(preview, state.groups, t, state.wind) : still;
+      motion = $('enabled').checked
+        ? timeline.at(preview, state.groups, t, state.wind, looped)
+        : still;
     }
   }
 
@@ -3317,7 +3322,11 @@ async function main() {
       }
       syncPose();
     } else if (mode === 'play') {
-      t = (t + dt) % preview.duration;
+      t += dt;
+      if (t >= preview.duration) {
+        t %= preview.duration;
+        looped = true;
+      }
       pose = preview.sample(t);
       syncPose();
     } else if (mode === 'mouse') {
