@@ -15,6 +15,7 @@
   --mochi-accent-soft: rgba(217, 70, 115, 0.18);
   --mochi-accent-text: #ffffff;
   --mochi-gold: #f4b860;
+  --mochi-gold-ink: var(--mochi-gold);
   --mochi-gold-soft: rgba(244, 184, 96, 0.16);
   --mochi-sapphire: #60a5fa;
   --mochi-sapphire-soft: rgba(96, 165, 250, 0.16);
@@ -39,6 +40,7 @@
   --mochi-accent-soft: #fbe7ee;
   --mochi-accent-text: #ffffff;
   --mochi-gold: #d99b26;
+  --mochi-gold-ink: #8a5f0f; /* small text and thin lines on light surfaces */
   --mochi-gold-soft: rgba(217, 155, 38, 0.14);
   --mochi-sapphire: #2563eb;
   --mochi-sapphire-soft: rgba(37, 99, 235, 0.12);
@@ -1916,22 +1918,25 @@ section.files-page {
 #alignmentOptions .check-row { flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 #screen:focus-visible { outline: 1px solid var(--mochi-teal); outline-offset: -1px; }
 
-#keyEditor { --name-width: 90px; }
+#keyEditor { --name-width: 90px; --key-gap: 5px; --lane-end: 10px; }
 .key-tools, .key-ruler, .key-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--key-gap);
 }
 .key-tools { margin-bottom: 8px; }
 .key-tools button { padding: 5px 7px; font-size: 11px; }
 .key-tools input { min-width: 0; flex: 1; }
 .key-tools select { width: 36%; min-width: 0; font-size: 11px; }
 .key-tools output { width: 44px; text-align: right; }
-#keyClock, #keyNumber { color: var(--mochi-gold); font-size: 12px; margin-left: auto; }
+#keyClock, #keyNumber { color: var(--mochi-gold-ink); font-size: 12px; margin-left: auto; }
 #keyStatus, .key-ruler { color: var(--mochi-muted); font-size: 10px; }
 #keySet { background: var(--mochi-accent); color: var(--mochi-accent-text); flex: 1; }
-.key-ruler { justify-content: space-between; margin: 12px 4px 4px var(--name-width); }
-.key-row { border-top: 1px solid var(--mochi-border); padding-right: 10px; }
+/* Share the lane's edges and give the labels no width, so that each one is
+   centred on its grid line. */
+.key-ruler { justify-content: space-between; margin: 12px var(--lane-end) 4px calc(var(--name-width) + var(--key-gap)); }
+.key-ruler span { display: flex; justify-content: center; width: 0; }
+.key-row { border-top: 1px solid var(--mochi-border); padding-right: var(--lane-end); }
 .key-row.on { background: var(--mochi-accent-soft); }
 .key-row button {
   font-size: 11px;
@@ -1940,7 +1945,7 @@ section.files-page {
   padding: 0;
 }
 .key-row > button { white-space: normal; width: var(--name-width); text-align: left; overflow-wrap: anywhere; }
-.key-row.on > button, .key-row .key-dot.on { color: var(--mochi-gold); }
+.key-row.on > button, .key-row .key-dot.on { color: var(--mochi-gold-ink); }
 .key-lane {
   position: relative;
   height: 30px;
@@ -1953,7 +1958,7 @@ section.files-page {
   position: absolute;
   inset: 0 auto 0 var(--playhead);
   width: 1px;
-  background: var(--mochi-gold);
+  background: var(--mochi-gold-ink);
   pointer-events: none;
 }
 .key-row .key-dot {
@@ -1978,14 +1983,14 @@ section.files-page {
   font-size: 11px;
 }
 #curvePanel summary { cursor: pointer; font-weight: 600; }
-#curveTimes { float: right; color: var(--mochi-gold); font-size: 10px; }
+#curveTimes { float: right; color: var(--mochi-gold-ink); font-size: 10px; }
 #curvePreset { margin-top: 8px; background: var(--mochi-panel); }
 #curveGraph { display: block; width: 100%; }
 #curveGraph path { fill: none; stroke: var(--mochi-border); }
 #curveGraph .curve-baseline { stroke: var(--mochi-muted); stroke-dasharray: 3 4; opacity: .5; }
 #curveGraph #curvePath { stroke: var(--mochi-accent); stroke-width: 2.5; }
 #curveGraph #curveArms { stroke: var(--mochi-muted); stroke-width: 1.5; }
-#curvePlayhead { fill: var(--mochi-gold); }
+#curvePlayhead { fill: var(--mochi-gold-ink); }
 .curve-handle {
   cursor: grab;
   touch-action: none;
