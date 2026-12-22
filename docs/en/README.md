@@ -24,7 +24,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
 </p>
 
-Nothing to install and no account needed. Version v0.5.1 was released on 2026-12-22. See the [changelog](../../CHANGELOG.md).
+Nothing to install and no account needed. The published release is v0.5.1 (2026-12-22). This checkout contains v0.6.0, which is still in development. See the [changelog](../../CHANGELOG.md).
 
 **To build it yourself**, you need Node.js 22 or newer:
 
@@ -45,7 +45,8 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Your own characters.** Import a layered PSD as a new character. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration).
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
-- **12 expressions and a 24-second demo.** Scrub the timeline and stop anywhere to check a movement.
+- **12 expressions and a 24-second demo.** Scrub through the demo and stop anywhere to check a movement.
+- **Keyframe timeline.** Add keys on 21 tracks to make a 10-second looping motion, then adjust the pace with curves. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
@@ -110,14 +111,35 @@ Aiko's back hair already has an 8 px correction to the left in its base position
 - **Camera.** Face forward with your eyes open and mouth closed for about one second to calibrate. Select **Zero** to calibrate again later. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load.
 - **Microphone.** Turn it on from the camera panel and the mouth follows your voice.
 
+## Make a motion
+
+Add keyframes to the timeline in the **Keys** tab to make a 10-second looping motion. The 21 tracks include head turns, gaze, eyes, mouth, eyebrows, blush and breathing.
+
+1. Click a track to choose what moves and when.
+2. Drag the value slider and watch the character change. Select **◆ Add** to save the value as a key. If that time already has a key, the button reads **◆ Update**.
+3. Add another key at a different time. The editor fills in the movement between them.
+4. Move to a time between the two keys and choose the pace of that segment under **Interpolation**. You can also drag the handles or type values.
+5. Select **▶ Play** to check the motion. It keeps looping, and the hair, tail and clothes move with it. For a smooth loop, give the first and last keys on each track the same value.
+
+| To do this | Use |
+| --- | --- |
+| Move a key | Drag its ◆ left or right |
+| Copy a key along the same track | Click its ◆ and select **Copy**, then move to a time without a key and select **Paste** |
+| Go to the previous / next key | ◀ / ▶ on either side of the time slider |
+| Undo / redo | ⌘/Ctrl + Z / add Shift |
+
+If you have changed a value without saving it as a key, undo drops that change first. Keys are saved with the character and included in settings JSON files and project backups.
+
+Wind is not on the timeline. Set it under **Wind settings** in the **Phys** tab. Recording a motion and exporting video are not available yet.
+
 ## Save and export
 
 Your edits are saved automatically in the browser you are using. They will not appear in another browser or at another URL, and clearing site data deletes them. Back up any character you want to keep.
 
 | Goal | In **Characters & Files** |
 | --- | --- |
-| Continue on another computer | **Back up project** exports a `.mochi.json` with all 46 images and every adjustment. Load it with **Restore as new**. |
-| Try other settings on the same artwork | **Save Settings JSON** saves the settings without the images. |
+| Continue on another computer | **Back up project** exports a `.mochi.json` with all 46 images, your keyframes and every adjustment. Load it with **Restore as new**. |
+| Try other settings on the same artwork | **Save Settings JSON** saves the settings and keyframes without the images. |
 | Redraw a part | **Export Layered PSD**, edit it, then load it with **Update PSD**. Position and opacity are written to the PSD layers. Scale and rotation stay in the project only. |
 | Get a still image | **Export PNG** saves a full-size image with a transparent background. The button is also at the top right of the editor. |
 
@@ -176,7 +198,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-Next is the v0.6 motion and expression editor. See the [full roadmap](./ROADMAP.md).
+The v0.6 keyframe timeline is done. Recording, custom expressions and shortcuts are next. See the [full roadmap](./ROADMAP.md).
 
 ## License
 

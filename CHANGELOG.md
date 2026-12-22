@@ -2,6 +2,32 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.6.0] — 未公開 / Unreleased
+
+### 日本語
+- 「動作」タブを追加しました。タイムラインにキーフレームを追加して、10 秒のループモーションを作れます。トラックは顔の向き、視線、目、口、眉、赤面、呼吸など 21 本です。キーはドラッグで別の時間へ移動でき、同じトラック内でコピーと貼り付けもできます。
+- キーの間の緩急は、線形、イーズイン、イーズアウト、イーズイン・アウトから選べます。制御点をドラッグして、自分で調整することもできます。
+- 再生すると、髪、しっぽ、衣装も一緒に揺れます。ループして先頭に戻っても、揺れは途切れません。
+- キーフレームはキャラクターと一緒に自動で保存され、設定 JSON とプロジェクトのバックアップにも入ります。風は、これまでどおり「物理」タブの「風の設定」で調整します。
+
+### English
+- Added the Keys tab, a timeline for building 10-second looping motions from keyframes. Its 21 tracks include head turns, gaze, eyes, mouth, eyebrows, blush and breathing. Drag a key to another time, or copy and paste it along the same track.
+- Set the pace between two keys with Linear, Ease in, Ease out or Ease in-out, or drag the handles to shape your own curve.
+- Hair, tail and clothes move with the motion and keep swinging when it loops back to the start.
+- Keyframes are saved with the character and included in settings JSON files and project backups. Wind is still set under Wind settings in the Phys tab.
+
+### 繁體中文
+- 新增「動作」分頁，可以在時間軸上放關鍵影格，做出 10 秒的循環動作。共 21 條軌道，包含轉頭、視線、眼睛、嘴巴、眉毛、臉紅和呼吸。影格可以拖到其他時間，也能在同一條軌道上複製貼上。
+- 兩個影格之間的快慢可以選線性、緩入、緩出或緩入緩出，也能拖曳控制點自己調整。
+- 播放時，頭髮、尾巴和衣服會跟著擺動，循環回到開頭也不會中斷。
+- 影格會隨角色自動儲存，也包含在設定 JSON 和專案備份裡。風力仍在「物理」分頁的「風力設定」調整。
+
+### 简体中文
+- 新增「动作」标签页，可以在时间轴上添加关键帧，做出 10 秒的循环动作。共 21 条轨道，包含转头、视线、眼睛、嘴巴、眉毛、脸红和呼吸。关键帧可以拖到其他时间，也能在同一条轨道上复制粘贴。
+- 两个关键帧之间的快慢可以选线性、缓入、缓出或缓入缓出，也能拖动控制点自己调整。
+- 播放时，头发、尾巴和衣服会跟着摆动，循环回到开头也不会中断。
+- 关键帧会随角色自动保存，也包含在设置 JSON 和项目备份里。风力仍在「物理」标签页的「风力设置」调整。
+
 ## [0.5.1] - 2026-12-22
 
 ### 日本語
