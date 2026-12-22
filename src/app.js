@@ -280,13 +280,27 @@ async function main() {
     key: 'kf.title', duration, open: true,
     sample: seconds => sampleTracks(state.keyframes, seconds, neutral),
   };
+  // Plays the demo in place of a timeline without keys. It is a clip of its own,
+  // so that a demo picked by hand stays when the keys come back.
+  const standIn = { ...previews.demo };
   let preview = previews.demo;
   let auditioning = false;
+  function setAuditioning(value) {
+    if (auditioning === value) return;
+    auditioning = value;
+    syncHistory();
+  }
   const hasKeys = () =>
     Object.values(state.keyframes ?? {}).some((points) => points.length);
   function seekCustom(seconds) {
+    // Choosing a track seeks to the moment already shown. Keep the hair as the
+    // loop left it then.
+    const sameMoment =
+      preview === custom && Math.round(seconds * 100) === Math.round(t * 100);
+    const keepLoop = looped && sameMoment;
     preview = custom;
     jump(seconds, false);
+    looped = keepLoop;
   }
   const editor = createTimelineEditor({
     tr, read: () => state.keyframes,
@@ -303,7 +317,7 @@ async function main() {
         seekCustom(seconds);
         changeMode('manual');
         dyn.last = { ...pose };
-        auditioning = true;
+        setAuditioning(true);
       }
       pose[key] = value;
       syncPose();
@@ -314,13 +328,12 @@ async function main() {
   // Follow keyframes that changed outside the timeline without changing the
   // mode. Undoing a layer move must not stop the camera or the alignment view.
   function syncTimeline(seconds = t) {
-    if (preview !== custom) return;
+    if (preview !== custom && preview !== standIn) return;
     if (auditioning) return seekCustom(seconds);
-    if (activeTab !== 'animation' && !hasKeys()) {
-      // Play would run an empty clip from the other tabs.
-      preview = previews.demo;
-      seconds = 0;
-    }
+    // Play would run an empty clip from the other tabs.
+    const clip = activeTab === 'animation' || hasKeys() ? custom : standIn;
+    if (clip !== preview) seconds = 0;
+    preview = clip;
     if (seconds !== t) looped = false;
     t = seconds;
     if (timelinePose) pose = preview.sample(t);
@@ -329,6 +342,8 @@ async function main() {
   }
   function restoreTimeline() {
     editor.reset();
+    // The keys of another file or character must not cut into a running demo.
+    if (preview === standIn) preview = previews.demo;
     syncTimeline(0);
   }
   const invalidate = () => {
@@ -411,7 +426,7 @@ async function main() {
       button.classList.toggle(
         'on',
         mode === 'play' &&
-          preview === previews.demo &&
+          preview.key === previews.demo.key &&
           +button.dataset.start === Math.floor((t % preview.duration) / 4) * 4,
       );
   }
@@ -459,7 +474,7 @@ async function main() {
   }
 
   function changeMode(value) {
-    auditioning = false;
+    setAuditioning(false);
     if (aligning) setAlignment(false);
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
@@ -516,7 +531,7 @@ async function main() {
   for (const btn of $('tabs').children)
     btn.onclick = () => {
       activeTab = btn.dataset.tab;
-      auditioning = false;
+      setAuditioning(false);
       setAlignment(activeTab === 'layer');
       for (const b of $('tabs').children) {
         b.classList.toggle('on', b === btn);
@@ -2354,7 +2369,7 @@ async function main() {
     invalidate();
   };
   function syncHistory() {
-    $('keyUndo').disabled = !history.canUndo;
+    $('keyUndo').disabled = !history.canUndo && !auditioning;
     $('keyRedo').disabled = !history.canRedo;
     $('keyStatus').textContent = saved === null ? '' : tr(saved ? 'edit.saved' : 'edit.session');
     $('editUndo').disabled = !history.canUndo;

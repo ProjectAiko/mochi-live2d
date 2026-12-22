@@ -884,7 +884,7 @@ test('Undo, settings and character changes keep the mode after a visit to the ti
 });
 
 test('Play runs the demo again once the timeline is left without keys', async () => {
-  const { elements: e } = await openEditor();
+  const { elements: e, downloads } = await openEditor();
   openTab(e, 'animation');
   assert.equal(+e.seek.max, 10);
   openTab(e, 'pose');
@@ -900,10 +900,32 @@ test('Play runs the demo again once the timeline is left without keys', async ()
   e.play.onclick();
   assert.equal(+e.seek.max, 10);
   assert.match(e.status.textContent, /キーフレーム/);
-  // Undoing the only key from another tab empties the timeline as well.
+  // Undoing the only key from another tab empties the timeline as well, and
+  // redoing it brings the timeline back.
+  const lit = new Set();
+  for (const button of e.clips.children)
+    button.classList = { toggle: (_, on) => (on ? lit.add(button) : lit.delete(button)) };
   e.editUndo.onclick();
   assert.equal(+e.seek.max, 24);
   assert.match(e.status.textContent, /デモ再生/);
+  assert.deepEqual([...lit], [e.clips.children[0]]);
+  openTab(e, 'physics');
+  e.editRedo.onclick();
+  assert.equal(+e.seek.max, 10);
+  assert.match(e.status.textContent, /キーフレーム/);
+  assert.equal(lit.size, 0);
+
+  // Another file starts at its own beginning, not in the middle of a demo.
+  e.save.onclick();
+  e.editUndo.onclick();
+  await e.file.onchange({ target: { files: [downloads.pop()] } });
+  assert.equal(+e.seek.max, 24);
+  e.editUndo.onclick();
+  // A demo that was picked by hand stays, whatever the history brings back.
+  e.clips.children[1].onclick();
+  e.editRedo.onclick();
+  assert.equal(+e.seek.max, 24);
+  assert.equal(+e.seek.value, 4);
 });
 
 test('Trying a value on the timeline swings the hair, and undo drops it before any key', async () => {
@@ -935,15 +957,52 @@ test('Trying a value on the timeline swings the hair, and undo drops it before a
   }
   assertSwing();
 
+  // Nothing is saved yet, but there is a value to drop.
+  assert.equal(e.keyUndo.disabled, false);
+  e.keyUndo.onclick();
+  assert.equal(+e.keyValue.value, 0);
+  assert.equal(e.keyUndo.disabled, true);
+  tryValue(-15);
   e.keySet.onclick();
   assert.equal(+e.keyValue.value, -15);
   tryValue(10);
   e.keyUndo.onclick();
   assert.equal(+e.keyValue.value, -15);
   assert.equal(e.keyRemove.disabled, false);
+
+  // On another tab the value is an ordinary pose, and undo is for that tab.
+  tryValue(10);
+  openTab(e, 'layer');
+  assert.equal(e.alignmentOptions.hidden, false);
+  const offset = e.offsets.children[0].children[1];
+  offset.value = 12;
+  offset.oninput();
+  e.editUndo.onclick();
+  assert.equal(+offset.value, 0);
+  assert.equal(e.alignmentOptions.hidden, false);
+  openTab(e, 'animation');
   e.keyUndo.onclick();
   assert.equal(+e.keyValue.value, 0);
   assert.equal(e.keyRemove.disabled, true);
+});
+
+test('Dragging a value on the timeline swings the hair like the pose slider', async () => {
+  const { elements: e, tick } = await openEditor();
+  let now = 0;
+  const drag = (input) => {
+    for (const value of [0, 6, 12, 18, 24, 30, 22, 14, 6]) {
+      input.value = value;
+      input.oninput();
+      tick((now += 16));
+    }
+    return e.screen.toBuffer('image/png');
+  };
+  e.views.children[2].onclick();
+  tick(now);
+  e.rest.onclick();
+  const posed = drag(e.poses.children[0].children[1]);
+  openTab(e, 'animation');
+  assert.ok(posed.equals(drag(e.keyValue)));
 });
 
 test('A looping timeline carries hair swing across the join and holds it when paused', async () => {
@@ -967,10 +1026,27 @@ test('A looping timeline carries hair swing across the join and holds it when pa
   e.play.onclick();
   tick(216);
   assert.ok(looped.equals(shot()));
-  // The same moment reached by scrubbing has not been through the join.
-  e.seek.oninput({ target: { value: 0.1 } });
+  // Choosing a track or dropping a tried value returns to the moment shown.
+  e.keyTrack.value = 'blink';
+  e.keyTrack.onchange();
   tick(232);
+  assert.ok(looped.equals(shot()));
+  e.keyValue.value = 1;
+  e.keyValue.oninput();
+  tick(248);
   assert.ok(!looped.equals(shot()));
+  e.keyUndo.onclick();
+  tick(264);
+  assert.ok(looped.equals(shot()));
+  // The same moment reached by scrubbing has not been through the join.
+  e.keySeek.oninput({ target: { value: 20 } });
+  e.keySeek.oninput({ target: { value: 10 } });
+  tick(280);
+  const scrubbed = shot();
+  assert.ok(!looped.equals(scrubbed));
+  e.seek.oninput({ target: { value: 0.1 } });
+  tick(296);
+  assert.ok(scrubbed.equals(shot()));
 });
 
 test('Importing a PSD of another shape says so, and one of the same shape does not', async () => {
