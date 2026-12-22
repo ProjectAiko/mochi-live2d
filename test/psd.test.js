@@ -143,3 +143,78 @@ test('PSD keeps orphaned mask children editable, hidden and unclipped', () => {
   assert.equal(iris.clipping, true);
   assert.equal(iris.hidden, false);
 });
+
+test('A PSD of another shape is centred by height without stretching and reported', () => {
+  initializeCanvas(makeCanvas);
+  const doc = { w: 1750, h: 2336, splitX: 875, parts: [{ id: 'nose', label: '鼻' }] };
+  const place = (width, height, size = 100) => {
+    const square = makeCanvas(size, size);
+    square.getContext('2d').fillRect(0, 0, size, size);
+    const file = writePsd({
+      width, height,
+      children: [{ name: 'nose', left: (width - size) / 2, top: (height - size) / 2, canvas: square }],
+    });
+    const { updates, mismatch } = importPsdLayers(file, doc, makeCanvas);
+    return { ...updates[0], mismatch };
+  };
+  for (const [width, height] of [[2048, 2048], [2480, 3508], [3000, 2000], [1024, 1536]]) {
+    const { x, y, mismatch, ...part } = place(width, height);
+    const shape = `${width} × ${height}`;
+    // Imported parts keep a four pixel margin on every side.
+    const side = (100 * doc.h) / height + 8;
+    assert.ok(Math.abs(part.width - side) <= 2, `${shape}: ${part.width} wide`);
+    assert.ok(Math.abs(part.height - side) <= 2, `${shape}: ${part.height} high`);
+    assert.ok(Math.abs(x + part.width / 2 - doc.w / 2) <= 1, shape);
+    assert.ok(Math.abs(y + part.height / 2 - doc.h / 2) <= 1, shape);
+    assert.deepEqual(mismatch, { width, height });
+  }
+  // Pixels outside a narrow PSD canvas must not show up beside it.
+  const cropped = place(500, 1000, 3000);
+  assert.equal(cropped.height, doc.h);
+  assert.ok(Math.abs(cropped.width - (doc.h / 2 + 8)) <= 2, `${cropped.width} wide`);
+});
+
+test('A PSD of the same shape keeps filling the canvas at any size', () => {
+  initializeCanvas(makeCanvas);
+  const doc = { w: 1750, h: 2336, splitX: 875, parts: [{ id: 'nose', label: '鼻' }] };
+  // 3:4 and the two extra columns of some source art are the same shape rounded.
+  for (const [width, height] of [[1750, 2336], [875, 1168], [1752, 2336], [768, 1024]]) {
+    const sheet = makeCanvas(width, height);
+    sheet.getContext('2d').fillRect(0, 0, width, height);
+    const file = writePsd({ width, height, children: [{ name: 'nose', canvas: sheet }] });
+    const { updates: [part], mismatch } = importPsdLayers(file, doc, makeCanvas);
+    assert.deepEqual([part.x, part.y, part.width, part.height], [0, 0, doc.w, doc.h]);
+    assert.equal(mismatch, null);
+  }
+});
+
+test('A narrow PSD leaves nothing of one layer behind in the next', () => {
+  initializeCanvas(makeCanvas);
+  const doc = {
+    w: 1750, h: 2336, splitX: 875,
+    parts: [{ id: 'back', label: '後ろ髪' }, { id: 'nose', label: '鼻' }, { id: 'tail', label: 'しっぽ' }],
+  };
+  const block = (width, height) => {
+    const canvas = makeCanvas(width, height);
+    canvas.getContext('2d').fillRect(0, 0, width, height);
+    return canvas;
+  };
+  // These shapes put the edges of the fitted canvas between two pixels.
+  for (const [width, height] of [[1024, 1536], [1080, 1920], [1000, 1777]]) {
+    const file = writePsd({
+      width, height,
+      children: [
+        { name: 'back', canvas: block(width, height) },
+        { name: 'nose', left: width / 2, top: height / 2, canvas: block(10, 10) },
+        { name: 'tail', canvas: makeCanvas(width, height) },
+      ],
+    });
+    const { updates } = importPsdLayers(file, doc, makeCanvas);
+    const nose = updates.find((p) => p.id === 'nose');
+    const shape = `${width} × ${height}: ${nose.x},${nose.y} ${nose.width} × ${nose.height}`;
+    assert.ok(nose.width < 30 && nose.height < 30, shape);
+    assert.ok(Math.abs(nose.x - doc.w / 2) < 14, shape);
+    // An empty layer must not count as artwork.
+    assert.deepEqual(updates.map((p) => p.id), ['back', 'nose']);
+  }
+});

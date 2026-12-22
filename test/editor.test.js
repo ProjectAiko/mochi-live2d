@@ -704,3 +704,20 @@ test('FPS counts actual frame intervals even below 10 Hz and in slow motion', as
   for (let i = 1; i <= 6; i++) tick(6200 + i * 100);
   assert.equal(e.fpsBadge.textContent, '10 FPS');
 });
+
+test('Importing a PSD of another shape says so, and one of the same shape does not', async () => {
+  const { elements: e } = await openEditor({ localStorage: memorySettings() });
+  initializeCanvas(createCanvas);
+  const dot = createCanvas(10, 10);
+  dot.getContext('2d').fillRect(0, 0, 10, 10);
+  const load = async (width, height) => {
+    const data = writePsd({
+      width, height, children: [{ name: 'nose', left: width / 2, top: height / 4, canvas: dot }],
+    });
+    const file = { name: 'Test.psd', arrayBuffer: async () => data };
+    await e.psdFile.onchange({ target: { files: [file] } });
+    return e.filesFeedback.textContent;
+  };
+  assert.match(await load(1000, 1000), /「Test」を読み込みました.*1000 × 1000.*1750 × 2336/);
+  assert.doesNotMatch(await load(875, 1168), /1750 × 2336/);
+});
