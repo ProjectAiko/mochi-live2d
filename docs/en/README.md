@@ -46,7 +46,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
 - **12 expressions and a 24-second demo.** Scrub through the demo and stop anywhere to check a movement.
-- **Keyframe timeline.** Add keys on 21 tracks to make a 10-second looping motion, then adjust the pace with curves. See [Make a motion](#make-a-motion).
+- **Keyframe timeline.** Add keys on 21 tracks to make a 10-second looping motion, then adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
@@ -130,6 +130,8 @@ Add keyframes to the timeline in the **Keys** tab to make a 10-second looping mo
 
 If you have changed a value without saving it as a key, undo drops that change first. Keys are saved with the character and included in settings JSON files and project backups.
 
+To use a motion on another character, select **Export motion** to save it as `Mochi.motion.json`, switch characters, then select **Import motion** and choose the file. It replaces all of that character's keys but leaves the layers, physics and face shape alone. You can undo it.
+
 Wind is not on the timeline. Set it under **Wind settings** in the **Phys** tab. Recording a motion and exporting video are not available yet.
 
 ## Save and export
@@ -198,7 +200,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-The v0.6 keyframe timeline is done. Recording, custom expressions and shortcuts are next. See the [full roadmap](./ROADMAP.md).
+The v0.6 keyframe timeline is done. Motion recording, custom expressions and shortcuts are next. See the [full roadmap](./ROADMAP.md).
 
 ## License
 

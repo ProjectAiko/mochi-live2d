@@ -18,7 +18,8 @@ Latest release [v0.5.1](./README.md) · 2026-12-22
 ## v0.6 Motion & Expression Editor (In development)
 
 - [x] Keyframe timeline with interpolation curves and looping playback, saved in settings JSON and project backups
-- [ ] Recording, and import/export of individual motions
+- [x] Import/export of individual motions, for use on any character
+- [ ] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [ ] Custom expression combinations, idle variations, and shortcut triggers
 
 ## v0.7 Face & Body Tracking
