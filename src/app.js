@@ -1,3 +1,5 @@
+import { controls, sampleTracks, duration } from './keyframes.js';
+import { createTimelineEditor } from './timeline-editor.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
 import { createEditStore, fallbackDetector, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
@@ -266,35 +268,40 @@ async function main() {
       sample: (seconds) => ({ ...neutral, yaw: sweepYaw(seconds) }),
     },
   };
+  const custom = {
+    key: 'kf.title', duration,
+    sample: seconds => sampleTracks(state.keyframes, seconds, neutral),
+  };
   let preview = previews.demo;
+  function seekCustom(seconds) {
+    preview = custom;
+    jump(seconds, false);
+  }
+  const editor = createTimelineEditor({
+    tr, read: () => state.keyframes,
+    save(points) {
+      state.keyframes = points;
+      commitEdit();
+      refreshPhysics();
+    },
+    seek: seekCustom,
+    audition(key, value, seconds) {
+      seekCustom(seconds);
+      changeMode('manual');
+      pose[key] = value;
+      syncPose();
+    },
+    undo: moveHistory,
+  });
+  $('keyReturn').onclick = () => seekCustom(0);
+  function restoreTimeline() {
+    editor.reset();
+    if (preview === custom) seekCustom(0);
+  }
   const invalidate = () => {
     dirty = true;
   };
 
-  const controls = [
-    ['yaw', -30, 30],
-    ['pitch', -30, 30],
-    ['roll', -12, 12],
-    ['gaze', -1, 1],
-    ['gazeY', -1, 1],
-    ['blink', 0, 1],
-    ['happyEye', 0, 1],
-    ['wink', 0, 1],
-    ['winkL', 0, 1],
-    ['open', 0, 1],
-    ['round', 0, 1],
-    ['mouthForm', -1, 1],
-    ['mouthW', -1, 1],
-    ['mouthX', -1, 1],
-    ['cheekPuff', 0, 1],
-    ['eyeWide', 0, 1],
-    ['blush', 0, 1],
-    ['brow', -1, 1],
-    ['browR', -1, 1],
-    ['browL', -1, 1],
-    ['breath', 0, 1],
-    ['wind', 0, 2],
-  ];
   const sliders = controls.map(([key, min, max]) => [
     key,
     range('poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v, gesture) => {
@@ -345,6 +352,11 @@ async function main() {
   }
 
   function syncPose() {
+    if (activeTab === 'animation') {
+      $('keyReturn').hidden = preview === custom;
+      $('keyEditor').hidden = preview !== custom;
+      if (preview === custom) editor.sync(t, pose);
+    }
     for (const [key, set] of sliders)
       set(key === 'wind' && state.wind ? state.wind.strength : pose[key]);
     syncXYUI();
@@ -394,6 +406,7 @@ async function main() {
 
   function updateModeStatus() {
     $('play').textContent = mode === 'play' && !aligning ? tr('dock.pause') : tr('dock.play');
+    $('keyPlay').textContent = $('play').textContent;
     if (aligning) {
       $('status').textContent = tr('edit.align') + ' · ' + getActiveCharName();
       return;
@@ -440,6 +453,7 @@ async function main() {
   }
 
   $('play').onclick = () => changeMode(mode === 'play' && !aligning ? 'paused' : 'play');
+  $('keyPlay').onclick = $('play').onclick;
   $('seek').oninput = (e) => jump(+e.target.value, false);
   $('rest').onclick = () => {
     preview = previews.demo;
@@ -472,6 +486,7 @@ async function main() {
         b.classList.toggle('on', b === btn);
         $(b.dataset.tab).hidden = b !== btn;
       }
+      if (activeTab === 'animation') seekCustom(preview === custom ? t : 0);
       if (activeTab === 'warp' && view !== 2 && view !== 3)
         $('views').children[2].onclick();
       invalidate();
@@ -2301,6 +2316,9 @@ async function main() {
     invalidate();
   };
   function syncHistory() {
+    $('keyUndo').disabled = !history.canUndo;
+    $('keyRedo').disabled = !history.canRedo;
+    $('keyStatus').textContent = saved === null ? '' : tr(saved ? 'edit.saved' : 'edit.session');
     $('editUndo').disabled = !history.canUndo;
     $('editRedo').disabled = !history.canRedo;
     $('editStatus').textContent = saved === null ? '' : tr(saved ? 'edit.saved' : 'edit.session');
@@ -2336,6 +2354,7 @@ async function main() {
     const next = history.move(direction);
     if (!next) return;
     state = next;
+    if (preview === custom) seekCustom(t);
     $('layerOriginal').checked = false;
     persistEdits();
     syncEdits();
@@ -2554,6 +2573,7 @@ async function main() {
         warps: emptyWarps(),
         ...readSettings(doc, await file.text(), () => { limited = true; }),
       };
+      restoreTimeline();
       commitEdit();
       previousJaw = jawSettings(defaults);
       syncRig();
@@ -2695,6 +2715,7 @@ async function main() {
     for (const key of Object.keys(textures)) delete textures[key];
     Object.assign(textures, nextTextures);
     state = nextState;
+    restoreTimeline();
     $('layerOriginal').checked = false;
     saved = null;
     history = new EditHistory(state);
@@ -3345,6 +3366,7 @@ async function main() {
       for (const el of document.querySelectorAll('[data-i18n-placeholder]'))
         el.placeholder = tr(el.getAttribute('data-i18n-placeholder'));
     }
+    editor.refresh();
     for (const [key, set] of sliders) set.label(tr('ctrl.' + key));
     params.forEach((set, i) => set.label(tr('phys.p' + i)));
     windSliders.forEach((set, i) => set.label(tr('wind.' + windKeys[i])));

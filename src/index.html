@@ -2,7 +2,7 @@
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mochi Live2D v0.5.0</title>
+<title>Mochi Live2D v0.6.0-dev</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -10,7 +10,7 @@
   <div class="bar-left">
     <div class="brand">
       <h1>Mochi Live2D</h1>
-      <span class="pro-badge mono">v0.5.0</span>
+      <span class="pro-badge mono">v0.6.0-dev</span>
     </div>
     <button id="toggleLeft" class="icon-btn on" data-i18n-title="top.toggleLeft" title="左のレイヤーパネルを開閉" data-i18n-aria="top.toggleLeft" aria-label="左のレイヤーパネルを開閉">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
@@ -206,9 +206,69 @@
       <button data-tab="layer" data-i18n="tab.layer">レイヤー</button>
       <button data-tab="rig" data-i18n="tab.rig">骨格</button>
       <button data-tab="warp" data-i18n="tab.warp">9軸</button>
+      <button data-tab="animation" data-i18n="kf.tab">動作</button>
     </nav>
 
     <div class="right-scroll">
+      <section id="animation" hidden>
+        <button id="keyReturn" data-i18n="kf.back" hidden>タイムラインに戻る</button>
+        <div id="keyEditor">
+          <div class="key-tools"><h2 data-i18n="kf.title">キーフレーム</h2><button id="keyPlay"></button><strong class="mono" id="keyClock"></strong></div>
+          <div class="key-tools">
+            <button id="keyPrev" data-i18n-title="kf.prev">◀</button>
+            <input id="keySeek" type="range" min="0" max="1000" step="1" data-i18n-aria="aria.time">
+            <button id="keyNext" data-i18n-title="kf.next">▶</button>
+          </div>
+          <div class="key-tools">
+            <select id="keyTrack" data-i18n-aria="kf.track"></select>
+            <input type="range" id="keyValue" data-i18n-aria="kf.value">
+            <output class="mono" id="keyNumber"></output>
+          </div>
+          <div class="key-tools">
+            <button id="keySet"></button>
+            <button id="keyCopy" data-i18n="kf.copy">コピー</button>
+            <button id="keyPaste" data-i18n="kf.paste">貼付</button>
+            <button id="keyRemove" data-i18n="kf.delete">削除</button>
+          </div>
+          <div class="key-tools">
+            <button id="keyUndo" data-i18n-title="edit.undo">↶</button>
+            <button id="keyRedo" data-i18n-title="edit.redo">↷</button>
+            <span id="keyStatus"></span>
+          </div>
+          <p data-i18n="kf.help">行をクリックし、値を調整してキーを追加。◆ をドラッグして移動。下の再生ボタンで確認できます。</p>
+          <details id="curvePanel" open>
+            <summary><span data-i18n="curve.title">補間カーブ</span> <output id="curveTimes" class="mono"></output></summary>
+            <p id="curveEmpty" data-i18n="curve.empty">同じトラックにキーを2つ追加してください。</p>
+            <div id="curveBody" hidden>
+              <select id="curvePreset" data-i18n-aria="curve.title">
+                <option value="linear" data-i18n="curve.linear">線形</option>
+                <option value="easeIn" data-i18n="curve.easeIn">イーズイン</option>
+                <option value="easeOut" data-i18n="curve.easeOut">イーズアウト</option>
+                <option value="smooth" data-i18n="curve.smooth">イーズイン・アウト</option>
+                <option value="custom" disabled data-i18n="curve.custom">カスタム</option>
+              </select>
+              <svg id="curveGraph" viewBox="0 0 256 136" data-i18n-aria="curve.title">
+                <path class="curve-grid" d="M16 12H240V124H16Z M72 12V124 M128 12V124 M184 12V124 M16 40H240 M16 68H240 M16 96H240"/>
+                <path class="curve-baseline" d="M16 124L240 12"/>
+                <path id="curveArms"/>
+                <path id="curvePath"/>
+                <circle id="curvePlayhead" r="4"/>
+                <circle id="curveFirst" class="curve-handle" r="6"/>
+                <circle id="curveSecond" class="curve-handle" r="6"/>
+              </svg>
+              <div id="curveCoords">
+                <label>X1<input id="curveX1" type="number" min="0" max="1" step="0.01"></label>
+                <label>Y1<input id="curveY1" type="number" min="0" max="1" step="0.01"></label>
+                <label>X2<input id="curveX2" type="number" min="0" max="1" step="0.01"></label>
+                <label>Y2<input id="curveY2" type="number" min="0" max="1" step="0.01"></label>
+              </div>
+              <p data-i18n="curve.hint">点をドラッグして時間と進行度を調整します。</p>
+            </div>
+          </details>
+          <div class="key-ruler mono"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10s</span></div>
+          <div id="keyRows"></div>
+        </div>
+      </section>
       <section id="pose">
         <div class="card-box">
           <div class="xy-header">

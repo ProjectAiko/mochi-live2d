@@ -962,8 +962,8 @@ nav#tabs {
 }
 
 nav#tabs button {
-  flex: 1;
-  padding: 5px 4px;
+  flex: 1 1 auto;
+  padding: 5px 2px;
   font-size: 11px;
   font-weight: 600;
   border-radius: 6px;
@@ -1915,3 +1915,94 @@ section.files-page {
 #offsets input:disabled { opacity: 0.45; cursor: not-allowed; }
 #alignmentOptions .check-row { flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 #screen:focus-visible { outline: 1px solid var(--mochi-teal); outline-offset: -1px; }
+
+#keyEditor { --name-width: 90px; }
+.key-tools, .key-ruler, .key-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.key-tools { margin-bottom: 8px; }
+.key-tools button { padding: 5px 7px; font-size: 11px; }
+.key-tools input { min-width: 0; flex: 1; }
+.key-tools select { width: 36%; min-width: 0; font-size: 11px; }
+.key-tools output { width: 44px; text-align: right; }
+#keyClock, #keyNumber { color: var(--mochi-gold); font-size: 12px; margin-left: auto; }
+#keyStatus, .key-ruler { color: var(--mochi-muted); font-size: 10px; }
+#keySet { background: var(--mochi-accent); color: var(--mochi-accent-text); flex: 1; }
+.key-ruler { justify-content: space-between; margin: 12px 4px 4px var(--name-width); }
+.key-row { border-top: 1px solid var(--mochi-border); padding-right: 10px; }
+.key-row.on { background: var(--mochi-accent-soft); }
+.key-row button {
+  font-size: 11px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.key-row > button { white-space: normal; width: var(--name-width); text-align: left; overflow-wrap: anywhere; }
+.key-row.on > button, .key-row .key-dot.on { color: var(--mochi-gold); }
+.key-lane {
+  position: relative;
+  height: 30px;
+  flex: 1;
+  cursor: crosshair;
+  background: linear-gradient(to right, var(--mochi-border) 1px, transparent 1px) 0 0 / 20% 100%;
+}
+.key-lane::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--playhead);
+  width: 1px;
+  background: var(--mochi-gold);
+  pointer-events: none;
+}
+.key-row .key-dot {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 100%;
+  color: var(--mochi-accent);
+  font-size: 15px;
+  cursor: grab;
+  touch-action: none;
+}
+.key-row .key-dot:active { z-index: 1; cursor: grabbing; }
+
+#curvePanel {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--mochi-border);
+  border-radius: 8px;
+  background: var(--mochi-card);
+  font-size: 11px;
+}
+#curvePanel summary { cursor: pointer; font-weight: 600; }
+#curveTimes { float: right; color: var(--mochi-gold); font-size: 10px; }
+#curvePreset { margin-top: 8px; background: var(--mochi-panel); }
+#curveGraph { display: block; width: 100%; }
+#curveGraph path { fill: none; stroke: var(--mochi-border); }
+#curveGraph .curve-baseline { stroke: var(--mochi-muted); stroke-dasharray: 3 4; opacity: .5; }
+#curveGraph #curvePath { stroke: var(--mochi-accent); stroke-width: 2.5; }
+#curveGraph #curveArms { stroke: var(--mochi-muted); stroke-width: 1.5; }
+#curvePlayhead { fill: var(--mochi-gold); }
+.curve-handle {
+  cursor: grab;
+  touch-action: none;
+  fill: var(--mochi-sapphire);
+  stroke: transparent;
+  stroke-width: 10px;
+  pointer-events: all;
+}
+.curve-handle:active { cursor: grabbing; }
+#curveCoords { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#curveCoords label { color: var(--mochi-muted); font-size: 10px; }
+#curveCoords input {
+  width: 100%;
+  padding: 4px;
+  background: var(--mochi-panel);
+  color: var(--mochi-text);
+  border: 1px solid var(--mochi-border);
+  border-radius: 4px;
+  font: inherit;
+}

@@ -16,6 +16,9 @@ async function openEditor(globals = {}) {
     downloads = [];
   class Element {
     children = [];
+    style = { setProperty() {} };
+    setAttribute() {}
+    setPointerCapture() {}
     classList = { toggle() {} };
     append(...items) {
       this.children.push(...items);
@@ -703,4 +706,93 @@ test('FPS counts actual frame intervals even below 10 Hz and in slow motion', as
   tick(6200);
   for (let i = 1; i <= 6; i++) tick(6200 + i * 100);
   assert.equal(e.fpsBadge.textContent, '10 FPS');
+});
+
+test('Keyframe editor previews tracks, moves, copies, deletes, undoes and saves keys', async () => {
+  const { elements: e, downloads, tick } = await openEditor();
+  tick(0);
+  e.tabs.children.find(b => b.dataset.tab === 'animation').onclick();
+  const seek = value => e.keySeek.oninput({ target: { value } });
+  const set = value => {
+    e.keyValue.value = value;
+    e.keyValue.oninput();
+    e.keySet.onclick();
+  };
+  set(-20);
+  seek(200);
+  set(20);
+  seek(100);
+  assert.equal(+e.keyValue.value, 0);
+  e.keyTrack.value = 'blink';
+  e.keyTrack.onchange();
+  assert.equal(e.keyValue.max, 1);
+  set(1);
+  e.keyCopy.onclick();
+  seek(300);
+  e.keyPaste.onclick();
+  assert.equal(e.keyPaste.disabled, true);
+  e.keyRemove.onclick();
+  assert.equal(e.keyRemove.disabled, true);
+  e.keyUndo.onclick();
+  assert.equal(e.keyRemove.disabled, false);
+  e.keyRedo.onclick();
+  e.keyTrack.value = 'yaw';
+  e.keyTrack.onchange();
+  const lane = e.keyRows.children[0].children[1];
+  lane.getBoundingClientRect = () => ({ left: 0, width: 1000 });
+  const dot = lane.children.at(-1);
+  dot.onpointerdown({button:0,clientX:200});
+  dot.onpointerup({clientX:400});
+  seek(200);
+  assert.equal(+e.keyValue.value, 0);
+  e.play.onclick();
+  tick(40);
+  assert.ok(+e.keyValue.value > 0);
+  e.save.onclick();
+  const saved = JSON.parse(await downloads.at(-1).text());
+  assert.deepEqual(saved.keyframes, {yaw:[[0,-20],[400,20]],blink:[[100,1]]});
+  e.clips.children[0].onclick();
+  assert.equal(e.keyEditor.hidden,true);
+  e.keyReturn.onclick();
+  assert.equal(+e.keyValue.value,-20);
+});
+
+test('Curve presets and numeric edits preview, undo, copy and restore in settings', async () => {
+  const {elements:e,downloads} = await openEditor();
+  e.tabs.children.find(b=>b.dataset.tab==='animation').onclick();
+  const seek = value=>e.keySeek.oninput({target:{value}});
+  const preset = value=>{e.curvePreset.value=value;e.curvePreset.onchange();};
+  assert.equal(e.curveBody.hidden,true);
+  e.keySet.onclick();
+  seek(200);
+  e.keyValue.value=20;
+  e.keySet.onclick();
+  assert.equal(e.curveBody.hidden,false);
+  seek(100);
+  preset('easeIn');
+  assert.ok(+e.keyValue.value<10);
+  preset('easeOut');
+  assert.ok(+e.keyValue.value>10);
+  e.keyUndo.onclick();
+  assert.equal(e.curvePreset.value,'easeIn');
+  e.keyRedo.onclick();
+  assert.equal(e.curvePreset.value,'easeOut');
+  preset('smooth');
+  assert.equal(+e.keyValue.value,10);
+  e.curveX1.value='0.15';
+  e.curveX1.onchange();
+  assert.equal(e.curvePreset.value,'custom');
+  seek(0);
+  e.keyCopy.onclick();
+  seek(300);
+  e.keyPaste.onclick();
+  e.save.onclick();
+  const data=JSON.parse(await downloads.at(-1).text());
+  assert.deepEqual(data.keyframes.yaw[2],[300,0,[0.15,0,0.58,1]]);
+  seek(100);
+  preset('linear');
+  assert.equal(+e.keyValue.value,10);
+  await e.file.onchange({target:{files:[downloads.at(-1)]}});
+  assert.equal(e.curvePreset.value,'custom');
+  assert.equal(+e.curveX1.value,0.15);
 });

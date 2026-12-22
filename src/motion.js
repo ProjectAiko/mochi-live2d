@@ -1,3 +1,4 @@
+import { readTracks } from './keyframes.js';
 import { readWind, windAt } from './wind.js';
 import { readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
@@ -490,6 +491,7 @@ export function readSettings(doc, raw, onWarpLimit) {
     layers[id] = clean;
   }
   const out = { groups, layers };
+  if (obj.keyframes !== undefined) out.keyframes = readTracks(obj.keyframes);
   if (obj.wind !== undefined) out.wind = readWind(obj.wind);
   if (obj.layerOrder !== undefined) {
     const baseIds = doc.parts.filter((p) => !p.mask).map((p) => p.id);
