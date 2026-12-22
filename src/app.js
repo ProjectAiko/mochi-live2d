@@ -3009,12 +3009,13 @@ async function main() {
       const payload = restore
         ? readProject(baseDoc, await file.text())
         : importPsdLayers(await file.arrayBuffer(), baseDoc, makeCanvas);
-      const { updates, unmatched } = payload;
+      const { updates, unmatched, mismatch } = payload;
       const reportImport = (key, name, stored) => [
         tr(key, { name }),
         tr('files.layers', { n: updates.length }),
         unmatched.length && tr('files.skipped', { n: unmatched.length }),
         tr(stored ? 'files.saved' : 'files.temporary'),
+        mismatch && tr('files.canvasShape', { ...mismatch, w: doc.w, h: doc.h }),
       ].filter(Boolean).join(' · ');
       if (!updates.length) {
         showFilesFeedback(

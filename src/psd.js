@@ -136,6 +136,25 @@ export function exportPsdBuffer(
   });
 }
 
+// Rounded sizes such as 768 × 1024 still count as the template's shape.
+const SHAPE_TOLERANCE = 0.01;
+
+// A PSD of the template's shape fills the canvas at any size. Any other shape
+// is centred and scaled by its height, which a standing character fills, so the
+// artwork keeps its proportions and still meets the joints.
+function placeCanvas(psd, doc) {
+  const sx = doc.w / psd.width;
+  const sy = doc.h / psd.height;
+  if (Math.abs(sx / sy - 1) <= SHAPE_TOLERANCE)
+    return { sx, sy, dx: 0, mismatch: null };
+  return {
+    sx: sy,
+    sy,
+    dx: (doc.w - psd.width * sy) / 2,
+    mismatch: { width: psd.width, height: psd.height },
+  };
+}
+
 export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
   ensureCanvas(makeCanvas);
   const psd = readPsd(arrayBuffer);
@@ -186,11 +205,16 @@ export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
     return null;
   };
 
-  const sx = doc.w / psd.width;
-  const sy = doc.h / psd.height;
+  const { sx, sy, dx, mismatch } = placeCanvas(psd, doc);
   const splitX = doc.splitX ?? Math.round(doc.w / 2);
   const work = makeCanvas(doc.w, doc.h);
   const wCtx = work.getContext('2d', { willReadFrequently: true });
+  if (mismatch) {
+    // Layers can reach past the PSD canvas. Keep those pixels out of the margins.
+    wCtx.beginPath();
+    wCtx.rect(dx, 0, psd.width * sx, doc.h);
+    wCtx.clip();
+  }
 
   const flat = flattenLayers(psd.children);
   const updates = [];
@@ -205,7 +229,7 @@ export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
     wCtx.clearRect(0, 0, doc.w, doc.h);
     wCtx.drawImage(
       layer.canvas,
-      (layer.left || 0) * sx,
+      dx + (layer.left || 0) * sx,
       (layer.top || 0) * sy,
       layer.canvas.width * sx,
       layer.canvas.height * sy,
@@ -229,5 +253,5 @@ export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
     }
   }
 
-  return { updates, unmatched };
+  return { updates, unmatched, mismatch };
 }
