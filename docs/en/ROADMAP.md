@@ -15,15 +15,15 @@ Latest release [v0.5.1](./README.md) · 2026-12-22
 - [x] Spring motion for hair, ears, tail, skirt, waist tassel and hair ornament, with side-lock collisions at the cheeks, shoulders and torso
 - [x] Wind controls, physics bone overlay, presets, and slow-motion playback
 
-## v0.6 Motion & Expression Editor (In development)
+## v0.6 Motion Editor (Implemented, pending release)
 
 - [x] Keyframe timeline with interpolation curves and looping playback, saved in settings JSON and project backups
 - [x] Import/export of individual motions, for use on any character
+
+## v0.7 Motion Recording, Expressions & Tracking
+
 - [ ] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [ ] Custom expression combinations, idle variations, and shortcut triggers
-
-## v0.7 Face & Body Tracking
-
 - [ ] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
 - [ ] Linked head/shoulder/body motion, hand tracking, and latency/stability tuning
 

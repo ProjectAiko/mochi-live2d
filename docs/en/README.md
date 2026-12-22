@@ -24,7 +24,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
 </p>
 
-Nothing to install and no account needed. The published release is v0.5.1 (2026-12-22). This checkout contains v0.6.0, which is still in development. See the [changelog](../../CHANGELOG.md).
+Nothing to install and no account needed. The published release is v0.5.1 (2026-12-22). This checkout contains v0.6.0, which is pending release. See the [changelog](../../CHANGELOG.md).
 
 **To build it yourself**, you need Node.js 22 or newer:
 
@@ -200,7 +200,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-The v0.6 keyframe timeline is done. Motion recording, custom expressions and shortcuts are next. See the [full roadmap](./ROADMAP.md).
+Next is v0.7, with motion recording, custom expressions, and expanded face and body tracking. See the [full roadmap](./ROADMAP.md).
 
 ## License
 
