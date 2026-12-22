@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.5.1](./README.md) · 2026-12-22
+Latest release [v0.6.0](./README.md) · 2026-12-22
 
 ## v0.4 Character Editor (Completed)
 
@@ -15,7 +15,7 @@ Latest release [v0.5.1](./README.md) · 2026-12-22
 - [x] Spring motion for hair, ears, tail, skirt, waist tassel and hair ornament, with side-lock collisions at the cheeks, shoulders and torso
 - [x] Wind controls, physics bone overlay, presets, and slow-motion playback
 
-## v0.6 Motion Editor (Implemented, pending release)
+## v0.6 Motion Editor (Completed)
 
 - [x] Keyframe timeline with interpolation curves and looping playback, saved in settings JSON and project backups
 - [x] Import/export of individual motions, for use on any character
