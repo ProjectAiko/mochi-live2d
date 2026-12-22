@@ -418,7 +418,7 @@ export class Dynamics {
   }
 }
 export function readSettings(doc, raw, onWarpLimit) {
-  const obj = JSON.parse(raw);
+  const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (
     !obj ||
     !obj.layers ||

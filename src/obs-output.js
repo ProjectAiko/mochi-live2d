@@ -1,0 +1,165 @@
+import { isOutputUrl, outputUrl, pageRequest } from './live-protocol.js';
+
+const KIND = 'browser_source';
+const NAME = 'Mochi Live2D';
+// Enlarging this in the scene looks the same as drawing a page for 4K, and
+// costs far less.
+const LARGEST = 1440;
+// OBS adds up flags for the edges. This one alone means bottom centre.
+const BOTTOM = 8;
+const SCREENSHOT_WIDTH = 168;
+const PICTURE = 'data:image/png;base64,';
+// Milliseconds that a page gets to take its picture away.
+const CLEAR_TIME = 200;
+// Milliseconds between looks at a page that has no picture yet, at first and
+// after this many of them.
+const CHECK_TIME = 1000;
+const CHECKS = 15;
+const SLOW_CHECK_TIME = 5000;
+const NOT_FOUND = 600;
+const NAME_TAKEN = 601;
+const MOST_NAMES = 50;
+
+// The browser sources that show the output page. `request` belongs to a
+// connected client, `page` is the address of the editor.
+export function createObsOutput({ request, page, isBlank, wait }) {
+  async function findSources() {
+    const { inputs } = await request('GetInputList', { inputKind: KIND });
+    const sources = await Promise.all(
+      inputs.map(async ({ inputName }) => {
+        const { inputSettings } = await request('GetInputSettings', { inputName });
+        return { inputName, ...inputSettings };
+      }),
+    );
+    return sources.filter(({ url, is_local_file: isLocal }) => !isLocal && isOutputUrl(url));
+  }
+
+  // In studio mode the scene on air stays as it is until the next transition.
+  async function editedScene() {
+    const { studioModeEnabled } = await request('GetStudioModeEnabled');
+    const scene = await request(studioModeEnabled ? 'GetCurrentPreviewScene' : 'GetCurrentProgramScene');
+    return scene.sceneName ?? scene.currentPreviewSceneName ?? scene.currentProgramSceneName;
+  }
+
+  const isIn = (sceneName, sourceName) =>
+    request('GetSceneItemId', { sceneName, sourceName }).then(
+      () => true,
+      (err) => {
+        if (err.code !== NOT_FOUND) throw err;
+        return false;
+      },
+    );
+
+  // Scenes and all kinds of sources share their names.
+  async function create(sceneName, inputSettings) {
+    for (let n = 1; ; n++) {
+      const inputName = n === 1 ? NAME : NAME + ' ' + n;
+      try {
+        const data = { sceneName, inputName, inputKind: KIND, inputSettings };
+        return { inputName, ...(await request('CreateInput', data)) };
+      } catch (err) {
+        if (err.code !== NAME_TAKEN || n === MOST_NAMES) throw err;
+      }
+    }
+  }
+
+  async function showThisPage({ inputName, url }) {
+    const wanted = outputUrl(page, new URL(url).searchParams.get('view'));
+    if (url !== wanted) await request('SetInputSettings', { inputName, inputSettings: { url: wanted } });
+  }
+
+  async function place(sceneName, sceneItemId, { baseWidth, baseHeight }, scale) {
+    await request('SetSceneItemTransform', {
+      sceneName,
+      sceneItemId,
+      sceneItemTransform: {
+        alignment: BOTTOM,
+        positionX: baseWidth / 2,
+        positionY: baseHeight,
+        ...(scale && { scaleX: scale, scaleY: scale }),
+      },
+    });
+  }
+
+  async function addToScene() {
+    const sceneName = await editedScene();
+    const sources = await findSources();
+    for (const source of sources)
+      if (await isIn(sceneName, source.inputName)) {
+        await showThisPage(source);
+        return source.inputName;
+      }
+
+    const video = await request('GetVideoSettings');
+    const [known] = sources;
+    if (known) {
+      await showThisPage(known);
+      const { sceneItemId } = await request('CreateSceneItem', { sceneName, sourceName: known.inputName });
+      await place(sceneName, sceneItemId, video);
+      return known.inputName;
+    }
+    const side = Math.min(video.baseWidth, video.baseHeight),
+      size = Math.min(side, LARGEST);
+    const { inputName, sceneItemId } = await create(sceneName, {
+      url: outputUrl(page),
+      width: size,
+      height: size,
+      css: '',
+    });
+    await place(sceneName, sceneItemId, video, side / size);
+    return inputName;
+  }
+
+  async function screenshot(sourceName) {
+    try {
+      const { imageData } = await request('GetSourceScreenshot', {
+        sourceName,
+        imageFormat: 'png',
+        imageWidth: SCREENSHOT_WIDTH,
+      });
+      // The picture ends up in the page, so it must not be an address.
+      return !imageData.startsWith(PICTURE) || (await isBlank(imageData)) ? null : imageData;
+    } catch (err) {
+      // A source without a picture has no size either, which OBS calls an error.
+      if (err.message === 'closed') throw err;
+      return null;
+    }
+  }
+
+  return {
+    // The page has a transparent background, so it needs no colour behind it.
+    transparent: true,
+    send: (message) => request(...pageRequest(message)),
+    find: async () => (await findSources()).map(({ inputName }) => inputName),
+    // Those that a viewer or the streamer can see right now.
+    async showing(names) {
+      const states = await Promise.all(names.map((sourceName) => request('GetSourceActive', { sourceName })));
+      return names.filter((_, i) => states[i].videoShowing);
+    },
+    // Returns the name of the source that is now in the scene.
+    addToScene,
+    // The refresh button of OBS keeps the last picture, even if the page is gone,
+    // so the page empties it first. A changed setting would open the page anew as
+    // well, but on a Mac OBS 30 then loses the source for good now and then.
+    async reload() {
+      const sources = await findSources();
+      await request(...pageRequest({ type: 'clear' }));
+      await wait(CLEAR_TIME);
+      const refresh = ({ inputName }) =>
+        request('PressInputPropertiesButton', { inputName, propertyName: 'refreshnocache' });
+      await Promise.all(sources.map(refresh));
+    },
+    // A page that OBS cannot open stays fully transparent, and nothing else
+    // tells. That is late after a while, but a slow connection may still bring
+    // the page. Returns null when nobody wants the picture any more.
+    async picture(sourceName, isWanted = () => true, onBlank = () => {}) {
+      for (let looks = 1; isWanted(); looks++) {
+        const image = await screenshot(sourceName);
+        if (image) return image;
+        if (isWanted()) onBlank(looks === CHECKS);
+        await wait(looks < CHECKS ? CHECK_TIME : SLOW_CHECK_TIME);
+      }
+      return null;
+    },
+  };
+}

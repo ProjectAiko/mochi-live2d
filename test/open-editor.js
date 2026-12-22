@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { createCanvas, Image } from '@napi-rs/canvas';
+
+const BARS = {
+  views: 'view',
+  clips: 'start',
+  tabs: 'tab',
+  exprBar: 'expr',
+  liveExpressions: 'name',
+  liveActions: 'name',
+  liveViews: 'view',
+  liveBackdrops: 'background',
+};
+
+// The calls of a class list that the editor makes.
+function createClassList() {
+  const names = new Set();
+  return {
+    contains: (name) => names.has(name),
+    toggle: (name, isOn = !names.has(name)) => void (isOn ? names.add(name) : names.delete(name)),
+  };
+}
+
+// Exercise the shipped bundle with native Canvas and just the DOM calls the editor needs.
+export async function openEditor(globals = {}) {
+  const html = readFileSync('dist/index.html', 'utf8');
+  assert.doesNotMatch(
+    html,
+    /MODEL_DATA|\/\*PROGRAM\*\/|<script[^>]+src=|<link[^>]+href=/,
+  );
+  const elements = {},
+    downloads = [],
+    root = {};
+  class Element {
+    children = [];
+    style = { setProperty() {} };
+    setAttribute() {}
+    setPointerCapture() {}
+    classList = createClassList();
+    append(...items) {
+      this.children.push(...items);
+    }
+    add(item) {
+      this.value ??= item.value;
+      this.append(item);
+    }
+    click() {
+      downloads.push(this.href && Object.assign(this.href, { download: this.download }));
+    }
+  }
+  for (const [, id] of html.matchAll(/id="([^"]+)"/g))
+    elements[id] = new Element();
+  // The buttons of a bar, with the choice that each of them stands for.
+  for (const [id, key] of Object.entries(BARS)) {
+    const bar = html.slice(html.indexOf(`id="${id}"`)).split(/<\/(?:div|nav)>/, 1)[0];
+    for (const [, value] of bar.matchAll(new RegExp('data-' + key + '="([^"]+)"', 'g')))
+      elements[id].append(Object.assign(new Element(), { dataset: { [key]: value } }));
+  }
+  elements.model.textContent = html.match(/id="model">([^<]+)<\/script>/)[1];
+  elements.enabled.checked = true;
+  elements.screen = Object.assign(createCanvas(640, 640), {
+    clientWidth: 640,
+    clientHeight: 640,
+  });
+  const document = {
+    documentElement: Object.assign(new Element(), listeners(root)),
+    getElementById: (id) => elements[id],
+    createElement: (tag) => {
+      if (tag !== 'canvas') return new Element();
+      const canvas = createCanvas(1, 1);
+      canvas.toBlob = (fn) => fn(new Blob([canvas.toBuffer('image/png')]));
+      return canvas;
+    },
+  };
+  let tick, ready, fail;
+  const started = new Promise((resolve, reject) => {
+    ready = resolve;
+    fail = reject;
+  });
+  runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1], {
+    document,
+    structuredClone,
+    Blob,
+    devicePixelRatio: 1,
+    Image,
+    console: { error: fail },
+    Option: class {
+      constructor(name, value) {
+        this.value = value;
+      }
+    },
+    ResizeObserver: class {
+      observe() {}
+    },
+    requestAnimationFrame: (fn) => {
+      tick = fn;
+      ready();
+    },
+    URL: { createObjectURL: (b) => b },
+    setTimeout: () => {},
+    ...globals,
+  });
+  await started;
+  return { elements, downloads, root, tick: (time) => tick(time) };
+}
+
+// Collects event handlers, so that a test can call root.mouseleave() or similar.
+export function listeners(events) {
+  return {
+    addEventListener(type, handler) {
+      const earlier = events[type];
+      events[type] = (event) => {
+        earlier?.(event);
+        handler(event);
+      };
+    },
+  };
+}

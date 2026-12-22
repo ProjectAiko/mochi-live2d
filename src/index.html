@@ -2,15 +2,17 @@
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mochi Live2D v0.6.0</title>
+<title>Mochi Live2D v0.7.0-dev</title>
+<script id="boot">if (new URLSearchParams(location.search).has('mochi-output')) document.documentElement.classList.add('is-output');</script>
 <style>/*STYLE*/</style>
 </head>
 <body>
+<canvas id="output"></canvas>
 <header id="topBar">
   <div class="bar-left">
     <div class="brand">
       <h1>Mochi Live2D</h1>
-      <span class="pro-badge mono">v0.6.0</span>
+      <span class="pro-badge mono">v0.7.0-dev</span>
     </div>
     <button id="toggleLeft" class="icon-btn on" data-i18n-title="top.toggleLeft" title="左のレイヤーパネルを開閉" data-i18n-aria="top.toggleLeft" aria-label="左のレイヤーパネルを開閉">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
@@ -31,6 +33,7 @@
       <span data-i18n="top.files">キャラ・ファイル</span>
       <span id="activeCharPill" class="char-pill">伏見アイコ(Aiko)</span>
     </button>
+    <button id="liveBtn" data-state="off" data-i18n-title="top.liveTitle" title="OBS への出力と配信用の設定を開く"><i class="live-dot"></i><span data-i18n="top.live">配信</span></button>
     <button id="settingsBtn" data-i18n="top.settings" data-i18n-title="top.settingsTitle" title="配色テーマと言語設定">⚙ 設定</button>
     <button id="rest" data-i18n="top.rest">リセット</button>
     <button id="zenBtn" data-i18n="top.zen" data-i18n-title="top.zen" title="プレビュー">プレビュー</button>
@@ -207,6 +210,7 @@
       <button data-tab="rig" data-i18n="tab.rig">骨格</button>
       <button data-tab="warp" data-i18n="tab.warp">9軸</button>
       <button data-tab="animation" data-i18n="kf.tab">動作</button>
+      <button data-tab="live" data-i18n="tab.live">配信</button>
     </nav>
 
     <div class="right-scroll">
@@ -443,6 +447,108 @@
           <div class="loops"><button id="warpResetKey" data-i18n="warp.resetKey">この方向を戻す</button><button id="warpResetAll" data-i18n="warp.resetAll">デフォーマー初期化</button></div>
         </div>
         <p id="warpHint" data-i18n="warp.hint">上の9方向を選び、キャンバス上の3×3制御点をドラッグして造形できます。保存JSONに含まれます。</p>
+      </section>
+
+      <section id="live" hidden>
+        <div class="card-box">
+          <div class="line">
+            <h2 data-i18n="live.obs">OBS に表示</h2>
+            <span id="obsState" class="live-state" data-state="off" role="status"><i class="live-dot"></i><span id="obsStateText"></span></span>
+          </div>
+          <form id="obsForm" class="live-form">
+            <label class="live-field"><span data-i18n="live.address">アドレス</span><input id="obsAddress" type="text" name="address" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></label>
+            <label class="live-field"><span data-i18n="live.password">パスワード</span><input id="obsPassword" type="password" name="password" autocomplete="current-password"></label>
+            <button id="obsConnect" type="submit" class="primary" data-i18n="live.connect">OBS に接続</button>
+          </form>
+          <div class="live-view" id="obsView">
+            <img id="obsPicture" width="84" height="84" alt="" hidden>
+            <p id="obsMessage" role="status"></p>
+          </div>
+          <div id="obsReady" class="live-form" hidden>
+            <button id="obsAdd" class="primary" data-i18n="live.add">現在のシーンに追加</button>
+            <div class="loops"><button id="obsReload" data-i18n="live.reload">再読み込み</button><button id="obsLeave" data-i18n="live.disconnect">切断</button></div>
+          </div>
+          <details id="obsWhere"><summary data-i18n="live.whereTitle">パスワードの確認方法</summary><p data-i18n="live.where">OBS の「ツール」→「WebSocket サーバー設定」で「WebSocketサーバーを有効にする」をオンにして、「接続情報を表示」を押すと確認できます。</p></details>
+          <p id="liveAiko" class="live-note" data-i18n="live.aiko">Aiko の素材は、書面による許諾なしに配信で使用できません。配信では自分のキャラクターを読み込んでください。</p>
+        </div>
+
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="live.react">表情と動作を重ねる</h2><button id="liveClear" data-i18n="live.clear">解除</button></div>
+          <span class="live-label" data-i18n="dock.expr">表情プリセット</span>
+          <div id="liveExpressions" class="live-chips">
+            <button data-name="smile" data-i18n="expr.smile">微笑</button>
+            <button data-name="happy" data-i18n="expr.happy">嬉しい</button>
+            <button data-name="closed" data-i18n="expr.closed">閉目</button>
+            <button data-name="wink" data-i18n="expr.wink">ウィンク</button>
+            <button data-name="shy" data-i18n="expr.shy">照れ</button>
+            <button data-name="surprised" data-i18n="expr.surprised">驚き</button>
+            <button data-name="genki" data-i18n="expr.genki">元気</button>
+            <button data-name="laugh" data-i18n="expr.laugh">爆笑</button>
+            <button data-name="angry" data-i18n="expr.angry">怒り</button>
+            <button data-name="sad" data-i18n="expr.sad">しょぼん</button>
+            <button data-name="tsun" data-i18n="expr.tsun">ツン</button>
+            <button data-name="sleepy" data-i18n="expr.sleepy">眠い</button>
+          </div>
+          <span class="live-label" data-i18n="dock.clips">デモ動作</span>
+          <div id="liveActions" class="live-chips">
+            <button data-name="breath" data-i18n="clip.breath">呼吸</button>
+            <button data-name="sway" data-i18n="clip.sway">首振り</button>
+            <button data-name="shy" data-i18n="clip.shy">照れ</button>
+            <button data-name="wind" data-i18n="clip.wind">風</button>
+            <button data-name="talk" data-i18n="clip.talk">会話</button>
+            <button data-name="happy" data-i18n="clip.happy">笑顔</button>
+            <button data-name="timeline" class="is-wide" data-i18n="live.timeline">タイムライン</button>
+          </div>
+          <p data-i18n="live.reactHint">カメラやマウスの動きに重ねます。表情はもう一度押すと戻ります。</p>
+        </div>
+
+        <div class="card-box">
+          <div class="line">
+            <h2 data-i18n="live.output">出力画面</h2>
+            <div id="liveViews" class="pill-group">
+              <button data-view="full" data-i18n="view.0">全身</button>
+              <button data-view="bust" data-i18n="view.1">バスト</button>
+              <button data-view="face" data-i18n="view.2">顔</button>
+            </div>
+          </div>
+          <label class="live-check"><input id="liveLow" type="checkbox"> <span data-i18n="live.low">低負荷モード</span></label>
+          <p data-i18n="live.lowHint">配信中は出力を 30 FPS、この画面のプレビューを約 10 FPS に抑えます。</p>
+        </div>
+
+        <details class="card-box">
+          <summary data-i18n="live.keys">ホットキー</summary>
+          <p data-i18n="live.keysHint">ほかのソフトの操作中も使えます。OBS の「ツール」→「スクリプト」にこのファイルを追加し、「設定」→「ホットキー」で「Mochi」を検索してキーを割り当てます。</p>
+          <button id="liveKeys" data-i18n="live.keysDownload">OBS 用スクリプトを保存</button>
+        </details>
+
+        <details class="card-box">
+          <summary data-i18n="live.window">別ウィンドウに出力</summary>
+          <p data-i18n="live.windowHint">ブラウザソースを使えないソフト用です。ブラウザのウィンドウは透明にできないため、背景色をクロマキーで抜いてください。</p>
+          <span class="live-label" data-i18n="live.backdrop">背景色</span>
+          <div id="liveBackdrops" class="pill-group">
+            <button data-background="green" data-i18n="live.backdrop.green">緑</button>
+            <button data-background="blue" data-i18n="live.backdrop.blue">青</button>
+            <button data-background="magenta" data-i18n="live.backdrop.magenta">マゼンタ</button>
+            <button data-background="none" data-i18n="live.backdrop.none">白</button>
+          </div>
+          <button id="liveWindow" data-i18n="live.windowOpen">ウィンドウを開く</button>
+          <p id="liveBlocked" class="live-warning" role="alert" data-i18n="live.windowBlocked" hidden>ブラウザがウィンドウをブロックしました。このページのポップアップを許可してください。</p>
+        </details>
+
+        <details class="card-box">
+          <summary data-i18n="live.manual">ソースを手動で追加</summary>
+          <p data-i18n="live.manualHint">OBS の「ソース」に「ブラウザ」を追加して、この URL を入れます。幅と高さは 1080 が目安です。</p>
+          <input id="liveUrl" type="text" readonly data-i18n-aria="live.manual" aria-label="ソースを手動で追加">
+          <button id="liveUrlCopy" data-i18n="live.copyUrl">URL をコピー</button>
+        </details>
+
+        <details class="card-box">
+          <summary data-i18n="live.control">外部プログラムから操作</summary>
+          <p data-i18n="live.controlHint">OBS の WebSocket に CallVendorRequest を送ると、表情・動作・構図を切り替えられます。送るデータの例：</p>
+          <pre id="liveExample" class="mono" tabindex="0"></pre>
+          <button id="liveExampleCopy" data-i18n="live.copy">例をコピー</button>
+        </details>
+        <p><a id="liveGuide" target="_blank" rel="noopener" data-i18n="live.guide">詳しい使い方 (GitHub)</a></p>
       </section>
     </div>
   </aside>

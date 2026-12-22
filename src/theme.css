@@ -194,7 +194,8 @@ header#topBar {
 /* Buttons and selects */
 button,
 select,
-input[type='text'] {
+input[type='text'],
+input[type='password'] {
   font: inherit;
   color: var(--mochi-text);
 }
@@ -292,7 +293,8 @@ button.primary:hover {
 }
 
 select,
-input[type='text'] {
+input[type='text'],
+input[type='password'] {
   width: 100%;
   background: var(--mochi-card);
   border: 1px solid var(--mochi-border);
@@ -303,7 +305,8 @@ input[type='text'] {
 }
 
 select:focus,
-input[type='text']:focus {
+input[type='text']:focus,
+input[type='password']:focus {
   border-color: var(--mochi-accent);
 }
 

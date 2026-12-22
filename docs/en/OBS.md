@@ -1,0 +1,161 @@
+# Stream with OBS
+
+[日本語](../OBS.md) · **English** · [Chinese (Traditional)](../zh-TW/OBS.md) · [Chinese (Simplified)](../zh-CN/OBS.md)
+
+Your character can appear in OBS with a transparent background. Turn on your camera, and the character in OBS follows you.
+
+You need OBS 28 or newer. Open the editor in Chrome or Firefox.
+
+> The built-in Aiko may not be used for streaming without written permission. [Import your own character](./README.md#make-a-model-from-one-illustration) first.
+
+## First setup
+
+1. In OBS, open **Tools → WebSocket Server Settings** and turn on **Enable WebSocket server**. Press **Show Connect Info** and copy the password.
+2. In the editor, open the **Live** tab, paste the password and press **Connect to OBS**. If your browser asks whether the page may “access other apps and services on this device”, choose Allow.
+3. Press **Add to current scene**. OBS gets a browser source named “Mochi Live2D”, with the character at the bottom center. Move and resize it in OBS as you like.
+4. Set **Motion** to **Cam** and face forward to calibrate.
+
+<p align="center">
+  <img src="../media/mochi-live-obs.jpg" alt="The live tab connected to OBS, with a small picture from OBS and buttons for expressions and motions on the right" width="840">
+</p>
+
+You are done when you see the small picture and “The character is showing in OBS.” Next time you open the editor, you only need to connect again. The editor does not store the password, but your browser can remember it for you.
+
+## While you are live
+
+- **Leave the editor in the background.** The character keeps following you when other windows cover the editor or you switch to another tab. If you close the editor, the character breathes on its own. After OBS restarts, it shows the last character again.
+- **Add expressions and motions.** In the **Live** tab they go on top of the camera or mouse movement. **Clear** removes them all.
+- **Change the view.** Choose Full, Bust or Face under **Output picture**.
+- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a warp handle, or opening the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
+- **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.
+
+## Hotkeys
+
+OBS handles the hotkeys, so they work while you use other programs.
+
+1. In the **Live** tab, open **Hotkeys** and press **Save script for OBS**. Keep `mochi-hotkeys.lua` in a folder where it can stay.
+2. In OBS, open **Tools → Scripts**, press **+** and add the file.
+3. Open **Settings → Hotkeys**, search for “Mochi” and assign your keys. There are 12 expressions, 8 motions, 3 views and Clear.
+
+Press an expression key once to show it and again to remove it. To show it only while you hold the key, select `mochi-hotkeys.lua` in the **Scripts** window and turn on **Show expressions only while the key is held**.
+
+If the keys only work on macOS while OBS is in front, allow OBS under **System Settings → Privacy & Security → Accessibility**.
+
+The keys go straight to the character in OBS. They work even when the editor is closed, but the preview and buttons in the editor do not change with them.
+
+## More scenes and fixed views
+
+To show the same character in another scene, switch to that scene in OBS and press **Add to current scene** again. Both scenes share one source, so this adds no load.
+
+To keep one source on a close-up of the face, add a **Browser** source in OBS. Enter the URL from **Add the source by hand** with `&view=face` at the end:
+
+```text
+https://projectaiko.github.io/mochi-live2d/?mochi-output&view=face
+```
+
+`view` can be `full`, `bust` or `face`. This source keeps its view when you change the **Output picture**.
+
+## Other streaming programs
+
+If your program has no browser source, capture a separate window:
+
+1. In the **Live** tab, open **Separate output window**, choose a background color that your character does not use, and press **Open window**.
+2. Capture the window “Mochi Live2D Output” in your streaming program.
+3. Add a chroma key filter to remove the background color.
+
+A browser window cannot be transparent, and a little of the background color may remain around the hair. Use a browser source whenever your program has one. The picture stops while the window is minimized or completely covered.
+
+## OBS on another computer
+
+Open the web version in Chrome and enter the IP address of the other computer, such as `192.168.0.20:4455`. Firefox and Safari do not let the web version connect to another computer.
+
+This connection is not encrypted. Use it only on a network you trust.
+
+## Control from other programs
+
+Chat bots, control panels and your own programs can change the expression, motion and view through the WebSocket server of OBS (obs-websocket 5). The messages go straight to the character in OBS, so the editor does not have to be open.
+
+Send `CallVendorRequest` with the message in `event_data`:
+
+```json
+{
+  "vendorName": "obs-browser",
+  "requestType": "emit_event",
+  "requestData": {
+    "event_name": "mochi",
+    "event_data": { "type": "expression", "name": "smile" }
+  }
+}
+```
+
+| Message | What it does |
+| --- | --- |
+| `{ "type": "expression", "name": "smile" }` | Shows an expression. Add `"seconds": 3` to remove it after 3 seconds, or `"toggle": true` to remove it when the message is sent again |
+| `{ "type": "expression", "name": "none" }` | Removes the expression |
+| `{ "type": "action", "name": "wind" }` | Plays a motion once. Add `"loop": true` to repeat it |
+| `{ "type": "view", "name": "face" }` | Changes the view |
+| `{ "type": "params", "values": { "yaw": 20, "open": 0.5 }, "seconds": 2 }` | Sets values directly and lets go after 2 seconds, or after 1 second without `seconds` |
+| `{ "type": "stop" }` | Removes all expressions, motions and values |
+
+| Kind | `name` |
+| --- | --- |
+| Expression | `smile`, `happy`, `closed`, `wink`, `shy`, `surprised`, `genki` (Cheer), `laugh`, `angry`, `sad`, `tsun`, `sleepy` |
+| Motion | `breath`, `sway` (Turn), `shy`, `wind`, `talk`, `happy`, `demo` (the 24-second demo), `timeline` (the motion you made with keyframes) |
+| View | `full`, `bust`, `face` |
+
+`params` accepts the values below. A value outside its range becomes the nearest one inside it. Left and right eyes and eyebrows are those of the character.
+
+| Value | Range | Effect |
+| --- | --- | --- |
+| `yaw`, `pitch` | -30 to 30 | Head turn. Positive is toward the right of the picture, and up |
+| `roll` | -12 to 12 | Head tilt. Positive is toward the right of the picture |
+| `gaze`, `gazeY` | -1 to 1 | Eye direction. Positive is toward the right of the picture, and up |
+| `blink`, `wink`, `winkL` | 0 to 1 | Closes both eyes, the right eye, the left eye |
+| `happyEye`, `eyeWide` | 0 to 1 | Smiling eyes, wide eyes |
+| `open`, `round`, `cheekPuff` | 0 to 1 | Opens the mouth, rounds it, puffs the cheeks |
+| `mouthForm`, `mouthW`, `mouthX` | -1 to 1 | Corners of the mouth up or down, mouth width, mouth to the side |
+| `brow`, `browR`, `browL` | -1 to 1 | Mood of the eyebrows, height of the right one, height of the left one |
+| `blush`, `breath` | 0 to 1 | Blush, breathing in |
+| `bodyX`, `bodyY`, `bodyZ` | -1 to 1 | Moves the whole character. Positive is toward the right of the picture, up, and closer |
+
+### Change the editor as well
+
+To change the preview in the editor, OBS and the separate window together, send `BroadcastCustomEvent` instead. The editor must be open and connected to OBS:
+
+```json
+{ "eventData": { "mochi": { "type": "expression", "name": "smile" } } }
+```
+
+This way also accepts `{ "type": "calibrate" }`, which calibrates the camera.
+
+### Command line example
+
+[`tools/obs-send.js`](../../tools/obs-send.js) shows how a program sends these messages. It needs Node.js 22 or newer:
+
+```sh
+read -rs OBS_PASSWORD && export OBS_PASSWORD   # type the password, it is not shown
+node tools/obs-send.js expression happy 3
+node tools/obs-send.js action wind loop
+node tools/obs-send.js params yaw=20 open=0.5 seconds=2
+node tools/obs-send.js stop
+```
+
+Set `OBS_ADDRESS` as well if OBS is not at `127.0.0.1:4455`.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| OBS does not answer | Check that OBS is running and its WebSocket server is on. If you changed the server port, change the address too |
+| The browser does not let the page reach OBS | Click the icon to the left of the address, allow “Apps on device”, then connect again |
+| Safari stays at “Waiting for permission” | Safari does not let the web version connect to OBS. Use Chrome or Firefox |
+| OBS cannot open this page | OBS opens the same address as your editor. The web version needs an internet connection. For your own build, keep `npx serve dist` running while you stream |
+| The character is gone for good in OBS 30 or earlier on a Mac | This is a fault in OBS that can follow a change to the settings of the source. It is fixed in version 31. Update OBS, or delete the source and press **Add to current scene** |
+| The character in OBS only breathes and does not follow you | Keep the editor open and connected. The light on **Live** at the top right is green when it is |
+| OBS still shows the old version after an update | Press **Reload** in the **Live** tab |
+
+## What is sent to OBS
+
+Once connected, the editor sends the character's artwork, settings and movement to the OBS address you entered. By default that is your own computer. Camera video is not sent. OBS keeps the last character in its own browser data, so that it can show it right after a restart.
+
+OBS passes what it receives on to all of its browser sources, so add only pages you trust.

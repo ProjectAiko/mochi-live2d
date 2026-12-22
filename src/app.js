@@ -2,12 +2,13 @@ import { controls, sampleTracks, duration, hasKeys } from './keyframes.js';
 import { createTimelineEditor } from './timeline-editor.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
-import { createEditStore, fallbackDetector, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
+import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
 import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder } from './layer-stage.js';
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
 import { DICT, ACCENTS } from './i18n.js';
+import { EXPR_BASE, EXPRESSIONS } from './expressions.js';
 import { turns, tourAngles, tourDuration } from './turns.js';
 import {
   Dynamics,
@@ -21,6 +22,12 @@ import {
 } from './motion.js';
 import { defaults, point, rigControls } from './skeleton.js';
 import { createRenderer } from './render.js';
+import { stageCamera } from './camera.js';
+import { createAssetBuilder } from './character-assets.js';
+import { startOutput } from './output.js';
+import { createLivePanel } from './live-panel.js';
+import { Performer } from './performer.js';
+import { createTicker } from './ticker.js';
 import { exportPsdBuffer, importPsdLayers } from './psd.js';
 import {
   BUILTIN_CHARACTER_ID,
@@ -42,6 +49,14 @@ import {
   limitWarp,
   synthCorners,
 } from './warp.js';
+
+// Milliseconds between two pictures of the preview in low load, and between two
+// ticks while the window is covered. Frames this late are missing.
+const LOW_PREVIEW_GAP = 100;
+const COVERED_GAP = 33;
+const FRAMES_MISSING = 100;
+// In these modes the pose comes from the streamer, and faces go on top of it.
+const TRACKING = ['camera', 'mouse'];
 
 const $ = (id) => document.getElementById(id);
 // Sliders, checkboxes and menus keep the focus after use but have no undo of
@@ -100,43 +115,6 @@ function range(container, label, min, max, step, onChange) {
 }
 
 
-const EXPR_BASE = {
-  gaze: 0,
-  gazeY: 0,
-  blink: 0,
-  wink: 0,
-  winkL: 0,
-  open: 0,
-  round: 0,
-  mouthForm: 0,
-  mouthW: 0,
-  mouthX: 0,
-  cheekPuff: 0,
-  eyeWide: 0,
-  bodyX: 0,
-  bodyY: 0,
-  bodyZ: 0,
-  happyEye: 0,
-  blush: 0,
-  brow: 0,
-  browR: 0,
-  browL: 0,
-};
-const EXPRESSIONS = {
-  smile: { yaw: 0, pitch: 2, roll: 0, open: 0, round: 0 },
-  happy: { yaw: 4, pitch: 6, roll: 5, blink: 1, happyEye: 1, open: 0.55, round: 0, blush: 0.35 },
-  closed: { yaw: 0, pitch: 2, roll: 2, blink: 1, happyEye: 0, open: 0, round: 0 },
-  wink: { yaw: 8, pitch: 4, roll: 6, wink: 1, happyEye: 1, open: 0.25, round: 0, blush: 0.2 },
-  shy: { yaw: -12, pitch: -8, roll: -6, gaze: 0.55, blink: 0.12, open: 0.22, round: 1, blush: 1, brow: 0.45 },
-  surprised: { yaw: 0, pitch: 10, roll: -3, open: 0.72, round: 1, brow: 0.35, eyeWide: 0.85 },
-  genki: { yaw: -6, pitch: 8, roll: 8, open: 0.78, round: 0, blush: 0.25 },
-  laugh: { yaw: 0, pitch: 8, roll: -5, blink: 1, happyEye: 1, open: 0.92, round: 0, blush: 0.45 },
-  angry: { yaw: 4, pitch: -4, roll: -4, blink: 0.14, open: 0, round: 0, brow: -1, blush: 0.25 },
-  sad: { yaw: -6, pitch: -10, roll: 6, blink: 0.22, open: 0.2, round: 1, brow: 0.95, blush: 0.4 },
-  tsun: { yaw: 16, pitch: 4, roll: -7, gaze: -0.75, blink: 0.08, open: 0.25, round: 1, brow: -0.65, blush: 0.85 },
-  sleepy: { yaw: 5, pitch: -6, roll: 9, blink: 0.65, happyEye: 0, open: 0.2, round: 1, brow: 0.35 },
-};
-
 const EYE_OPEN_SVG =
   '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_CLOSED_SVG =
@@ -157,8 +135,11 @@ async function main() {
       textures[p.id] = image;
     }),
   );
+  if (document.documentElement?.classList?.contains?.('is-output'))
+    return startOutput({ doc, textures, makeCanvas, canvas: $('output') });
   const builtInParts = doc.parts.map((p) => ({ ...p }));
   const builtInTextures = { ...textures };
+  const buildCharacterAssets = createAssetBuilder(builtInParts, builtInTextures, makeCanvas);
   const charStore = createCharacterStore();
   let activeCharId = BUILTIN_CHARACTER_ID;
   let customChars = [];
@@ -174,6 +155,10 @@ async function main() {
   const dyn = new Dynamics();
   const timeline = new PreviewMotion();
   const still = dyn.positions();
+  // Live expressions and actions lie over the pose without changing it.
+  const performer = new Performer();
+  let overlaid = null;
+  const stagePose = () => overlaid ?? pose;
   let timelinePose = false;
   let looped = false;
   let manualWind = 0;
@@ -188,6 +173,9 @@ async function main() {
     view = 1,
     dirty = true,
     last = null,
+    framedAt = 0,
+    shownAt = -Infinity,
+    skipped = 0,
     speed = 1,
     idleTime = null,
     activeTab = 'pose',
@@ -479,6 +467,8 @@ async function main() {
   function changeMode(value) {
     setAuditioning(false);
     if (aligning) setAlignment(false);
+    // An overlay would hide what is chosen by hand.
+    if (!TRACKING.includes(value) && performer.covers) live?.perform({ type: 'stop' });
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
     if (value !== 'play' && value !== 'paused') {
@@ -490,6 +480,8 @@ async function main() {
       pose.wind = value === 'idle' ? 0 : manualWind;
     }
     mode = value;
+    // Over tracking, the lit button is the one that takes its face away again.
+    if (TRACKING.includes(value)) showExpression(performer.expressionName);
     updateModeStatus();
     syncModeBar();
     invalidate();
@@ -1796,17 +1788,60 @@ async function main() {
   }
 
   const exprBar = $('exprBar');
+  function showExpression(name) {
+    for (const button of exprBar.children) button.classList.toggle('on', button.dataset.expr === name);
+  }
   if (exprBar?.children) {
     for (const btn of exprBar.children) {
       btn.onclick = () => {
-        const preset = EXPRESSIONS[btn.dataset?.expr];
+        const name = btn.dataset?.expr;
+        const preset = EXPRESSIONS[name];
         if (!preset) return;
+        // A face must not switch the camera off.
+        if (live && TRACKING.includes(mode))
+          return live.perform({ type: 'expression', name, toggle: true });
         changeMode('manual');
         pose = { ...pose, ...EXPR_BASE, ...preset };
-        for (const b of exprBar.children) b.classList.toggle('on', b === btn);
+        showExpression(name);
         syncPose();
       };
     }
+  }
+
+  // The outputs stay in step even when this window is covered. Nobody sees the
+  // preview then, so it is left out.
+  const ticker = createTicker(() => {
+    const now = performance.now();
+    if (now - framedAt > FRAMES_MISSING) advance(now);
+  });
+  const live =
+    typeof window !== 'undefined' && window.location
+      ? createLivePanel({
+          $, tr, window, makeCanvas, performer,
+          editor: {
+            read: {
+              character: () =>
+                isBuiltInCharacter(activeCharId) ? null : projectFile(doc, 'character', initialEdits(doc)),
+              settings: () => settingsFile(doc, state),
+              tracks: () => state.keyframes,
+            },
+            lang: resolveLang,
+            isBuiltIn: () => isBuiltInCharacter(activeCharId),
+            calibrate: resetCamCalibration,
+            download,
+            showExpression(name) {
+              if (TRACKING.includes(mode)) showExpression(name);
+            },
+            setActive: (isActive) => ticker.run(isActive ? COVERED_GAP : 0),
+          },
+        })
+      : null;
+  if ($('liveBtn')) {
+    $('liveBtn').onclick = () => {
+      setFilesPageOpen(false);
+      if ($('rightPanel').classList.contains('collapsed')) $('toggleRight').onclick();
+      [...$('tabs').children].at(-1).onclick();
+    };
   }
 
   const group = $('group'),
@@ -1902,6 +1937,7 @@ async function main() {
   $('enabled').onchange = () => {
     dyn.reset();
     motion = dyn.positions();
+    live?.setPhysics($('enabled').checked);
     syncTopQuickToggles();
     refreshPhysics();
   };
@@ -2383,6 +2419,7 @@ async function main() {
 
   function persistEdits() {
     saved = edits.save(activeCharId, state, persistentStorage || isBuiltInCharacter(activeCharId));
+    live?.changed('settings');
     syncHistory();
   }
 
@@ -2419,7 +2456,8 @@ async function main() {
   }
 
   function setAlignment(enabled) {
-    if (enabled && (camStream || camOpening)) changeMode('manual');
+    // On air the camera still moves the outputs.
+    if (enabled && !live?.isActive && (camStream || camOpening)) changeMode('manual');
     if (layerDrag) endLayerDrag(true);
     aligning = enabled;
     $('layerOriginal').checked = false;
@@ -2693,49 +2731,6 @@ async function main() {
     }
   }
 
-  async function decodeImageUrl(url) {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return img;
-  }
-
-  // Parts without artwork become transparent tiles, so no control, backup or
-  // export can bring the built-in artwork into a custom character.
-  async function buildCharacterAssets(overrides) {
-    const nextParts = builtInParts.map((p) => ({ ...p }));
-    const nextTextures = overrides ? {} : { ...builtInTextures };
-    if (overrides && typeof overrides === 'object') {
-      const byIdLocal = new Map(nextParts.map((p) => [p.id, p]));
-      const isFallback = fallbackDetector(builtInParts,
-        Object.entries(overrides).map(([id, data]) => ({ id, url: data?.url })));
-      await Promise.all(
-        Object.entries(overrides).map(async ([id, data]) => {
-          const target = byIdLocal.get(id);
-          if (!target || !data?.url || isFallback(id, data.url)) return;
-          target.x = data.x;
-          target.y = data.y;
-          target.width = data.width;
-          target.height = data.height;
-          target.url = data.url;
-          const image = await decodeImageUrl(data.url);
-          if (image.width !== data.width || image.height !== data.height) throw Error(tr('edit.invalid'));
-          nextTextures[id] = image;
-        }),
-      );
-    }
-    if (overrides) {
-      for (const p of nextParts) {
-        if (nextTextures[p.id]) continue;
-        const blank = makeCanvas(p.width, p.height);
-        p.missing = true;
-        p.url = blank.toDataURL('image/png');
-        nextTextures[p.id] = blank;
-      }
-    }
-    return { parts: nextParts, textures: nextTextures };
-  }
-
   function syncActiveCharLabels() {
     const name = getActiveCharName();
     if ($('activeCharPill')) $('activeCharPill').textContent = name;
@@ -2781,6 +2776,7 @@ async function main() {
       if (persistentStorage) localStorage.setItem(ACTIVE_CHAR_KEY, activeCharId);
     } catch {}
     render = createRenderer(doc, textures, makeCanvas);
+    live?.changed('character');
     syncActiveCharLabels();
     syncEdits();
     renderCharacterGrid();
@@ -3178,7 +3174,7 @@ async function main() {
       const original = $('layerOriginal').checked;
       layerStage.draw(context, original ? {} : state.layers, original ? null : part.value, 1, false, original ? null : state.layerOrder);
     } else {
-      render(context, pose, motion, state.layers, state.rig, {}, state.warps, state.layerOrder);
+      render(context, stagePose(), motion, state.layers, state.rig, {}, state.warps, state.layerOrder);
     }
     canvas.toBlob((blob) => download(blob, fileName));
   }
@@ -3258,21 +3254,8 @@ async function main() {
       screen.width = w;
       screen.height = h;
     }
-    const [width, height, originY = 0] = [
-      [1260, 2336],
-      [1260, 1370],
-      [620, 665],
-      [252, 200, 117],
-    ][view];
     const top = screen.clientWidth < 640 ? 50 * ratio : 12 * ratio;
-    const baseScale = Math.min(w / width, (h - top) / height);
-    const cameraPose = aligning ? neutral : pose;
-    const scale = baseScale * (1 + clamp(cameraPose.bodyZ ?? 0, -1, 1) * 0.16);
-    const tx = w / 2 + clamp(cameraPose.bodyX ?? 0, -1, 1) * 140 * baseScale;
-    const ty =
-      top +
-      (view === 0 || view === 3 ? (h - top - scale * height) / 2 : 0) -
-      clamp(cameraPose.bodyY ?? 0, -1, 1) * 75 * baseScale;
+    const { scale, tx, ty, originY } = stageCamera(view, w, h, aligning ? neutral : stagePose(), top);
     lastCamera = { ratio, scale, tx, ty, originY };
     c.clearRect(0, 0, w, h);
     c.save();
@@ -3288,7 +3271,7 @@ async function main() {
     }
     const result = render(
       c,
-      pose,
+      stagePose(),
       motion,
       state.layers,
       state.rig,
@@ -3317,28 +3300,30 @@ async function main() {
   }
 
   function frame(now) {
-    const elapsed = last === null ? 0 : (now - last) / 1000;
-    const realDt = Math.min(elapsed, 0.1);
-    const dt = realDt * speed;
-    idleTime = idleTime === null ? now * 0.001 : idleTime + elapsed * speed;
-    last = now;
-    if (aligning) {
-      if (dirty) draw();
-      dirty = false;
-      requestAnimationFrame(frame);
-      return;
-    }
+    requestAnimationFrame(frame);
+    framedAt = now;
+    const hasMoved = advance(now);
+    if (!aligning) return showPose(now, hasMoved);
+    if (dirty) draw();
+    dirty = false;
+  }
+
+  function countFrame(elapsed) {
     // Measure actual intervals, independent of animation clamping and speed.
     if (elapsed > 0) {
       fpsFrames++;
       fpsTimer += elapsed;
     }
-    if (fpsTimer >= 0.5) {
-      if ($('fpsBadge'))
-        $('fpsBadge').textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
-      fpsFrames = 0;
-      fpsTimer = 0;
-    }
+    if (fpsTimer < 0.5) return;
+    if ($('fpsBadge'))
+      $('fpsBadge').textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
+    fpsFrames = 0;
+    fpsTimer = 0;
+  }
+
+  // Moves the pose by the mode that is on. Returns whether anything moved it.
+  function movePose(now, realDt) {
+    const dt = realDt * speed;
     if (mode === 'idle') {
       const target = idlePose(idleTime);
       const blend = Math.min(1, dt * 6);
@@ -3346,7 +3331,6 @@ async function main() {
         if (k === 'blink' || k === 'breath') pose[k] = target[k];
         else pose[k] = (pose[k] ?? 0) + (target[k] - (pose[k] ?? 0)) * blend;
       }
-      syncPose();
     } else if (mode === 'play') {
       t += dt;
       if (t >= preview.duration) {
@@ -3354,7 +3338,6 @@ async function main() {
         looped = true;
       }
       pose = preview.sample(t);
-      syncPose();
     } else if (mode === 'mouse') {
       const mx = mouseIn ? mouseX : 0;
       const my = mouseIn ? mouseY : 0;
@@ -3365,7 +3348,6 @@ async function main() {
       pose.gaze += (mx - pose.gaze) * Math.min(1, dt * 12);
       pose.gazeY += (-my - (pose.gazeY ?? 0)) * Math.min(1, dt * 12);
       pose.breath = (Math.sin(idleTime * 2) + 1) * 0.5;
-      syncPose();
     } else if (mode === 'camera') {
       updateCameraTracking(now);
       const tSec = now * 0.001;
@@ -3379,43 +3361,73 @@ async function main() {
       pose.breath = camIdleActive
         ? idlePose(tSec).breath
         : (Math.sin(now * 0.002) + 1) * 0.5;
-      syncPose();
     }
-    if (micActive) {
-      updateMicLipSync(realDt);
-      if (mode === 'camera') {
-        if (micOpen > pose.open) pose.open = micOpen;
-        if (micOpen > 0.12 && micOpen >= (camTarget.open ?? 0) * 0.85) {
-          pose.round = clamp(Math.max(pose.round, micRound), 0, 1);
-          pose.mouthW = clamp((pose.mouthW ?? 0) + micWidth * 0.55, -1, 1);
-        }
-      } else if (mode === 'play') {
-        pose.open = clamp(Math.max(pose.open, micOpen), 0, 1);
-        if (micOpen > 0.12) pose.round = clamp(Math.max(pose.round, micRound), 0, 1);
-      } else {
-        pose.open = micOpen;
-        pose.round = micRound;
-        pose.mouthW = micWidth;
+    if (micActive) speak(realDt);
+    return micActive || !['manual', 'paused'].includes(mode);
+  }
+
+  function speak(realDt) {
+    updateMicLipSync(realDt);
+    if (mode === 'camera') {
+      if (micOpen > pose.open) pose.open = micOpen;
+      if (micOpen > 0.12 && micOpen >= (camTarget.open ?? 0) * 0.85) {
+        pose.round = clamp(Math.max(pose.round, micRound), 0, 1);
+        pose.mouthW = clamp((pose.mouthW ?? 0) + micWidth * 0.55, -1, 1);
       }
-      syncPose();
-      invalidate();
+    } else if (mode === 'play') {
+      pose.open = clamp(Math.max(pose.open, micOpen), 0, 1);
+      if (micOpen > 0.12) pose.round = clamp(Math.max(pose.round, micRound), 0, 1);
+    } else {
+      pose.open = micOpen;
+      pose.round = micRound;
+      pose.mouthW = micWidth;
     }
+    invalidate();
+  }
+
+  // The preview is only for the streamer. In low load it follows now and then,
+  // and what it leaves out is made up for by the next picture.
+  function showPose(now, hasMoved) {
+    if (live?.isLow && now - shownAt < LOW_PREVIEW_GAP) return;
+    shownAt = now;
+    const passed = skipped;
+    skipped = 0;
+    countFrame(passed);
+    if (hasMoved) syncPose();
     if (mode !== 'paused') {
       if (!timelinePose) {
         // A suspended tab must reset springs even during slow playback.
-        const physicsDt = elapsed > 0.25 ? elapsed : elapsed * speed;
+        const physicsDt = passed > 0.25 ? passed : passed * speed;
         motion = $('enabled').checked
-          ? dyn.step(pose, state.groups, physicsDt, true, state.wind)
+          ? dyn.step(stagePose(), state.groups, physicsDt, true, state.wind)
           : still;
       }
       invalidate();
     }
-    if (dirty) {
-      sampleTimelineMotion();
-      draw();
-      dirty = false;
-    }
-    requestAnimationFrame(frame);
+    if (overlaid) invalidate();
+    if (!dirty) return;
+    sampleTimelineMotion();
+    draw();
+    dirty = false;
+  }
+
+  // Moves the pose on and tells the outputs, with or without a picture of it
+  // here. Returns whether the sliders have to follow.
+  function advance(now) {
+    const elapsed = last === null ? 0 : Math.max(0, now - last) / 1000;
+    idleTime = idleTime === null ? now * 0.001 : idleTime + elapsed * speed;
+    last = last === null ? now : Math.max(last, now);
+    if (aligning && !live?.isActive) return false;
+    if (!aligning) skipped += elapsed;
+    const realDt = Math.min(elapsed, 0.1);
+    const hasMoved = movePose(now, realDt);
+    const covered = performer.step(realDt, pose);
+    // One more picture without the overlay follows its last one.
+    if (overlaid && !performer.active) invalidate();
+    overlaid = performer.active ? covered : null;
+    live?.follow();
+    live?.pose(pose, now);
+    return hasMoved;
   }
 
   function applyLanguage() {
@@ -3459,6 +3471,7 @@ async function main() {
     syncPose();
     updateModeStatus();
     renderCharacterGrid();
+    live?.translate();
   }
   if ($('langSelect')) {
     $('langSelect').onchange = () => {

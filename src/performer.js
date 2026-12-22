@@ -1,0 +1,170 @@
+import { clipFor } from './clips.js';
+import { EXPRESSIONS } from './expressions.js';
+import { NO_EXPRESSION, clampPose } from './live-protocol.js';
+import { neutral } from './motion.js';
+
+// Seconds for a change of expression, action or source to settle.
+const SETTLE = 0.28;
+// The mouth belongs to speech until it has been quiet for this long.
+const SPEECH_LEVEL = 0.06;
+const SPEECH_HOLD = 0.4;
+const SPEECH_FADE = 0.12;
+// Hides the steps between values that arrive less often than frames.
+const OUTSIDE_FOLLOW = 0.03;
+
+const HEAD = ['yaw', 'pitch', 'roll'];
+const PLACE = ['bodyX', 'bodyY', 'bodyZ'];
+const MOUTH = ['open', 'round', 'mouthForm', 'mouthW', 'mouthX'];
+const BROWS = ['brow', 'browR', 'browL'];
+// Natural blinks go on under these, so the larger value wins.
+const ADDED = ['blink', 'wink', 'winkL', 'eyeWide', 'cheekPuff', 'blush'];
+// This picks one of two drawings and has no values in between.
+const SWITCHED = 'happyEye';
+const EASED = Object.keys(neutral).filter((key) => key !== SWITCHED);
+
+const smooth = (x) => x * x * (3 - 2 * x);
+
+// Puts expressions, actions and outside values on top of a moving pose. Both
+// the editor and the output page run one, so a command looks the same in each.
+export class Performer {
+  constructor() {
+    this.tracks = undefined;
+    this.time = 0;
+    this.face = null;
+    this.clip = null;
+    this.outside = new Map();
+    this.speech = 0;
+    this.spokeAt = -Infinity;
+    this.last = null;
+    this.offset = null;
+    this.settling = SETTLE;
+    this.changed = false;
+  }
+  get expressionName() {
+    return this.face?.name ?? null;
+  }
+  get actionName() {
+    return this.clip?.name ?? null;
+  }
+  // Whether something lies over the pose.
+  get covers() {
+    return !!this.face || !!this.clip || this.outside.size > 0;
+  }
+  // Also counts the moment in which a change settles.
+  get active() {
+    return this.covers || this.changed || this.settling < SETTLE;
+  }
+
+  // The commands that bring another performer to the same state. What ends by
+  // itself in a moment is left out.
+  get state() {
+    const { face, clip } = this,
+      commands = [];
+    if (face) {
+      const seconds = face.until - this.time;
+      commands.push({ type: 'expression', name: face.name, ...(seconds < Infinity && { seconds }) });
+    }
+    if (clip?.loop) commands.push({ type: 'action', name: clip.name, loop: true });
+    return commands;
+  }
+
+  // The pose underneath is about to come from somewhere else.
+  cut() {
+    this.changed = true;
+  }
+  expression(name, { toggle = false, seconds } = {}) {
+    const clear = !name || name === NO_EXPRESSION || (toggle && name === this.expressionName);
+    if (!clear && !Object.hasOwn(EXPRESSIONS, name)) return false;
+    this.face = clear ? null : { name, until: seconds ? this.time + seconds : Infinity };
+    this.cut();
+    return true;
+  }
+  action(name, { loop = false } = {}) {
+    const clip = clipFor(name, this.tracks, loop);
+    if (!clip) return false;
+    this.clip = { ...clip, name, loop, start: this.time };
+    this.cut();
+    return true;
+  }
+  params(values, seconds = 1) {
+    // Programs send these many times a second. Only the first one is a change.
+    for (const [key, value] of Object.entries(values)) {
+      const known = this.outside.get(key);
+      if (!known) this.cut();
+      this.outside.set(key, { value, shown: known?.shown ?? value, until: this.time + seconds });
+    }
+  }
+  stop() {
+    this.face = null;
+    this.clip = null;
+    this.outside.clear();
+    this.cut();
+  }
+
+  step(dt, base) {
+    this.time += dt;
+    this.expire();
+    const target = this.compose(base, dt);
+    if (this.changed && this.last) {
+      this.offset = Object.fromEntries(EASED.map((key) => [key, this.last[key] - target[key]]));
+      this.settling = 0;
+    }
+    this.changed = false;
+    let pose = target;
+    if (this.settling < SETTLE) {
+      this.settling += dt;
+      const left = 1 - smooth(Math.min(1, this.settling / SETTLE));
+      pose = { ...target };
+      for (const key of EASED) pose[key] += this.offset[key] * left;
+      // The eyes are still opening. Changing the drawing now would show.
+      if (left > 0) pose[SWITCHED] = Math.max(target[SWITCHED], this.last[SWITCHED]);
+    }
+    this.last = pose;
+    return pose;
+  }
+
+  expire() {
+    if (this.face && this.time >= this.face.until) this.expression(null);
+    const { clip } = this;
+    if (clip && !clip.loop && this.time - clip.start >= clip.duration) {
+      this.clip = null;
+      this.cut();
+    }
+    for (const [key, { until }] of this.outside)
+      if (this.time >= until) {
+        this.outside.delete(key);
+        this.cut();
+      }
+  }
+
+  compose(base, dt) {
+    if (base.open > SPEECH_LEVEL) this.spokeAt = this.time;
+    const speaking = this.time - this.spokeAt < SPEECH_HOLD ? 1 : 0;
+    this.speech += (speaking - this.speech) * (1 - Math.exp(-dt / SPEECH_FADE));
+    if (!this.covers) return { ...base };
+
+    const pose = { ...base };
+    if (this.clip) {
+      const { sample, duration, start } = this.clip;
+      Object.assign(pose, sample((this.time - start) % duration));
+      for (const key of PLACE) pose[key] = base[key];
+    }
+    if (this.face) this.applyFace(pose, EXPRESSIONS[this.face.name]);
+    if (this.face || this.clip)
+      for (const key of MOUTH) pose[key] += (base[key] - pose[key]) * this.speech;
+    const follow = 1 - Math.exp(-dt / OUTSIDE_FOLLOW);
+    for (const [key, item] of this.outside) {
+      item.shown += (item.value - item.shown) * follow;
+      pose[key] = item.shown;
+    }
+    return clampPose(pose);
+  }
+
+  applyFace(pose, face) {
+    for (const key of HEAD) pose[key] += face[key] ?? 0;
+    for (const key of ADDED) pose[key] = Math.max(pose[key], face[key] ?? 0);
+    for (const key of [...BROWS, ...MOUTH]) pose[key] = face[key] ?? 0;
+    pose.gaze = face.gaze ?? pose.gaze;
+    pose[SWITCHED] = face[SWITCHED] ?? pose[SWITCHED];
+  }
+}

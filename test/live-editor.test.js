@@ -1,0 +1,295 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCanvas } from '@napi-rs/canvas';
+import { createAssembler } from '../src/live-protocol.js';
+import { listeners, openEditor } from './open-editor.js';
+import { until } from './until.js';
+
+const PAGE = 'https://example.com/mochi/';
+
+const picture = createCanvas(8, 8);
+picture.getContext('2d').fillRect(2, 2, 4, 4);
+
+// The part of OBS that the editor talks to.
+function createObs() {
+  const received = [],
+    sources = {};
+  const answers = {
+    GetInputList: () => ({ inputs: Object.keys(sources).map((inputName) => ({ inputName })) }),
+    GetInputSettings: ({ inputName }) => ({ inputSettings: { url: sources[inputName] } }),
+    GetSourceActive: () => ({ videoShowing: true }),
+    GetSourceScreenshot: () => ({ imageData: picture.toDataURL('image/png') }),
+    GetCurrentProgramScene: () => ({ sceneName: 'Main' }),
+    GetVideoSettings: () => ({ baseWidth: 1920, baseHeight: 1080 }),
+    CreateInput({ inputName, inputSettings }) {
+      sources[inputName] = inputSettings.url;
+      return { sceneItemId: 1 };
+    },
+    CallVendorRequest: ({ requestData }) => void received.push(requestData.event_data),
+  };
+  class WebSocket {
+    constructor(url) {
+      obs.url = url;
+      queueMicrotask(() => this.say(0, {}));
+    }
+    say(op, d) {
+      this.onmessage({ data: JSON.stringify({ op, d }) });
+    }
+    send(text) {
+      const { op, d } = JSON.parse(text);
+      queueMicrotask(() => {
+        if (op === 1) return this.say(2, {});
+        const responseData = answers[d.requestType]?.(d.requestData ?? {});
+        this.say(7, { requestId: d.requestId, requestStatus: { result: true }, responseData });
+      });
+    }
+    close() {}
+  }
+  const obs = {
+    WebSocket,
+    received,
+    sources,
+    of: (type) => received.filter((message) => message.type === type),
+    documents() {
+      const assemble = createAssembler();
+      return obs.of('part').map(assemble).filter(Boolean).map((text) => JSON.parse(text));
+    },
+  };
+  return obs;
+}
+
+// The editor, connected to that OBS. Frames and ticks only come when a test
+// asks for them, and so does the time.
+async function openLive() {
+  const obs = createObs(),
+    page = {},
+    saved = {};
+  let now = 0,
+    tick;
+  const timers = {
+    setTimeout: (fn, ms) => setTimeout(fn, ms).unref(),
+    setInterval: (fn, ms) => setInterval(fn, ms).unref(),
+    clearTimeout,
+    clearInterval,
+  };
+  const window = {
+    ...listeners(page),
+    ...timers,
+    location: new URL(PAGE),
+    localStorage: { getItem: (key) => saved[key] ?? null, setItem: (key, text) => (saved[key] = text) },
+  };
+  class Worker {
+    constructor() {
+      tick = () => this.onmessage({});
+    }
+    postMessage() {}
+  }
+  const camera = { stopped: false, stop: () => (camera.stopped = true) };
+  const mediaDevices = { getUserMedia: async () => ({ getTracks: () => [camera] }) };
+  const editor = await openEditor({
+    ...timers,
+    window,
+    navigator: { mediaDevices },
+    Worker,
+    WebSocket: obs.WebSocket,
+    URL: Object.assign(class extends URL {}, { createObjectURL: (blob) => blob }),
+    performance: { now: () => now },
+  });
+  const { elements } = editor;
+  elements.camVideo = Object.assign(createCanvas(320, 240), { play: async () => {} });
+  elements.camOverlay = createCanvas(320, 240);
+  // A stage without a size takes no time to draw. Asking for it is what counts.
+  const { screen } = elements;
+  let size = 0,
+    drawn = 0;
+  Object.defineProperty(screen, 'clientHeight', { get: () => (drawn++, size) });
+
+  async function frame(ms = 16) {
+    editor.tick((now += ms));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await frame();
+  elements.obsAddress.value = 'localhost';
+  elements.obsForm.onsubmit({ preventDefault() {} });
+  await until(() => elements.obsMessage.textContent && obs.documents().length);
+  return {
+    ...editor, obs, page, saved, frame, camera,
+    drawn: () => drawn,
+    async picture() {
+      size = 640;
+      await frame(0);
+      size = 0;
+      return screen.toBuffer('image/png');
+    },
+    // The browser gives no frames to a window that is covered.
+    async cover(ms) {
+      now += ms;
+      tick();
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+  };
+}
+
+test('Connecting puts the character into OBS, and every frame moves it', async () => {
+  const { elements: e, obs, saved, frame } = await openLive();
+  assert.equal(obs.url, 'ws://localhost:4455');
+  assert.equal(e.obsStateText.textContent, '接続済み');
+  assert.match(e.obsMessage.textContent, /まだありません/);
+  assert.equal(obs.documents()[0].character, 'aiko');
+  assert.doesNotMatch(JSON.stringify(saved), /password/i);
+
+  e.obsAdd.onclick();
+  await until(() => /表示されています/.test(e.obsMessage.textContent));
+  assert.deepEqual(obs.sources, { 'Mochi Live2D': PAGE + '?mochi-output' });
+  assert.equal(e.obsPicture.src, picture.toDataURL('image/png'));
+
+  e.modeManual.onclick();
+  const yaw = e.poses.children[0].children[1];
+  yaw.value = 17;
+  yaw.oninput();
+  await frame();
+  await frame();
+  assert.equal(obs.of('pose').at(-1).pose.yaw, 17);
+});
+
+test('Edits follow, and switching the physics off counts at once', async () => {
+  const { elements: e, obs } = await openLive();
+  const strength = e.params.children[0].children[1];
+  strength.value = 1.7;
+  strength.oninput();
+  e.enabled.checked = false;
+  e.enabled.onchange();
+  await until(() => obs.of('options').at(-1).physics === false);
+  await until(() => obs.documents().at(-1).settings.groups[e.group.value][0] === 1.7);
+});
+
+test('A face goes on top of the mouse and the camera instead of ending them', async () => {
+  const { elements: e, obs, page, frame, picture, camera } = await openLive();
+  e.stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 640 });
+  e.modeMouse.onclick();
+  page.mousemove({ clientX: 640, clientY: 320 });
+  for (let i = 0; i < 60; i++) await frame();
+  const calm = await picture();
+  const status = e.status.textContent;
+  const angry = e.exprBar.children.find(({ dataset }) => dataset.expr === 'angry');
+  angry.onclick();
+  for (let i = 0; i < 30; i++) await frame();
+  assert.deepEqual(obs.of('expression'), [{ type: 'expression', name: 'angry' }]);
+  assert.equal(e.status.textContent, status);
+  assert.ok(obs.of('pose').at(-1).pose.yaw > 20, 'the head still follows the mouse');
+  assert.ok(!calm.equals(await picture()));
+  angry.onclick();
+  await frame();
+  assert.equal(obs.of('expression').at(-1).name, 'none');
+
+  await e.modeCamera.onclick();
+  angry.onclick();
+  await frame();
+  assert.deepEqual([camera.stopped, e.camBox.hidden], [false, false]);
+  assert.equal(obs.of('expression').at(-1).name, 'angry');
+  angry.onclick();
+  await frame();
+
+  // Elsewhere the same button sets the sliders, as it always did.
+  e.modeIdle.onclick();
+  angry.onclick();
+  assert.match(e.status.textContent, /手動操作/);
+  assert.equal(obs.of('expression').length, 4);
+});
+
+test('The button of a face is lit while that face is on', async () => {
+  const { elements: e } = await openLive();
+  const lit = () =>
+    e.exprBar.children.filter(({ classList }) => classList.contains('on')).map(({ dataset }) => dataset.expr);
+  const angry = e.exprBar.children.find(({ dataset }) => dataset.expr === 'angry');
+  const smile = e.liveExpressions.children.find(({ dataset }) => dataset.name === 'smile');
+  e.modeManual.onclick();
+  angry.onclick();
+  assert.deepEqual(lit(), ['angry']);
+  e.modeMouse.onclick();
+  assert.deepEqual(lit(), [], 'the mouse has taken over');
+  angry.onclick();
+  assert.deepEqual(lit(), ['angry']);
+  e.modeManual.onclick();
+  assert.deepEqual(lit(), []);
+  smile.onclick();
+  assert.deepEqual(lit(), [], 'here the button would set the sliders');
+  e.modeMouse.onclick();
+  assert.deepEqual(lit(), ['smile']);
+});
+
+test('An overlay ends when the streamer takes over by hand', async () => {
+  const { elements: e, obs, frame } = await openLive();
+  const angry = e.exprBar.children.find(({ dataset }) => dataset.expr === 'angry');
+  const [yaw] = e.poses.children.map((row) => row.children[1]);
+  const takeOver = {
+    manual: () => e.modeManual.onclick(),
+    reset: () => e.rest.onclick(),
+    slider: () => yaw.oninput(),
+    face: () => (e.modeManual.onclick(), angry.onclick()),
+  };
+  for (const [name, act] of Object.entries(takeOver)) {
+    e.modeMouse.onclick();
+    angry.onclick();
+    await frame();
+    const before = obs.of('stop').length;
+    act();
+    await frame();
+    assert.equal(obs.of('stop').length, before + 1, name);
+  }
+  // Nothing lies over the pose now, and OBS may show a face of its own.
+  const before = obs.of('stop').length;
+  e.modeIdle.onclick();
+  assert.equal(obs.of('stop').length, before);
+  // From the mouse to the camera and back it stays.
+  e.modeMouse.onclick();
+  angry.onclick();
+  await e.modeCamera.onclick();
+  e.modeMouse.onclick();
+  assert.equal(obs.of('stop').length, before);
+});
+
+test('The character on air keeps following while layers are aligned', async () => {
+  const { elements: e, obs, frame, camera } = await openLive();
+  await e.modeCamera.onclick();
+  const layers = e.tabs.children.find(({ dataset }) => dataset.tab === 'layer');
+  layers.onclick();
+  const before = obs.of('pose').length;
+  for (let i = 0; i < 90; i++) await frame();
+  assert.ok(obs.of('pose').length > before + 1);
+  assert.equal(camera.stopped, false);
+
+  // Without an output the front view needs no camera.
+  e.obsLeave.onclick();
+  layers.onclick();
+  assert.equal(camera.stopped, true);
+});
+
+test('Low load rests the preview but not the output', async () => {
+  const { elements: e, obs, frame, drawn } = await openLive();
+  const run = async () => {
+    const before = [drawn(), obs.of('pose').length];
+    for (let i = 0; i < 60; i++) await frame(1000 / 60);
+    return [drawn() - before[0], obs.of('pose').length - before[1]];
+  };
+  const [allPictures] = await run();
+  assert.equal(allPictures, 60);
+  e.liveLow.checked = true;
+  e.liveLow.onchange();
+  const [pictures, poses] = await run();
+  assert.ok(pictures >= 8 && pictures <= 11, `${pictures} pictures`);
+  assert.ok(poses >= 28 && poses <= 31, `${poses} poses`);
+});
+
+test('A covered window still moves the output and draws nothing', async () => {
+  const { obs, frame, cover, drawn } = await openLive();
+  await frame();
+  const [pictures, poses] = [drawn(), obs.of('pose').length];
+  await cover(50);
+  assert.equal(obs.of('pose').length, poses, 'frames are not missing yet');
+  for (let i = 0; i < 30; i++) await cover(60);
+  assert.equal(obs.of('pose').length, poses + 30);
+  assert.equal(drawn(), pictures);
+  await frame();
+  assert.equal(drawn(), pictures + 1);
+});

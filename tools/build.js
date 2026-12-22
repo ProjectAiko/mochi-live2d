@@ -144,7 +144,7 @@ const bundle = await build({
   minify: true,
   platform: 'browser',
 });
-const css = await readFile('src/theme.css', 'utf8');
+const css = (await readFile('src/theme.css', 'utf8')) + (await readFile('src/live.css', 'utf8'));
 const html = (await readFile('src/index.html', 'utf8'))
   .replace('/*STYLE*/', () => css)
   .replace('/*PROGRAM*/', () => bundle.outputFiles[0].text)

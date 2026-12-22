@@ -24,7 +24,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
 </p>
 
-Nothing to install and no account needed. Version v0.6.0 was released on 2026-12-22. See the [changelog](../../CHANGELOG.md).
+Nothing to install and no account needed. The published release is v0.6.0 (2026-12-22). This checkout contains v0.7.0, which is still in development. See the [changelog](../../CHANGELOG.md).
 
 **To build it yourself**, you need Node.js 22 or newer:
 
@@ -48,6 +48,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **12 expressions and a 24-second demo.** Scrub through the demo and stop anywhere to check a movement.
 - **Keyframe timeline.** Add keys on 21 tracks to make a 10-second looping motion, then adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
+- **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
 ## Inspect physics
@@ -154,6 +155,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Imported artwork and edits | Stay in your browser's IndexedDB and localStorage |
 | Camera video | Analyzed in your browser. The editor does not upload it |
 | Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
+| Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
 When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. If you never turn it on, it contacts neither.
 
@@ -177,7 +179,7 @@ When you rename a layer, **keep the ID and separator at the start**. Import matc
 
 **Why won't the camera open?** Check that the address is HTTPS or localhost and that the browser is allowed to use the camera. If you opened `dist/index.html` directly, use `npx serve dist` instead.
 
-**Can I stream with OBS?** There is no dedicated output yet. It is planned for v0.8.
+**Can I stream with OBS?** Yes. The **Live** tab shows the character in OBS with a transparent background. See [Stream with OBS](./OBS.md).
 
 **Can I use Aiko as my VTuber avatar?** No. Her artwork is only for building, testing and trying this project. Characters you make with your own artwork do not have this limit.
 
@@ -193,14 +195,14 @@ npm test           # run the tests
 | `src/` | Editor |
 | `assets/mochi/` | Aiko's artwork and rig settings |
 | `prompts/` | Layer separation prompts |
-| `tools/` | Build and preview scripts |
+| `tools/` | Scripts for building, previews and controlling OBS |
 | `test/` | Tests |
 
 To deploy your own version, set **Settings → Pages → Source** to **GitHub Actions** in your repository. Every push to `main` then runs the tests and deploys through `.github/workflows/pages.yml`. The built files contain Aiko's artwork, so read the [license](#license) before you publish one.
 
 ## Roadmap
 
-Next is v0.7, with motion recording, custom expressions, and expanded face and body tracking. See the [full roadmap](./ROADMAP.md).
+The OBS integration of v0.7 is done. Next is v0.8, with motion recording, custom expressions, and expanded face and body tracking. See the [full roadmap](./ROADMAP.md).
 
 ## License
 

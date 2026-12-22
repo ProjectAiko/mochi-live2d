@@ -133,7 +133,7 @@ export function fallbackDetector(originals, parts) {
 }
 
 export function readProject(doc, raw) {
-  const project = JSON.parse(raw);
+  const project = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (
     project?.format !== 'mochi-character/1' ||
     !Array.isArray(project.parts) ||
@@ -166,7 +166,7 @@ export function readProject(doc, raw) {
     unmatched: [],
     state: {
       ...initialEdits(doc),
-      ...readSettings(doc, JSON.stringify(project.settings)),
+      ...readSettings(doc, project.settings),
     },
   };
 }

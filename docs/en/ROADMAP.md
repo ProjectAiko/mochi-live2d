@@ -20,17 +20,17 @@ Latest release [v0.6.0](./README.md) · 2026-12-22
 - [x] Keyframe timeline with interpolation curves and looping playback, saved in settings JSON and project backups
 - [x] Import/export of individual motions, for use on any character
 
-## v0.7 Motion Recording, Expressions & Tracking
+## v0.7 OBS Streaming Integration (In development)
+
+- [x] OBS browser source with a transparent background, and a separate output window for chroma key
+- [x] Hotkeys that work in every program, low-load mode, and WebSocket control
+
+## v0.8 Motion Recording, Expressions & Tracking
 
 - [ ] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [ ] Custom expression combinations, idle variations, and shortcut triggers
 - [ ] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
 - [ ] Linked head/shoulder/body motion, hand tracking, and latency/stability tuning
-
-## v0.8 OBS Streaming Integration
-
-- [ ] Standalone transparent output window and OBS browser source
-- [ ] Global shortcuts, low-overhead streaming mode, and WebSocket control
 
 ## v0.9 AI Voice & Interaction (Planned)
 
