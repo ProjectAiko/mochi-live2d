@@ -796,3 +796,137 @@ test('Curve presets and numeric edits preview, undo, copy and restore in setting
   assert.equal(e.curvePreset.value,'custom');
   assert.equal(+e.curveX1.value,0.15);
 });
+
+const openTab = (e, name) => e.tabs.children.find((b) => b.dataset.tab === name).onclick();
+
+test('Undo, settings and character changes keep the mode after a visit to the timeline', async () => {
+  const cameras = [];
+  const navigator = {
+    mediaDevices: {
+      async getUserMedia() {
+        const track = { stopped: false, stop() { this.stopped = true; } };
+        cameras.push(track);
+        return { getTracks: () => [track] };
+      },
+    },
+  };
+  const { elements: e, downloads, tick } = await openEditor({ navigator, performance });
+  e.camVideo.play = async () => {};
+  e.camOverlay = createCanvas(320, 240);
+  e.charGrid.replaceChildren = (...cards) => { e.charGrid.children = cards; };
+  const undoAnEdit = () => {
+    e.physicsPreset.value = 'soft';
+    e.physicsPreset.onchange();
+    e.editUndo.onclick();
+  };
+  tick(0);
+  openTab(e, 'animation');
+  // With a key, the timeline stays the current clip on every other tab.
+  e.keySet.onclick();
+  openTab(e, 'physics');
+  assert.equal(+e.seek.max, 10);
+  e.modeIdle.onclick();
+  undoAnEdit();
+  assert.match(e.status.textContent, /待機中/);
+  e.modeMouse.onclick();
+  const mouseStatus = e.status.textContent;
+  undoAnEdit();
+  assert.equal(e.status.textContent, mouseStatus);
+  await e.modeCamera.onclick();
+  undoAnEdit();
+  assert.equal(cameras[0].stopped, false);
+  assert.equal(e.camBox.hidden, false);
+
+  // Undoing a layer move must not leave the alignment view either.
+  openTab(e, 'layer');
+  const offset = e.offsets.children[0].children[1];
+  offset.value = 12;
+  offset.oninput();
+  e.editUndo.onclick();
+  assert.equal(+offset.value, 0);
+  assert.equal(e.alignmentOptions.hidden, false);
+
+  // Only a running idle motion moves the head between two frames.
+  openTab(e, 'animation');
+  openTab(e, 'pose');
+  e.modeIdle.onclick();
+  let now = 1000;
+  const assertIdle = () => {
+    const yaw = () => +e.poses.children[0].children[1].value;
+    tick((now += 100));
+    const before = yaw();
+    tick((now += 2000));
+    assert.notEqual(yaw(), before);
+  };
+  e.save.onclick();
+  await e.file.onchange({ target: { files: [downloads.pop()] } });
+  assertIdle();
+  e.backupProject.onclick();
+  const backup = Object.assign(downloads.pop(), { name: 'Copy.mochi.json' });
+  await e.projectFile.onchange({ target: { files: [backup] } });
+  assert.equal(e.charGrid.children.length, 2, e.filesFeedback.textContent);
+  assertIdle();
+});
+
+test('Play runs the demo again once the timeline is left without keys', async () => {
+  const { elements: e } = await openEditor();
+  openTab(e, 'animation');
+  assert.equal(+e.seek.max, 10);
+  openTab(e, 'pose');
+  e.play.onclick();
+  assert.equal(+e.seek.max, 24);
+  assert.match(e.status.textContent, /デモ再生/);
+
+  openTab(e, 'animation');
+  e.keyValue.value = 20;
+  e.keyValue.oninput();
+  e.keySet.onclick();
+  openTab(e, 'pose');
+  e.play.onclick();
+  assert.equal(+e.seek.max, 10);
+  assert.match(e.status.textContent, /キーフレーム/);
+  // Undoing the only key from another tab empties the timeline as well.
+  e.editUndo.onclick();
+  assert.equal(+e.seek.max, 24);
+  assert.match(e.status.textContent, /デモ再生/);
+});
+
+test('Trying a value on the timeline swings the hair, and undo drops it before any key', async () => {
+  const { elements: e, tick } = await openEditor();
+  const tryValue = (value) => {
+    e.keyValue.value = value;
+    e.keyValue.oninput();
+  };
+  // Above the shoulders only the hair can differ while the pose stays the same.
+  const head = () =>
+    Buffer.from(e.screen.getContext('2d').getImageData(0, 0, 640, 500).data);
+  e.views.children[2].onclick();
+  openTab(e, 'animation');
+  let now = 0;
+  tick(now);
+  const assertSwing = () => {
+    const swinging = head();
+    e.btnPhysics.onclick();
+    tick((now += 16));
+    assert.ok(!swinging.equals(head()));
+    e.btnPhysics.onclick();
+  };
+  tryValue(25);
+  for (let i = 0; i < 6; i++) tick((now += 16));
+  assertSwing();
+  for (let i = 1; i <= 8; i++) {
+    tryValue(25 - 5 * i);
+    tick((now += 16));
+  }
+  assertSwing();
+
+  e.keySet.onclick();
+  assert.equal(+e.keyValue.value, -15);
+  tryValue(10);
+  e.keyUndo.onclick();
+  assert.equal(+e.keyValue.value, -15);
+  assert.equal(e.keyRemove.disabled, false);
+  e.keyUndo.onclick();
+  assert.equal(+e.keyValue.value, 0);
+  assert.equal(e.keyRemove.disabled, true);
+});

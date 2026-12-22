@@ -273,6 +273,9 @@ async function main() {
     sample: seconds => sampleTracks(state.keyframes, seconds, neutral),
   };
   let preview = previews.demo;
+  let auditioning = false;
+  const hasKeys = () =>
+    Object.values(state.keyframes ?? {}).some((points) => points.length);
   function seekCustom(seconds) {
     preview = custom;
     jump(seconds, false);
@@ -286,17 +289,38 @@ async function main() {
     },
     seek: seekCustom,
     audition(key, value, seconds) {
-      seekCustom(seconds);
-      changeMode('manual');
+      if (!auditioning) {
+        // Seek only once. Seeking on every input would reset the springs and
+        // hold the hair still for the whole drag.
+        seekCustom(seconds);
+        changeMode('manual');
+        dyn.last = { ...pose };
+        auditioning = true;
+      }
       pose[key] = value;
       syncPose();
     },
     undo: moveHistory,
   });
   $('keyReturn').onclick = () => seekCustom(0);
+  // Follow keyframes that changed outside the timeline without changing the
+  // mode. Undoing a layer move must not stop the camera or the alignment view.
+  function syncTimeline(seconds = t) {
+    if (preview !== custom) return;
+    if (auditioning) return seekCustom(seconds);
+    if (activeTab !== 'animation' && !hasKeys()) {
+      // Play would run an empty clip from the other tabs.
+      preview = previews.demo;
+      seconds = 0;
+    }
+    t = seconds;
+    if (timelinePose) pose = preview.sample(t);
+    updateModeStatus();
+    syncPose();
+  }
   function restoreTimeline() {
     editor.reset();
-    if (preview === custom) seekCustom(0);
+    syncTimeline(0);
   }
   const invalidate = () => {
     dirty = true;
@@ -426,6 +450,7 @@ async function main() {
   }
 
   function changeMode(value) {
+    auditioning = false;
     if (aligning) setAlignment(false);
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
@@ -481,12 +506,14 @@ async function main() {
   for (const btn of $('tabs').children)
     btn.onclick = () => {
       activeTab = btn.dataset.tab;
+      auditioning = false;
       setAlignment(activeTab === 'layer');
       for (const b of $('tabs').children) {
         b.classList.toggle('on', b === btn);
         $(b.dataset.tab).hidden = b !== btn;
       }
       if (activeTab === 'animation') seekCustom(preview === custom ? t : 0);
+      else syncTimeline();
       if (activeTab === 'warp' && view !== 2 && view !== 3)
         $('views').children[2].onclick();
       invalidate();
@@ -2351,10 +2378,12 @@ async function main() {
 
   function moveHistory(direction) {
     if (layerDrag || warpDrag) return;
+    // A value being tried out is the latest change, so undo drops it first.
+    if (auditioning && direction < 0) return seekCustom(t);
     const next = history.move(direction);
     if (!next) return;
     state = next;
-    if (preview === custom) seekCustom(t);
+    syncTimeline();
     $('layerOriginal').checked = false;
     persistEdits();
     syncEdits();
