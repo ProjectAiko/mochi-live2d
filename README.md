@@ -24,7 +24,7 @@ Mochi Live2D Studio は、ブラウザで動く 2D キャラクターエディ�
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/%E3%83%96%E3%83%A9%E3%82%A6%E3%82%B6%E3%81%A7%E8%A9%A6%E3%81%99-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Mochi Live2D Studio をブラウザで試す"></a>
 </p>
 
-インストールも登録も不要です。公開版は v0.6.0（2026-12-22）、このソースコードは開発中の v0.7.0 です。更新内容は [CHANGELOG](./CHANGELOG.md) をご覧ください。
+インストールも登録も不要です。公開版は v0.6.0（2026-12-22）、このソースコードは公開準備中の v0.7.0 です。更新内容は [CHANGELOG](./CHANGELOG.md) をご覧ください。
 
 **手元でビルドする場合**は、Node.js 22 以上が必要です。
 
@@ -202,7 +202,7 @@ npm test           # テストを実行
 
 ## ロードマップ
 
-v0.7 の OBS 配信連携は完成しました。次の v0.8 では、モーションの記録と表情の組み合わせを追加し、顔と体のトラッキングも拡充します。詳しくは[開発ロードマップ](./ROADMAP.md)をご覧ください。
+次の v0.8 では、モーションの記録と表情の組み合わせを追加し、顔と体のトラッキングも拡充します。詳しくは[開発ロードマップ](./ROADMAP.md)をご覧ください。
 
 ## ライセンス
 
