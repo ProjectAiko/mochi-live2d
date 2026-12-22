@@ -211,8 +211,12 @@ export function importPsdLayers(arrayBuffer, doc, makeCanvas) {
   const wCtx = work.getContext('2d', { willReadFrequently: true });
   if (mismatch) {
     // Layers can reach past the PSD canvas. Keep those pixels out of the margins.
+    // The edges must be whole pixels: clearRect only fades a column that the clip
+    // covers in part, which would leave traces of one layer in the next.
+    const left = Math.ceil(dx);
+    const right = Math.floor(dx + psd.width * sx);
     wCtx.beginPath();
-    wCtx.rect(dx, 0, psd.width * sx, doc.h);
+    wCtx.rect(left, 0, right - left, doc.h);
     wCtx.clip();
   }
 

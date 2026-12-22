@@ -187,3 +187,34 @@ test('A PSD of the same shape keeps filling the canvas at any size', () => {
     assert.equal(mismatch, null);
   }
 });
+
+test('A narrow PSD leaves nothing of one layer behind in the next', () => {
+  initializeCanvas(makeCanvas);
+  const doc = {
+    w: 1750, h: 2336, splitX: 875,
+    parts: [{ id: 'back', label: '後ろ髪' }, { id: 'nose', label: '鼻' }, { id: 'tail', label: 'しっぽ' }],
+  };
+  const block = (width, height) => {
+    const canvas = makeCanvas(width, height);
+    canvas.getContext('2d').fillRect(0, 0, width, height);
+    return canvas;
+  };
+  // These shapes put the edges of the fitted canvas between two pixels.
+  for (const [width, height] of [[1024, 1536], [1080, 1920], [1000, 1777]]) {
+    const file = writePsd({
+      width, height,
+      children: [
+        { name: 'back', canvas: block(width, height) },
+        { name: 'nose', left: width / 2, top: height / 2, canvas: block(10, 10) },
+        { name: 'tail', canvas: makeCanvas(width, height) },
+      ],
+    });
+    const { updates } = importPsdLayers(file, doc, makeCanvas);
+    const nose = updates.find((p) => p.id === 'nose');
+    const shape = `${width} × ${height}: ${nose.x},${nose.y} ${nose.width} × ${nose.height}`;
+    assert.ok(nose.width < 30 && nose.height < 30, shape);
+    assert.ok(Math.abs(nose.x - doc.w / 2) < 14, shape);
+    // An empty layer must not count as artwork.
+    assert.deepEqual(updates.map((p) => p.id), ['back', 'nose']);
+  }
+});
