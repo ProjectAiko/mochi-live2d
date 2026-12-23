@@ -44,7 +44,7 @@ test('Parts are unique, calibrated and within the original canvas', () => {
   }
   assert.deepEqual(
     doc.parts.filter((p) => p.edited).map((p) => p.id),
-    ['back', 'tongue'],
+    ['back', 'armR', 'armL', 'body', 'tongue'],
   );
 });
 test('PSD has clipping bases, sleeves behind thighs and both eye colors', () => {

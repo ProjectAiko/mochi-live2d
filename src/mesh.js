@@ -30,6 +30,29 @@ export const area = ([x, y], [u, v], [a, b]) =>
 export function deform(grid, project) {
   return { ...grid, vertices: grid.uv.map(([x, y]) => project(x, y)) };
 }
+// Finds where a deformed grid shows a place. Beyond the edge of the grid,
+// its outermost cells go on.
+export function follow({ xs, ys }, vertices) {
+  const cell = (lines, v) => {
+    let i = 0;
+    while (i < lines.length - 2 && v >= lines[i + 1]) i++;
+    return i;
+  };
+  return (x, y) => {
+    const i = cell(xs, x),
+      j = cell(ys, y),
+      s = (x - xs[i]) / (xs[i + 1] - xs[i]),
+      t = (y - ys[j]) / (ys[j + 1] - ys[j]),
+      k = j * xs.length + i;
+    // Every cell consists of two triangles, see grid().
+    const a = vertices[k],
+      b = vertices[s >= t ? k + 1 : k + xs.length],
+      c = vertices[k + xs.length + 1],
+      m = Math.max(s, t),
+      n = Math.min(s, t);
+    return [a[0] + m * (b[0] - a[0]) + n * (c[0] - b[0]), a[1] + m * (b[1] - a[1]) + n * (c[1] - b[1])];
+  };
+}
 // Rasterize directly into a reusable RGBA buffer. Shared pixel centres are
 // overwritten, never alpha blended twice along triangle boundaries.
 export function rasterize(mesh, source, srcX, srcY, out, left, top) {

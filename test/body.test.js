@@ -78,15 +78,17 @@ test('A shrug lifts a shoulder with its arm, and neither the neck nor the other 
   }
 });
 
-test('The joint moves with a turning arm, so that the outline of the shoulder stays in one piece', () => {
-  for (const id of ['armR', 'armL']) {
-    const [x, y] = doc.pivots[id],
-      up = (degree) => skin({ [id]: degree }, x, y)[1] - point(bonesOf({ [id]: degree })[id], x, y)[1];
-    near(up(0), 0, 1e-9);
-    assert.ok(up(90) > 20 && up(90) < 35, `${id}: ${up(90)}`);
-    near(up(45), up(90) / 2, 1e-6);
-    near(up(-10), -up(90) / 9, 1e-6);
-  }
+test('The joint of an arm stays with the torso, however far the arm is raised', () => {
+  for (const id of ['armR', 'armL'])
+    for (const degree of [-10, 0, 45, 90])
+      for (const stance of [{}, { yaw: 30, lean: 10, breath: 1 }, { shrugR: 1, shrugL: 1 }]) {
+        const pose = { ...stance, [id]: degree },
+          joint = doc.pivots[id],
+          [x, y] = point(bonesOf(pose)[id], ...joint),
+          [u, v] = skin(pose, ...joint);
+        near(x, u, 1e-9, id);
+        near(y, v, 1e-9, id);
+      }
 });
 
 test('Hair swings after a lean as it does after a step to the side', () => {

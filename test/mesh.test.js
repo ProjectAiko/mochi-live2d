@@ -11,9 +11,10 @@ import {
   defaults,
   weights,
   solveBones,
+  layerMatrix,
   point,
 } from '../src/skeleton.js';
-import { area, grid, deform, rasterize, createPainter, beginWebGLFrame } from '../src/mesh.js';
+import { area, grid, deform, follow, rasterize, createPainter, beginWebGLFrame } from '../src/mesh.js';
 import { featureSurface } from '../src/head-shape.js';
 const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
 const motion = new Dynamics().positions();
@@ -120,6 +121,31 @@ test('Adjacent triangles share a continuous texture without doubled alpha', () =
   for (let y = 1; y < 13; y++)
     for (let x = 1; x < 13; x++)
       assert.equal(out.data[(15 * y + x) * 4 + 3], 166);
+});
+test('A place is found where the triangles of a deformed mesh show it, and beyond the edge as if they went on', () => {
+  const spec = { xs: [0, 10, 30], ys: [0, 20, 30] },
+    near = ([x, y], [u, v]) => assert.ok(Math.hypot(x - u, y - v) < 1e-9, `${[x, y]} instead of ${[u, v]}`);
+  const bent = deform(grid(spec), (x, y) => [x + 0.02 * x * y, y - 0.01 * x * x]),
+    at = follow(spec, bent.vertices);
+  for (const [i, place] of bent.uv.entries()) near(at(...place), bent.vertices[i]);
+  for (const [i, j, k] of bent.triangles) {
+    const mix = (from) => [0, 1].map((n) => 0.5 * from[i][n] + 0.3 * from[j][n] + 0.2 * from[k][n]);
+    near(at(...mix(bent.uv)), mix(bent.vertices));
+  }
+  const slanted = (x, y) => [3 + 2 * x - y, 5 + x + 4 * y],
+    beyond = follow(spec, deform(grid(spec), slanted).vertices);
+  for (const place of [[-7, 5], [45, 12], [12, -30], [40, 50], [-9, 60]]) near(beyond(...place), slanted(...place));
+});
+test('The settings of a layer turn and scale it around its own pivot, wherever they move it', () => {
+  const layer = { x: 100, y: 50, width: 200, height: 100 },
+    near = ([x, y], [u, v]) => assert.ok(Math.hypot(x - u, y - v) < 1e-9, `${[x, y]} instead of ${[u, v]}`);
+  for (const patch of [undefined, {}, { x: 0, y: 0, scale: 1, rotation: 0 }]) near(point(layerMatrix(layer, patch), 7, 9), [7, 9]);
+  const middle = layerMatrix(layer, { x: 10, y: -5, scale: 2, rotation: 90 });
+  near(point(middle, 200, 100), [210, 95]);
+  near(point(middle, 201, 100), [210, 97]);
+  const corner = layerMatrix(layer, { x: 10, y: -5, scale: 0.5, rotation: 180, pivotX: 0, pivotY: 1 });
+  near(point(corner, 100, 150), [110, 145]);
+  near(point(corner, 104, 150), [108, 145]);
 });
 test('Rig overrides round trip and invalid angles are rejected', () => {
   const data = {

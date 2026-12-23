@@ -60,6 +60,14 @@ function local([x, y], [angle = 0, dx = 0, dy = 0, sx = 1, sy = 1] = []) {
     d = cos * sy;
   return [a, b, c, d, x + dx - a * x - c * y, y + dy - b * x - d * y];
 }
+// The settings of a layer move its picture before any bone does.
+export function layerMatrix({ x, y, width, height }, patch) {
+  const scale = patch?.scale ?? 1;
+  return local(
+    [x + width * (patch?.pivotX ?? 0.5), y + height * (patch?.pivotY ?? 0.5)],
+    [(patch?.rotation ?? 0) * rad, patch?.x || 0, patch?.y || 0, scale, scale],
+  );
+}
 export function solveBones(skeleton, channels) {
   const matrices = {};
   for (const { id, parent, start } of skeleton) {
@@ -83,9 +91,6 @@ export function earMotion(motion, side, joint) {
 }
 // How many pixels a full shrug lifts a shoulder.
 const SHRUG = 28;
-// An arm that only turned would leave the outline of the shoulder. Its joint
-// makes up for it by this many pixels per degree.
-const RAISED = { armR: 0.3, armL: 0.35 };
 export function poseBones(doc, p, motion, rig = defaults) {
   const yaw = Math.sin(p.yaw * rad),
     pitch = Math.sin(p.pitch * rad),
@@ -139,10 +144,9 @@ export function poseBones(doc, p, motion, rig = defaults) {
     const [x, y] = doc.pivots[id];
     const arm = matrices[id];
     const [u, v] = point(arm, x, y);
-    const [tx, ty] = skinTorso(matrices, x, y, p, rig, key),
-      up = RAISED[id] * (p[id] ?? 0);
-    arm[4] += tx - u - matrices.chest[2] * up;
-    arm[5] += ty - v - matrices.chest[3] * up;
+    const [tx, ty] = skinTorso(matrices, x, y, p, rig, key);
+    arm[4] += tx - u;
+    arm[5] += ty - v;
   }
   return matrices;
 }

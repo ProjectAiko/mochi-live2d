@@ -167,7 +167,7 @@ test('All rendered surfaces including the lifted jaw keep winding in diagonal sp
           },
           { ...defaults, depth: 1.25, rear: 1.25 },
         );
-        assert.equal(Object.keys(meshes).length, pitch > 0 ? 16 : 15);
+        assert.equal(Object.keys(meshes).length, pitch > 0 ? 18 : 17);
         for (const [id, { uv, vertices: v, triangles }] of Object.entries(
           meshes,
         )) {

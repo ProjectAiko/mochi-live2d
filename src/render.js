@@ -8,8 +8,9 @@ import { createSurfaces } from './surfaces.js';
 import { createLayerBatch } from './layer-batch.js';
 import { hairSurface, featureSurface } from './head-shape.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
-import { defaults, point, poseBones, skinTorso } from './skeleton.js';
-import { grid, deform, createPainter, beginWebGLFrame } from './mesh.js';
+import { createArms } from './shoulder.js';
+import { defaults, layerMatrix, point, poseBones, skinTorso } from './skeleton.js';
+import { grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
 const rad = Math.PI / 180;
@@ -154,6 +155,7 @@ export function createRenderer(doc, textures, makeCanvas) {
       blendedBody.data[(y * body.width + x) * 4 + 3] *= t * t * (3 - 2 * t);
     }
   }
+  const arms = createArms(doc, textures, makeCanvas, skinSources.body);
   const faceLayers = [index.face, index.blush];
   let faceSheet, fc;
   function paintFace(layers, p, rig) {
@@ -434,6 +436,18 @@ export function createRenderer(doc, textures, makeCanvas) {
       c.restore();
     };
     const part = (id) => draw(c, id, layers);
+    const bendTorso = (key, patch) => {
+      const placed = layerMatrix(index[key], patch);
+      return deform(topology[key], (x, y) =>
+        skinTorso(matrices, ...point(placed, x, y), p, rig, turn, key === 'body' ? motion : null));
+    };
+    const body = bendTorso('body', layers.body);
+    const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(doc.meshes.body, vertices));
+    const drawArm = (id) => {
+      const drawStiff = (picture) => bone(id, () => draw(c, id, layers, 1, picture));
+      const mesh = arms[id](c, { bones: matrices, layers, onTorso, onBody, drawStiff });
+      if (mesh) meshes[id] = mesh;
+    };
     // The bone rotates around the crown. Only the free tip bends further.
     const ear = (id) => {
       const curve = earCurve(motion, id);
@@ -473,33 +487,7 @@ export function createRenderer(doc, textures, makeCanvas) {
       if (patch?.visible === false) return;
       const opacity = patch?.opacity ?? 1;
       if (opacity <= 0) return;
-      const scale = patch?.scale ?? 1;
-      const rotation = patch?.rotation ?? 0;
-      const ox = patch?.x || 0;
-      const oy = patch?.y || 0;
-      const pivotX = index[key].x + ox + index[key].width * (patch?.pivotX ?? 0.5);
-      const pivotY = index[key].y + oy + index[key].height * (patch?.pivotY ?? 0.5);
-      const cos = Math.cos(rotation * rad);
-      const sin = Math.sin(rotation * rad);
-      const mesh = deform(topology[key], (x, y) => {
-        let tx = x + ox,
-          ty = y + oy;
-        if (scale !== 1 || rotation !== 0) {
-          const dx = (tx - pivotX) * scale;
-          const dy = (ty - pivotY) * scale;
-          tx = pivotX + dx * cos - dy * sin;
-          ty = pivotY + dx * sin + dy * cos;
-        }
-        return skinTorso(
-          matrices,
-          tx,
-          ty,
-          p,
-          rig,
-          turn,
-          key === 'body' ? motion : null,
-        );
-      });
+      const mesh = key === 'body' ? body : bendTorso(key, patch);
       c.save();
       c.globalAlpha *= opacity;
       painters[key](
@@ -568,7 +556,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     const stages = [
       { id: 'tail', fn: () => flow(c, 'tail', motion.tail, layers, 1170, 2070) },
       { id: 'back', fn: () => hairPart(c, 'back') },
-      ...['armR', 'armL'].map((id) => ({ id, fn: () => bone(id, () => part(id)) })),
+      ...['armR', 'armL'].map((id) => ({ id, fn: () => drawArm(id) })),
       ...['thigh', 'calf', 'shoe'].flatMap((k) =>
         ['R', 'L'].map((s) => ({ id: k + s, fn: () => part(k + s) })),
       ),
@@ -611,6 +599,7 @@ export function createRenderer(doc, textures, makeCanvas) {
 }
 
 const meshGroups = {
+  body: ['armR', 'armL'],
   rear: ['back', 'midR', 'midL'],
   hair: ['bangs', 'sideR', 'sideL', 'flower'],
   eyes: ['eyeR', 'eyeL'],

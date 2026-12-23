@@ -12,6 +12,7 @@
 - エディターでもホットキーを使えるようになりました。英字か数字のキーで、表情、動作、出力画面を切り替えられます。
 - カメラが、いつもの表情を覚えるようになりました。「校正」を押し、表情をゆるめて口を閉じたまま約 2 秒待つと、次からはそのまま使えます。保存先はこのブラウザだけで、いつでも消せます。
 - カメラで体と腕も動かせるようになりました。カメラの設定で「体と腕」をオンにすると、キャラクターが上体を傾け、肩をすくめ、腕を上げ下げします。離れて座っていても顔を追跡できます。初回は約 9 MB をダウンロードします。ひじ、手首、指はまだ動きません。
+- 腕を上げると肩とわきが曲がり、腕は体につながったまま動きます。体に隠れていた腕の部分も描き足し、書き出す PSD に入れました。以前の PSD から作ったキャラクターも同じように曲がりますが、腕の下側に輪郭線は付きません。
 - 左右の目を別々に追跡します。まばたきでは両目が一緒に閉じ、ウインクでは片目だけがしっかり閉じます。ウインクはカメラの設定でオフにできます。
 - 話しているときの口が、あ・い・う・え・お の 5 つの形になりました。
 - 目、眉、口は、いつもの表情との違いで動くようになりました。目が細めの人でも、目が半分閉じたまま、眉が下がったままにはなりません。横を向いたときに、左右の眉の高さがずれることもなくなりました。
@@ -41,6 +42,7 @@
 - The editor now has hotkeys of its own. Switch expressions, motions and the output picture with a letter or a digit.
 - The camera now remembers your usual face. Select Zero, relax your face and keep your mouth closed for about two seconds, and it is ready for your next visit. It stays in your browser, and you can delete it at any time.
 - The camera can now move the body and arms as well. Turn on Body & Arms in the camera options, and the character leans, shrugs and raises its arms with you. It also finds your face when you sit further away. The first time downloads about 9 MB. Elbows, wrists and fingers do not move yet.
+- Raised arms bend at the shoulder and stay attached to the body. The parts of the arms that the body covered are painted in, and exported PSDs include them. Characters made from an older PSD bend too, but the underside of their arms has no outline.
 - Each eye is now tracked on its own. A blink closes both eyes together, and a wink closes one eye all the way. You can turn winks off in the camera options.
 - The mouth now takes five shapes while you talk, one for each Japanese vowel.
 - Eyes, eyebrows and mouth now move by how far they are from your usual face. If your eyes are narrow, the character no longer looks half asleep, and its eyebrows no longer droop. Turning your head no longer leaves one eyebrow higher than the other.
@@ -70,6 +72,7 @@
 - 編輯器裡也能用快捷鍵了。用英文字母或數字鍵切換表情、動作和輸出畫面。
 - 鏡頭會記住你平常的表情了。按「校正」，放鬆表情、閉上嘴巴約兩秒，下次開鏡頭就能直接使用。校正只存在這個瀏覽器，隨時可以刪除。
 - 鏡頭也能帶動身體和手臂了。在鏡頭設定勾選「身體和手臂」，角色會跟著你傾斜、聳肩、抬手，坐遠一點也追得到臉。第一次要下載約 9 MB。手肘、手腕和手指還不會動。
+- 抬手時，肩膀和腋下會跟著彎曲，手臂和身體連在一起。手臂被身體遮住的部分也補畫了，匯出的 PSD 會包含進去。用舊版 PSD 做的角色也會這樣彎曲，只是手臂下緣沒有描線。
 - 左右眼分開追蹤。眨眼時兩眼一起閉，眨單眼時只有那一隻會完全閉上；也可以在鏡頭設定關掉眨單眼。
 - 說話時的嘴形有 A、I、U、E、O 五種（日文的あいうえお）。
 - 眼睛、眉毛和嘴巴改成跟你平常的表情比較。眼睛比較小的人，角色不會再一直半閉著眼，眉毛也不會一直垂著。轉頭時，兩邊眉毛也不會再一高一低。
@@ -99,6 +102,7 @@
 - 编辑器里也能用快捷键了。用英文字母或数字键切换表情、动作和输出画面。
 - 镜头会记住你平常的表情了。点击“校正”，放松表情、闭上嘴巴约两秒，下次开镜头就能直接使用。校正只存在这个浏览器，随时可以删除。
 - 镜头也能带动身体和手臂了。在镜头设置勾选“身体和手臂”，角色会跟着你倾斜、耸肩、抬手，坐远一点也追得到脸。第一次要下载约 9 MB。手肘、手腕和手指还不会动。
+- 抬手时，肩膀和腋下会跟着弯曲，手臂和身体连在一起。手臂被身体遮住的部分也补画了，导出的 PSD 会包含进去。用旧版 PSD 做的角色也会这样弯曲，只是手臂下缘没有描线。
 - 左右眼分开追踪。眨眼时两眼一起闭，眨单眼时只有那一只会完全闭上；也可以在镜头设置关掉眨单眼。
 - 说话时的嘴形有 A、I、U、E、O 五种（日文的あいうえお）。
 - 眼睛、眉毛和嘴巴改成跟你平常的表情比较。眼睛比较小的人，角色不会再一直半闭着眼，眉毛也不会一直垂着。转头时，两边眉毛也不会再一高一低。
