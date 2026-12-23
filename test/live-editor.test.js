@@ -6,6 +6,7 @@ import { listeners, openEditor } from './open-editor.js';
 import { until } from './until.js';
 
 const PAGE = 'https://example.com/mochi/';
+const TextUrl = Object.assign(class extends URL {}, { createObjectURL: (blob) => blob });
 
 const picture = createCanvas(8, 8);
 picture.getContext('2d').fillRect(2, 2, 4, 4);
@@ -92,7 +93,7 @@ async function openLive() {
     navigator: { mediaDevices },
     Worker,
     WebSocket: obs.WebSocket,
-    URL: Object.assign(class extends URL {}, { createObjectURL: (blob) => blob }),
+    URL: TextUrl,
     performance: { now: () => now },
   });
   const { elements } = editor;
@@ -292,4 +293,21 @@ test('A covered window still moves the output and draws nothing', async () => {
   assert.equal(drawn(), pictures);
   await frame();
   assert.equal(drawn(), pictures + 1);
+});
+
+test('The editor also starts where the browser blocks its storage', async () => {
+  const window = { ...listeners({}), setTimeout, clearTimeout, setInterval, clearInterval, location: new URL(PAGE) };
+  // Such a browser throws as soon as somebody asks for the storage.
+  Object.defineProperty(window, 'localStorage', {
+    get() {
+      throw new Error('blocked');
+    },
+  });
+  const { elements: e } = await openEditor({ window, URL: TextUrl, performance });
+  const views = [...e.liveViews.children];
+  const lit = () => views.filter((b) => b.classList.contains('on')).map(({ dataset }) => dataset.view);
+  assert.deepEqual(lit(), ['bust']);
+  // A choice still counts until the page is closed.
+  views.find(({ dataset }) => dataset.view === 'full').onclick();
+  assert.deepEqual(lit(), ['full']);
 });

@@ -13,10 +13,11 @@ const GUIDE_FOLDERS = { ja: '', en: 'en/', 'zh-TW': 'zh-TW/', 'zh-CN': 'zh-CN/' 
 const [, EXAMPLE] = pageRequest({ type: 'expression', name: 'smile' });
 
 // The password is never stored here. The browser offers to keep it.
-function readPrefs(storage) {
+function readPrefs(window) {
   let saved = null;
   try {
-    saved = JSON.parse(storage.getItem(PREFS_KEY));
+    // A browser that blocks the storage throws as soon as anybody asks for it.
+    saved = JSON.parse(window.localStorage.getItem(PREFS_KEY));
   } catch {
     // Damaged or blocked storage only costs the last choices.
   }
@@ -43,7 +44,7 @@ const isBlank = (makeCanvas) => async (url) => {
 // The live tab and the light in the toolbar. `editor` is what the tab needs to
 // know about the rest of the page.
 export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }) {
-  const prefs = readPrefs(window.localStorage);
+  const prefs = readPrefs(window);
   let shownFace, shownAction, wasActive = false;
 
   const session = createLiveSession({
