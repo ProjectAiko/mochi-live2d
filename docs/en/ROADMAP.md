@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.6.0](./README.md) · 2026-12-22
+Latest release [v0.7.0](./README.md) · 2026-12-23
 
 ## v0.4 Character Editor (Completed)
 
@@ -20,7 +20,7 @@ Latest release [v0.6.0](./README.md) · 2026-12-22
 - [x] Keyframe timeline with interpolation curves and looping playback, saved in settings JSON and project backups
 - [x] Import/export of individual motions, for use on any character
 
-## v0.7 OBS Streaming Integration (Implemented, pending release)
+## v0.7 OBS Streaming Integration (Completed)
 
 - [x] OBS browser source with a transparent background, and a separate output window for chroma key
 - [x] Hotkeys that work in every program, low-load mode, and WebSocket control

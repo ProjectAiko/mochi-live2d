@@ -2,7 +2,7 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
-## [0.7.0] — 未公開 / Unreleased
+## [0.7.0] - 2026-12-23
 
 ### 日本語
 - 「配信」タブを追加しました。OBS の WebSocket のパスワードを入力して「現在のシーンに追加」を押すと、キャラクターが背景を透明にしたまま OBS に表示され、カメラやマウス、モーションに合わせて動きます。OBS 28 以降が必要です。使い方は [OBS で配信する](docs/OBS.md)をご覧ください。

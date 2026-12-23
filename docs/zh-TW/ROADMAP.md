@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · [English](../../docs/en/ROADMAP.md) · **Chinese (Traditional)** · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-正式版本 [v0.6.0](./README.md) · 2026-12-22
+正式版本 [v0.7.0](./README.md) · 2026-12-23
 
 ## v0.4 角色編輯器（已完成）
 
@@ -20,7 +20,7 @@
 - [x] 關鍵影格時間軸與插值曲線編輯，支援循環播放，可存入設定 JSON 與專案備份
 - [x] 單獨匯入匯出動作，可以用在其他角色上
 
-## v0.7 OBS 直播整合（開發完成，待發布）
+## v0.7 OBS 直播整合（已完成）
 
 - [x] 透明背景的 OBS 瀏覽器來源，以及搭配色度鍵的獨立輸出視窗
 - [x] 全域快捷鍵、直播低負載模式與 WebSocket 外部控制
