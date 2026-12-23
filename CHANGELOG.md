@@ -20,7 +20,6 @@
 - 「動作」タブを開いても、カメラやマウスの追従は止まらなくなりました。タイムラインを操作すると止まります。
 - まばたきやデモの途中でマウスモードに切り替えると、目が半分閉じたまま、またはデモの表情のまま戻らない問題を修正しました。
 - タッチ画面では、指でドラッグした方向をキャラクターが向くようになりました。
-- ブラウザがサイトのデータをブロックしていると、エディターが開かない問題を修正しました。
 
 ### English
 - You can now record a motion with the camera or the mouse in the Keys tab. Recording starts after a 3-second countdown and turns up to 10 seconds of movement into keyframes. Edit them like any other keys, or undo the whole take in one step.
@@ -38,7 +37,6 @@
 - Opening the Keys tab no longer ends camera or mouse tracking. It ends when you use the timeline.
 - Fixed the eyes staying half closed, or the face of the demo staying on, after switching to Mouse during a blink or a demo.
 - On a touch screen, the character now follows your finger in mouse mode.
-- Fixed the editor not opening when the browser blocks website data.
 
 ### 繁體中文
 - 「動作」分頁可以用鏡頭或滑鼠錄製動作了。按「錄製」後倒數 3 秒，最多錄 10 秒，動作會變成關鍵影格，可以接著修改，也可以一次復原整段錄製。
@@ -56,7 +54,6 @@
 - 打開「動作」分頁時，不會再中斷鏡頭或滑鼠追蹤；操作時間軸後才會停止。
 - 修正眨眼或展演到一半時切到滑鼠模式，眼睛停在半閉、臉停在展演表情的問題。
 - 在觸控螢幕使用滑鼠模式時，角色會看向手指拖曳的位置。
-- 修正瀏覽器封鎖網站資料時，編輯器打不開的問題。
 
 ### 简体中文
 - “动作”标签页可以用镜头或鼠标录制动作了。点击“录制”后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
@@ -74,7 +71,20 @@
 - 打开“动作”标签页时，不会再中断镜头或鼠标追踪；操作时间轴后才会停止。
 - 修正眨眼或展演到一半时切换到鼠标模式，眼睛停在半闭、脸停在展演表情的问题。
 - 在触控屏幕使用鼠标模式时，角色会看向手指拖动的位置。
-- 修正浏览器阻止网站数据时，编辑器打不开的问题。
+
+## [0.7.1] - 2026-12-23
+
+### 日本語
+- v0.7.0 で、ブラウザが Cookie とサイトデータをブロックしていると、エディターが開かない問題を修正しました。この設定では、追加したキャラクターや編集した内容は、ページを閉じるか再読み込みすると消えます。残すには「プロジェクト保存」を使ってください。
+
+### English
+- Fixed the editor not opening in v0.7.0 when the browser blocks cookies and site data. With that setting, characters you add and edits you make are lost when the page is closed or reloaded. Use Back up project to keep them.
+
+### 繁體中文
+- 修正 v0.7.0 在瀏覽器封鎖 Cookie 和網站資料時，編輯器打不開的問題。這樣設定時，加入的角色和修改的內容在關閉或重新整理頁面後會消失，要保留請用「備份角色專案」。
+
+### 简体中文
+- 修正 v0.7.0 在浏览器阻止 Cookie 和网站数据时，编辑器打不开的问题。这样设置时，添加的角色和修改的内容在关闭或刷新页面后会丢失，要保留请用“备份角色项目”。
 
 ## [0.7.0] - 2026-12-23
 

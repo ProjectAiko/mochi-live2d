@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.7.0](./README.md) · 2026-12-23
+Latest release [v0.7.1](./README.md) · 2026-12-23
 
 ## v0.4 Character Editor (Completed)
 

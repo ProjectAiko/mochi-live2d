@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · [English](../../docs/en/ROADMAP.md) · **Chinese (Traditional)** · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-正式版本 [v0.7.0](./README.md) · 2026-12-23
+正式版本 [v0.7.1](./README.md) · 2026-12-23
 
 ## v0.4 角色編輯器（已完成）
 
