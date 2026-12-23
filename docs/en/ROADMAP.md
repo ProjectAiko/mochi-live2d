@@ -27,7 +27,7 @@ Latest release [v0.7.0](./README.md) · 2026-12-23
 
 ## v0.8 Motion Recording, Expressions & Tracking
 
-- [ ] Motion recording, turning camera- or mouse-driven movement into keyframes
+- [x] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [ ] Custom expression combinations, idle variations, and shortcut triggers
 - [ ] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
 - [ ] Linked head/shoulder/body motion, hand tracking, and latency/stability tuning

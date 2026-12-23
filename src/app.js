@@ -1,5 +1,6 @@
 import { controls, sampleTracks, duration, hasKeys } from './keyframes.js';
 import { createTimelineEditor } from './timeline-editor.js';
+import { MOVED, createRecorder } from './recorder.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
 import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
@@ -57,6 +58,8 @@ const COVERED_GAP = 33;
 const FRAMES_MISSING = 100;
 // In these modes the pose comes from the streamer, and faces go on top of it.
 const TRACKING = ['camera', 'mouse'];
+// Faces that the calibration takes, with the model and without a network.
+const CALIBRATION = { ready: 10, fallback: 12 };
 
 const $ = (id) => document.getElementById(id);
 // Sliders, checkboxes and menus keep the focus after use but have no undo of
@@ -288,13 +291,17 @@ async function main() {
     jump(seconds, false);
     looped = keepLoop;
   }
+  function saveKeyframes(points) {
+    state.keyframes = points;
+    commitEdit();
+    refreshPhysics();
+  }
+  function report(key, err) {
+    $('status').textContent = tr(key) + (err ? explain(err) : '');
+  }
   const editor = createTimelineEditor({
     tr, read: () => state.keyframes,
-    save(points) {
-      state.keyframes = points;
-      commitEdit();
-      refreshPhysics();
-    },
+    save: saveKeyframes,
     seek: seekCustom,
     audition(key, value, seconds) {
       if (!auditioning) {
@@ -310,11 +317,39 @@ async function main() {
     },
     undo: moveHistory,
     download,
-    report(key, err) {
-      $('status').textContent = tr(key) + (err ? explain(err) : '');
-    },
+    report,
   });
   $('keyReturn').onclick = () => seekCustom(0);
+  const recorder = createRecorder({
+    tr, read: () => state.keyframes,
+    save(points) {
+      saveKeyframes(points);
+      syncTimeline();
+    },
+    prepare: prepareTake,
+    turnOn: (source) => (source === 'camera' ? startCamera() : changeMode(source)),
+    isReady: (source) => mode === source && (source !== 'camera' || camCalib.count >= CALIBRATION[mpState]),
+    onChange: updateModeStatus,
+    report,
+  });
+  // Shows the timeline without its pose, while the tracking goes on.
+  function showTimeline(seconds) {
+    preview = custom;
+    looped = false;
+    t = seconds;
+    syncPose();
+  }
+  // A source that is on already stays on after the take, with the face it had.
+  function prepareTake(source) {
+    const isOn = mode === source,
+      before = { ...pose };
+    const rewind = () => (isOn ? showTimeline : seekCustom)(0);
+    rewind();
+    return () => {
+      if (isOn && source === 'mouse') pose = { ...before, ...movedByMouse() };
+      rewind();
+    };
+  }
   // Follow keyframes that changed outside the timeline without changing the
   // mode. Undoing a layer move must not stop the camera or the alignment view.
   function syncTimeline(seconds = t) {
@@ -331,6 +366,7 @@ async function main() {
     syncPose();
   }
   function restoreTimeline() {
+    recorder.cancel();
     editor.reset();
     // The keys of another file or character must not cut into a demo that has
     // started and is still on screen.
@@ -450,6 +486,10 @@ async function main() {
       $('status').textContent = tr('edit.align') + ' · ' + getActiveCharName();
       return;
     }
+    if (recorder.isBusy) {
+      $('status').textContent = recorder.status;
+      return;
+    }
     $('status').textContent =
       {
         idle: tr('status.idle'),
@@ -464,7 +504,10 @@ async function main() {
       tr('status.parts');
   }
 
+  const movedByMouse = () => Object.fromEntries(MOVED.mouse.map((key) => [key, pose[key]]));
+
   function changeMode(value) {
+    recorder.leave(value);
     setAuditioning(false);
     if (aligning) setAlignment(false);
     // An overlay would hide what is chosen by hand.
@@ -480,8 +523,11 @@ async function main() {
       pose.wind = value === 'idle' ? 0 : manualWind;
     }
     mode = value;
-    // Over tracking, the lit button is the one that takes its face away again.
-    if (TRACKING.includes(value)) showExpression(performer.expressionName);
+    if (TRACKING.includes(value)) {
+      // Over tracking, the lit button is the one that takes its face away again.
+      showExpression(performer.expressionName);
+      recorder.choose(value);
+    }
     updateModeStatus();
     syncModeBar();
     invalidate();
@@ -525,6 +571,7 @@ async function main() {
     };
   for (const btn of $('tabs').children)
     btn.onclick = () => {
+      recorder.stop();
       activeTab = btn.dataset.tab;
       setAuditioning(false);
       setAlignment(activeTab === 'layer');
@@ -532,7 +579,10 @@ async function main() {
         b.classList.toggle('on', b === btn);
         $(b.dataset.tab).hidden = b !== btn;
       }
-      if (activeTab === 'animation') seekCustom(preview === custom ? t : 0);
+      // The tracking goes on until something on the timeline is used. A take can
+      // start right away then, with the calibration that is already there.
+      if (activeTab === 'animation')
+        (TRACKING.includes(mode) ? showTimeline : seekCustom)(preview === custom ? t : 0);
       else syncTimeline();
       if (activeTab === 'warp' && view !== 2 && view !== 3)
         $('views').children[2].onclick();
@@ -664,7 +714,7 @@ async function main() {
         else if (document.body?.classList?.contains?.('zen')) setZen(false);
       }
     });
-    window.addEventListener?.('mousemove', (e) => {
+    window.addEventListener?.('pointermove', (e) => {
       const st = $('stage');
       if (!st?.getBoundingClientRect) return;
       const r = st.getBoundingClientRect();
@@ -1180,7 +1230,7 @@ async function main() {
       camLastFaceSeen = now;
       if (camIdleActive) {
         camIdleActive = false;
-        if (camCalib.count >= 10 && $('camLabel')) $('camLabel').textContent = tr('cam.aiReady');
+        if (camCalib.count >= CALIBRATION.ready && $('camLabel')) $('camLabel').textContent = tr('cam.aiReady');
       }
       const dist = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
       const faceH = Math.max(0.05, dist(10, 152));
@@ -1245,7 +1295,7 @@ async function main() {
       const cornerY = (lm[61].y + lm[291].y) * 0.5;
       const lipCurve = (lipMidY - cornerY) / mouthW;
 
-      if (camCalib.count < 10) {
+      if (camCalib.count < CALIBRATION.ready) {
         camCalib.count++;
         camCalib.yaw += (rawYaw - camCalib.yaw) / camCalib.count;
         camCalib.pitch += (rawPitch - camCalib.pitch) / camCalib.count;
@@ -1262,7 +1312,7 @@ async function main() {
         camCalib.mar += (mar - camCalib.mar) / camCalib.count;
         camCalib.mouthRatio += (mouthRatio - camCalib.mouthRatio) / camCalib.count;
         camCalib.lipCurve += (lipCurve - camCalib.lipCurve) / camCalib.count;
-        if (camCalib.count === 10 && $('camLabel'))
+        if (camCalib.count === CALIBRATION.ready && $('camLabel'))
           $('camLabel').textContent = tr('cam.aiReady');
       } else {
         const hg = camOpts.headGain;
@@ -1419,9 +1469,9 @@ async function main() {
     camLastFaceSeen = now;
     if (camIdleActive) {
       camIdleActive = false;
-      if (camCalib.count >= 12 && $('camLabel')) $('camLabel').textContent = tr('cam.offline');
+      if (camCalib.count >= CALIBRATION.fallback && $('camLabel')) $('camLabel').textContent = tr('cam.offline');
     }
-    if (camCalib.count < 12) {
+    if (camCalib.count < CALIBRATION.fallback) {
       camCalib.count++;
       camCalib.x += (res.cx - camCalib.x) / camCalib.count;
       camCalib.y += (res.cy - camCalib.y) / camCalib.count;
@@ -1431,7 +1481,7 @@ async function main() {
       camCalib.pupilY += (res.pupilY - camCalib.pupilY) / camCalib.count;
       camCalib.frownDark += (res.frownDark - camCalib.frownDark) / camCalib.count;
       camCalib.mouthDark += (res.mouthDark - camCalib.mouthDark) / camCalib.count;
-      if (camCalib.count === 12 && $('camLabel'))
+      if (camCalib.count === CALIBRATION.fallback && $('camLabel'))
         $('camLabel').textContent = tr('cam.offline');
     } else {
       const dx = (res.cx - camCalib.x) / 13;
@@ -2453,7 +2503,7 @@ async function main() {
   }
 
   function moveHistory(direction) {
-    if (layerDrag || warpDrag) return;
+    if (layerDrag || warpDrag || recorder.isBusy) return;
     // A value being tried out is the latest change, so undo drops it first.
     if (auditioning && direction < 0) return seekCustom(t);
     const next = history.move(direction);
@@ -2498,8 +2548,12 @@ async function main() {
   $('layerOriginal').onchange = invalidate;
 
   if (typeof window !== 'undefined') {
+    const isCovered = () => !$('filesPage').hidden || !$('settingsModal').hidden;
+    const isTyping = (e) => e.key !== 'Escape' && holdsText(e.target);
+    // Comes before the buttons and panels that know the same keys.
+    window.addEventListener?.('keydown', (e) => isCovered() || isTyping(e) || recorder.onKey(e), true);
     window.addEventListener?.('keydown', (e) => {
-      if (holdsText(e.target) || !$('filesPage').hidden || !$('settingsModal').hidden) return;
+      if (holdsText(e.target) || isCovered()) return;
       if (e.key === 'Escape' && layerDrag) endLayerDrag(true);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -2562,6 +2616,11 @@ async function main() {
   }
   screen.onpointerdown = (e) => {
     if (warpDrag || layerDrag || e.button !== 0) return;
+    if (recorder.isRunning) {
+      // On a touch screen the finger takes the place of the mouse.
+      if (mode !== 'mouse' || e.pointerType !== 'touch') recorder.stop();
+      return;
+    }
     if (aligning) {
       if ($('layerOriginal').checked) return;
       const m = screenToModel(e.clientX, e.clientY);
@@ -3349,6 +3408,7 @@ async function main() {
       }
       pose = preview.sample(t);
     } else if (mode === 'mouse') {
+      if (recorder.isBusy) pose = { ...custom.sample(t), wind: manualWind, ...movedByMouse() };
       const mx = mouseIn ? mouseX : 0;
       const my = mouseIn ? mouseY : 0;
       const lerp = Math.min(1, dt * 8);
@@ -3430,11 +3490,14 @@ async function main() {
     if (aligning && !live?.isActive) return false;
     if (!aligning) skipped += elapsed;
     const realDt = Math.min(elapsed, 0.1);
+    recorder.advance(realDt);
+    if (recorder.isBusy) t = recorder.seconds;
     const hasMoved = movePose(now, realDt);
     const covered = performer.step(realDt, pose);
     // One more picture without the overlay follows its last one.
     if (overlaid && !performer.active) invalidate();
     overlaid = performer.active ? covered : null;
+    recorder.add(stagePose());
     live?.follow();
     live?.pose(pose, now);
     return hasMoved;
@@ -3453,6 +3516,7 @@ async function main() {
         el.placeholder = tr(el.getAttribute('data-i18n-placeholder'));
     }
     editor.refresh();
+    recorder.translate();
     for (const [key, set] of sliders) set.label(tr('ctrl.' + key));
     params.forEach((set, i) => set.label(tr('phys.p' + i)));
     windSliders.forEach((set, i) => set.label(tr('wind.' + windKeys[i])));

@@ -6,82 +6,22 @@ import { controls } from '../src/keyframes.js';
 import { Dynamics, neutral } from '../src/motion.js';
 import { createRenderer } from '../src/render.js';
 import { defaults } from '../src/skeleton.js';
+import { BROW, SHUT, attachVideo, createCamera, settle } from './fake-camera.js';
 import { openEditor } from './open-editor.js';
-
-// The sides of a face the way MediaPipe has them, checked against the real
-// model with a 3D head and with photos of people who wink. "Left" is the left
-// of the person, in the names of the scores as well as in the landmarks. The
-// camera picture is not mirrored, so there it is on the right.
-const SIDES = {
-  Left: { x: 0.6, toNose: -0.04, inner: 362, outer: 263, lids: [386, 374], iris: 473, brow: 336 },
-  Right: { x: 0.4, toNose: 0.04, inner: 133, outer: 33, lids: [159, 145], iris: 468, brow: 107 },
-};
-const OPEN = 0.03,
-  SHUT = 0.005,
-  BROW = 0.06;
-
-// The landmarks that the editor looks at, for a face from the front.
-function landmarksOf({ lids = {}, brows = {}, nose = 0.5 }) {
-  const points = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
-  const put = (id, x, y) => (points[id] = { x, y, z: 0 });
-  put(1, nose, 0.5);
-  put(10, 0.5, 0.2);
-  put(152, 0.5, 0.8);
-  put(234, 0.3, 0.5);
-  put(454, 0.7, 0.5);
-  put(61, 0.42, 0.66);
-  put(291, 0.58, 0.66);
-  for (const [side, eye] of Object.entries(SIDES)) {
-    const y = 0.42,
-      opening = lids[side] ?? OPEN;
-    put(eye.inner, eye.x + eye.toNose, y);
-    put(eye.outer, eye.x - eye.toNose, y);
-    put(eye.lids[0], eye.x, y - opening / 2);
-    put(eye.lids[1], eye.x, y + opening / 2);
-    put(eye.iris, eye.x, y);
-    put(eye.brow, eye.x + eye.toNose, y - (brows[side] ?? BROW));
-  }
-  return points;
-}
-
-// Where the head points: a positive turn is to the left of the person, which is
-// the right of the camera picture. The numbers run down the columns.
-function matrixOf({ turn = 0 }) {
-  const c = Math.cos((turn * Math.PI) / 180),
-    s = Math.sin((turn * Math.PI) / 180);
-  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, -40, 1];
-}
 
 // The editor behind a camera. `look` shows it a face until the smoothing has
 // settled and returns the pose of the character.
 async function openCamera() {
-  let seen = {};
-  const landmarker = {
-    detectForVideo: () => ({
-      faceLandmarks: [landmarksOf(seen)],
-      faceBlendshapes: [
-        { categories: Object.entries(seen.scores ?? {}).map(([categoryName, score]) => ({ categoryName, score })) },
-      ],
-      facialTransformationMatrixes: seen.noMatrix ? [] : [{ data: matrixOf(seen) }],
-    }),
-  };
-  const { elements: e, tick } = await openEditor({
-    performance,
-    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } },
-    importVision: async () => ({
-      FilesetResolver: { forVisionTasks: async () => ({}) },
-      FaceLandmarker: { createFromOptions: async () => landmarker },
-    }),
-  });
-  Object.assign(e.camVideo, { readyState: 4, play: async () => {} });
-  e.camOverlay = createCanvas(320, 240);
+  const seen = { face: {} };
+  const { elements: e, tick } = await openEditor(createCamera(seen));
+  attachVideo(e);
   // A stage without a size takes no time to draw.
   Object.defineProperty(e.screen, 'clientHeight', { value: 0 });
   await e.modeCamera.onclick();
-  await new Promise((resolve) => setImmediate(resolve));
+  await settle();
   let now = 0;
   const look = (face = {}) => {
-    seen = face;
+    seen.face = face;
     for (let i = 0; i < 20; i++) tick((now += 100));
     return Object.fromEntries(controls.map(([name], i) => [name, +e.poses.children[i].children[1].value]));
   };

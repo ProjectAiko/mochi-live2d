@@ -8,6 +8,7 @@ const BARS = {
   clips: 'start',
   tabs: 'tab',
   exprBar: 'expr',
+  recordSources: 'source',
   liveExpressions: 'name',
   liveActions: 'name',
   liveViews: 'view',

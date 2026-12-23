@@ -8,6 +8,9 @@ import {
   tracks,
 } from './keyframes.js';
 
+// More keys than this overlap in a lane, so all of them get smaller.
+const ROOMY = 12;
+
 const $ = (id) => document.getElementById(id);
 const percent = (time) => (time / ticks) * 100 + '%';
 
@@ -144,6 +147,11 @@ export function createTimelineEditor({
     go(time);
   };
   $('keyPaste').onclick = () => change(time, clipboard[1], time, clipboard[2]);
+  $('keyClear').onclick = () => {
+    const { [key]: _, ...others } = read();
+    save(others);
+    go(time);
+  };
   $('keyUndo').onclick = () => undo(-1);
   $('keyRedo').onclick = () => undo(1);
   $('keyExport').onclick = () =>
@@ -169,6 +177,10 @@ export function createTimelineEditor({
   function refresh() {
     rendered = read();
     $('keyExport').disabled = !hasKeys(rendered);
+    $('keyLanes').classList.toggle(
+      'is-dense',
+      Object.values(rendered || {}).some((keys) => keys.length > ROOMY),
+    );
     for (const [name, item] of rows) {
       item.label.textContent = item.option.textContent = tr('ctrl.' + name);
       item.lane.textContent = '';
@@ -185,7 +197,7 @@ export function createTimelineEditor({
     time = Math.round(seconds * 100);
     $('keySeek').value = time;
     $('keyClock').textContent = (time / 100).toFixed(2) + 's';
-    $('keyRows').style.setProperty('--playhead', percent(time));
+    $('keyPlayhead').style.transform = `translateX(${percent(time)})`;
     const [, min, max] = tracks.find(([name]) => name === key);
     if (configured !== key) {
       configured = key;
@@ -199,6 +211,7 @@ export function createTimelineEditor({
     $('keySet').textContent = tr(here ? 'kf.update' : 'kf.add');
     $('keyRemove').disabled = $('keyCopy').disabled = !here;
     $('keyPaste').disabled = clipboard?.[0] !== key || !!here;
+    $('keyClear').disabled = !points().length;
     selectedRow?.classList.toggle('on', false);
     selectedDot?.classList.toggle('on', false);
     selectedRow = rows.get(key).row;

@@ -1,5 +1,6 @@
 import { clipFor } from './clips.js';
 import { EXPRESSIONS } from './expressions.js';
+import { places } from './keyframes.js';
 import { NO_EXPRESSION, clampPose } from './live-protocol.js';
 import { neutral } from './motion.js';
 
@@ -13,7 +14,7 @@ const SPEECH_FADE = 0.12;
 const OUTSIDE_FOLLOW = 0.03;
 
 const HEAD = ['yaw', 'pitch', 'roll'];
-const PLACE = ['bodyX', 'bodyY', 'bodyZ'];
+const PLACE = places.map(([key]) => key);
 const MOUTH = ['open', 'round', 'mouthForm', 'mouthW', 'mouthX'];
 const BROWS = ['brow', 'browR', 'browL'];
 // Natural blinks go on under these, so the larger value wins.
@@ -145,9 +146,10 @@ export class Performer {
 
     const pose = { ...base };
     if (this.clip) {
-      const { sample, duration, start } = this.clip;
+      const { sample, duration, start, moves } = this.clip;
       Object.assign(pose, sample((this.time - start) % duration));
-      for (const key of PLACE) pose[key] = base[key];
+      // The place on the screen is the streamer's, unless the timeline moves it.
+      for (const key of PLACE) if (!moves?.(key)) pose[key] = base[key];
     }
     if (this.face) this.applyFace(pose, EXPRESSIONS[this.face.name]);
     if (this.face || this.clip)

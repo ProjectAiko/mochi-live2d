@@ -2,6 +2,44 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.8.0] — 未公開 / Unreleased
+
+### 日本語
+- 「動作」タブで、カメラやマウスの動きを記録できるようになりました。「記録」を押すと 3 秒のカウントダウンのあとに始まり、最長 10 秒間の動きがキーフレームになります。そのまま編集でき、元に戻すと記録全体を 1 回で取り消せます。
+- カメラはすべてのトラックを記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。記録中に押した表情も一緒に記録されます。
+- タイムラインに体の左右、上下、前後の 3 本を追加し、トラックは 24 本になりました。この 3 本を使ったモーション、設定、バックアップのファイルは、v0.7 以前では読み込めません。
+- 選択中のトラックのキーをまとめて消す「全削除」ボタンを追加しました。
+- キーが多いモーションも滑らかに再生します。
+- 「動作」タブを開いても、カメラやマウスの追従は止まらなくなりました。タイムラインを操作すると止まります。
+- タッチ画面では、指でドラッグした方向をキャラクターが向くようになりました。
+
+### English
+- You can now record a motion with the camera or the mouse in the Keys tab. Recording starts after a 3-second countdown and turns up to 10 seconds of movement into keyframes. Edit them like any other keys, or undo the whole take in one step.
+- The camera records every track. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. Expressions you select during a take are recorded too.
+- The timeline has three new tracks for moving the body sideways, up and down, and closer, which makes 24. Motion, settings and backup files that use them cannot be opened in v0.7 or older.
+- Added a Clear button that deletes every key on the selected track.
+- Motions with many keys now play smoothly.
+- Opening the Keys tab no longer ends camera or mouse tracking. It ends when you use the timeline.
+- On a touch screen, the character now follows your finger in mouse mode.
+
+### 繁體中文
+- 「動作」分頁可以用鏡頭或滑鼠錄製動作了。按「錄製」後倒數 3 秒，最多錄 10 秒，動作會變成關鍵影格，可以接著修改，也可以一次復原整段錄製。
+- 鏡頭會錄下所有軌道。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留。錄製時按下的表情也會一起錄進去。
+- 時間軸新增身體左右、上下、前後 3 條軌道，共 24 條。用到這 3 條軌道的動作、設定和備份檔，v0.7 以前的版本無法讀取。
+- 新增「清空」按鈕，一次刪除所選軌道的所有影格。
+- 影格很多的動作，現在也能順暢播放。
+- 打開「動作」分頁時，不會再中斷鏡頭或滑鼠追蹤；操作時間軸後才會停止。
+- 在觸控螢幕使用滑鼠模式時，角色會看向手指拖曳的位置。
+
+### 简体中文
+- 「动作」标签页可以用镜头或鼠标录制动作了。点击「录制」后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
+- 镜头会录下所有轨道。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留。录制时点击的表情也会一起录进去。
+- 时间轴新增身体左右、上下、前后 3 条轨道，共 24 条。用到这 3 条轨道的动作、设置和备份文件，v0.7 以前的版本无法读取。
+- 新增「清空」按钮，一次删除所选轨道的所有关键帧。
+- 关键帧很多的动作，现在也能流畅播放。
+- 打开「动作」标签页时，不会再中断镜头或鼠标追踪；操作时间轴后才会停止。
+- 在触控屏幕使用鼠标模式时，角色会看向手指拖动的位置。
+
 ## [0.7.0] - 2026-12-23
 
 ### 日本語

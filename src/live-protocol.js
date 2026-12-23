@@ -1,6 +1,6 @@
 import { SCENES } from './clips.js';
 import { EXPRESSIONS } from './expressions.js';
-import { controls } from './keyframes.js';
+import { controls, places } from './keyframes.js';
 import { clamp, neutral } from './motion.js';
 
 // Messages from the editor and from other programs to the output page. In OBS
@@ -31,10 +31,7 @@ export const broadcastRequest = (message) => [
   { eventData: { [LIVE_EVENT]: message } },
 ];
 
-const RANGES = new Map([
-  ...controls.map(([key, min, max]) => [key, [min, max]]),
-  ...['bodyX', 'bodyY', 'bodyZ'].map((key) => [key, [-1, 1]]),
-]);
+const RANGES = new Map([...controls, ...places].map(([key, min, max]) => [key, [min, max]]));
 const LONGEST = 3600;
 const MOST_PARTS = 4096;
 const PART_SIZE = 192 * 1024;

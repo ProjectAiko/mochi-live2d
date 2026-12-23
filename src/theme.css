@@ -21,6 +21,7 @@
   --mochi-sapphire: #60a5fa;
   --mochi-sapphire-soft: rgba(96, 165, 250, 0.16);
   --mochi-teal: #14b8a6;
+  --mochi-record: #ef4444;
   --mochi-grid-line: rgba(249, 245, 252, 0.045);
   --mochi-dot: rgba(181, 166, 196, 0.2);
   --mochi-thumb-bg: #17121e;
@@ -47,6 +48,7 @@
   --mochi-sapphire: #2563eb;
   --mochi-sapphire-soft: rgba(37, 99, 235, 0.12);
   --mochi-teal: #0d9488;
+  --mochi-record: #dc2626;
   --mochi-grid-line: rgba(169, 53, 91, 0.055);
   --mochi-dot: rgba(169, 53, 91, 0.2);
   --mochi-thumb-bg: #f4eff8;
@@ -686,6 +688,60 @@ canvas#screen {
 #fpsBadge {
   color: var(--mochi-gold);
   font-size: 10px;
+}
+
+/* Recording a take. The frame tells it from the corner of the eye, because
+   whoever plays the character looks at the camera. */
+#stage.is-recording::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  border: 2px solid var(--mochi-record);
+  pointer-events: none;
+}
+#stage.is-recording .status-dot {
+  background: var(--mochi-record);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #stage.is-recording .status-dot {
+    animation: record-pulse 1.2s ease-in-out infinite;
+  }
+}
+@keyframes record-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Low enough to leave the face in view. */
+#recordCount {
+  position: absolute;
+  bottom: 56px;
+  left: 50%;
+  z-index: 26;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 1px solid var(--mochi-border);
+  border-radius: 14px;
+  background: var(--mochi-panel);
+  box-shadow: var(--mochi-shadow);
+  font-size: 13px;
+  pointer-events: none;
+}
+#recordNumber {
+  color: var(--mochi-record);
+  font-size: 52px;
+  line-height: 1;
+}
+#recordNumber:empty {
+  display: none;
 }
 
 #exitZen {
@@ -1946,6 +2002,31 @@ section.files-page {
 #alignmentOptions .check-row { flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 #screen:focus-visible { outline: 1px solid var(--mochi-teal); outline-offset: -1px; }
 
+#recorder {
+  margin-bottom: 12px;
+  padding: 8px;
+  border: 1px solid var(--mochi-border);
+  border-radius: 8px;
+  background: var(--mochi-card);
+}
+#recordStart { flex: 1; padding: 6px 10px; font-weight: 600; background: var(--mochi-panel); }
+#recordStart:hover { border-color: var(--mochi-record); }
+#recordStart.on {
+  border-color: var(--mochi-record);
+  color: var(--mochi-text);
+  background: color-mix(in srgb, var(--mochi-record) 14%, transparent);
+}
+.record-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mochi-record);
+}
+/* The usual sign for stopping. */
+#recordStart.on .record-dot { border-radius: 2px; }
+#keyBoard[inert] .key-tools :is(button, input, select), #keyBoard[inert] #curvePanel { opacity: .42; }
+
 #keyEditor { --name-width: 90px; --key-gap: 5px; --lane-end: 10px; }
 .key-tools, .key-ruler, .key-row {
   display: flex;
@@ -1982,12 +2063,13 @@ section.files-page {
   cursor: crosshair;
   background: linear-gradient(to right, var(--mochi-border) 1px, transparent 1px) 0 0 / 20% 100%;
 }
-.key-lane::before {
-  content: '';
+/* One line for all lanes. A line in every lane would make the browser check
+   each key again for every frame. */
+#keyLanes { position: relative; overflow: hidden; }
+#keyPlayhead {
   position: absolute;
-  inset: 0 auto 0 var(--playhead);
-  width: 1px;
-  background: var(--mochi-gold-ink);
+  inset: 0 var(--lane-end) 0 calc(var(--name-width) + var(--key-gap));
+  border-left: 1px solid var(--mochi-gold-ink);
   pointer-events: none;
 }
 .key-row .key-dot {
@@ -2001,7 +2083,10 @@ section.files-page {
   cursor: grab;
   touch-action: none;
 }
+.key-row .key-dot.on { z-index: 1; }
 .key-row .key-dot:active { z-index: 1; cursor: grabbing; }
+/* A take has more keys than there is room for in full size. */
+#keyLanes.is-dense .key-dot { width: 10px; font-size: 9px; }
 
 #curvePanel {
   margin: 8px 0;

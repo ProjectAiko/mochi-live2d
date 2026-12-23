@@ -27,7 +27,13 @@ export const controls = [
 // character's physics settings and can override pose.wind during playback.
 export const duration = 10;
 export const ticks = duration * 100;
-export const tracks = controls.filter(([name]) => name !== 'wind');
+// Where the body stands. The camera moves it, and so can the timeline.
+export const places = [
+  ['bodyX', -1, 1],
+  ['bodyY', -1, 1],
+  ['bodyZ', -1, 1],
+];
+export const tracks = [...controls.filter(([name]) => name !== 'wind'), ...places];
 
 // The optional third field belongs to the outgoing segment. Old two-field
 // keys stay linear and can still be round-tripped without changing shape.

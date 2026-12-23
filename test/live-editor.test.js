@@ -167,7 +167,7 @@ test('A face goes on top of the mouse and the camera instead of ending them', as
   const { elements: e, obs, page, frame, picture, camera } = await openLive();
   e.stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 640 });
   e.modeMouse.onclick();
-  page.mousemove({ clientX: 640, clientY: 320 });
+  page.pointermove({ clientX: 640, clientY: 320 });
   for (let i = 0; i < 60; i++) await frame();
   const calm = await picture();
   const status = e.status.textContent;

@@ -46,7 +46,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
 - **12 expressions and a 24-second demo.** Scrub through the demo and stop anywhere to check a movement.
-- **Keyframe timeline.** Add keys on 21 tracks to make a 10-second looping motion, then adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
+- **Keyframe timeline.** Record the camera or the mouse, or add keys on 24 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
@@ -114,7 +114,19 @@ Aiko's back hair already has an 8 px correction to the left in its base position
 
 ## Make a motion
 
-Add keyframes to the timeline in the **Keys** tab to make a 10-second looping motion. The 21 tracks include head turns, gaze, eyes, mouth, eyebrows, blush and breathing.
+Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 24 tracks include head turns, gaze, eyes, mouth, eyebrows, blush, breathing and the position of the body.
+
+### Record with the camera or the mouse
+
+1. Choose **Cam** or **Mouse**, then select **Record**. With the camera, face forward with your eyes open and mouth closed until the calibration is done.
+2. Recording starts after a 3-second countdown and ends by itself after 10 seconds. To stop earlier and keep the take, press Space or click the character. Press Esc to discard it. On a touch screen, **Mouse** follows your finger, so select **Stop** instead.
+3. Select **▶ Play** to check the motion. The take is already made of keys, so you can edit it like any other motion. Undo removes the whole take in one step.
+
+The camera records every track and replaces the keys that were there. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse.
+
+Expressions you select during a take are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
+
+### Add keys by hand
 
 1. Click a track to choose what moves and when.
 2. Drag the value slider and watch the character change. Select **◆ Add** to save the value as a key. If that time already has a key, the button reads **◆ Update**.
@@ -126,6 +138,7 @@ Add keyframes to the timeline in the **Keys** tab to make a 10-second looping mo
 | --- | --- |
 | Move a key | Drag its ◆ left or right |
 | Copy a key along the same track | Click its ◆ and select **Copy**, then move to a time without a key and select **Paste** |
+| Delete every key on a track | Choose the track and select **Clear** |
 | Go to the previous / next key | ◀ / ▶ on either side of the time slider |
 | Undo / redo | ⌘/Ctrl + Z / add Shift |
 
@@ -133,7 +146,7 @@ If you have changed a value without saving it as a key, undo drops that change f
 
 To use a motion on another character, select **Export motion** to save it as `Mochi.motion.json`, switch characters, then select **Import motion** and choose the file. It replaces all of that character's keys but leaves the layers, physics and face shape alone. You can undo it.
 
-Wind is not on the timeline. Set it under **Wind settings** in the **Phys** tab. Recording a motion and exporting video are not available yet.
+Wind is not on the timeline. Set it under **Wind settings** in the **Phys** tab. Exporting video is not available yet.
 
 ## Save and export
 

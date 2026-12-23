@@ -1164,13 +1164,13 @@ test('Mouse follow returns to the front when the pointer leaves the window', asy
   const wait = () => { for (let i = 0; i < 20; i++) tick((now += 100)); };
   tick(now);
   e.modeMouse.onclick();
-  page.mousemove({ clientX: 640, clientY: 320 });
+  page.pointermove({ clientX: 640, clientY: 320 });
   wait();
   assert.ok(yaw() > 20);
   root.mouseleave?.({});
   wait();
   assert.ok(Math.abs(yaw()) < 0.5, `still turned by ${yaw()}`);
-  page.mousemove({ clientX: 0, clientY: 320 });
+  page.pointermove({ clientX: 0, clientY: 320 });
   wait();
   assert.ok(yaw() < -20);
 });

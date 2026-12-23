@@ -175,6 +175,16 @@ test('The timeline plays as an action up to its last key', () => {
   assert.equal(performer.actionName, null);
 });
 
+test('A timeline with keys for the body moves it, and only where it has them', () => {
+  const performer = new Performer();
+  performer.tracks = { yaw: [[0, 0], [300, 10]], bodyY: [[0, 0], [100, 0.8]], bodyZ: [] };
+  performer.action('timeline');
+  const pose = play(performer, tracked, 2).at(-1);
+  assert.equal(pose.bodyY, 0.8);
+  assert.equal(pose.bodyX, tracked.bodyX);
+  assert.equal(pose.bodyZ, tracked.bodyZ);
+});
+
 test('Outside values win, stay in range and are released on time', () => {
   const performer = new Performer();
   performer.expression('happy');

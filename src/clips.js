@@ -17,6 +17,10 @@ export function clipFor(name, tracks, loop = false) {
     return { duration: SCENE_LENGTH, sample: (t) => performancePose(SCENES[name] + t) };
   if (name === 'demo') return { duration: DEMO_DURATION, sample: performancePose };
   if (name === 'timeline' && hasKeys(tracks))
-    return { duration: timelineLength(tracks, loop), sample: (t) => sampleTracks(tracks, t, neutral) };
+    return {
+      duration: timelineLength(tracks, loop),
+      sample: (t) => sampleTracks(tracks, t, neutral),
+      moves: (key) => !!tracks[key]?.length,
+    };
   return null;
 }
