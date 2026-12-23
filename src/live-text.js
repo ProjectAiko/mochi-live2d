@@ -37,9 +37,11 @@ export const LIVE_TEXT = {
     'live.notice.checking': 'OBS の表示を待っています…',
     'live.notice.shown': 'OBS に表示されています。',
     'live.notice.blank':
-      'OBS がこのページを開けません。OBS のパソコンでこのアドレスを開けるか確認してから、「再読み込み」を押してください。',
+      'OBS がこのページを開けません。OBS のパソコンでこのアドレスを開けるか確認してから、「再読み込み」を押してください。それでも表示されないときは、OBS を開き直してください。',
     'live.notice.blankFile':
-      'OBS がこのファイルを開けません。macOS では「書類」「デスクトップ」「ダウンロード」のファイルを OBS が読めないことがあります。別のフォルダへ移すか、Web 版を使ってください。',
+      'OBS がこのファイルを開けません。macOS では「書類」「デスクトップ」「ダウンロード」のファイルを OBS が読めないことがあります。別のフォルダへ移すか、Web 版を使ってください。それでも表示されないときは、OBS を開き直してください。',
+    'live.notice.restart':
+      'Mac の OBS では、ここから最初に追加したブラウザソースは、OBS を開き直すまで表示されません。OBS を終了して、もう一度開いてください。',
     'live.notice.failed': 'OBS でエラーが発生しました：{detail}',
     'live.aiko': 'Aiko の素材は、書面による許諾なしに配信で使用できません。配信では自分のキャラクターを読み込んでください。',
     'live.output': '出力画面',
@@ -112,9 +114,11 @@ export const LIVE_TEXT = {
     'live.notice.checking': 'Waiting for the picture in OBS…',
     'live.notice.shown': 'The character is showing in OBS.',
     'live.notice.blank':
-      'OBS cannot open this page. Check that the computer running OBS can open this address, then press “Reload”.',
+      'OBS cannot open this page. Check that the computer running OBS can open this address, then press “Reload”. If nothing appears after that, restart OBS.',
     'live.notice.blankFile':
-      'OBS cannot open this file. On macOS, OBS may not be allowed to read Documents, Desktop or Downloads. Move the file to another folder, or use the web version.',
+      'OBS cannot open this file. On macOS, OBS may not be allowed to read Documents, Desktop or Downloads. Move the file to another folder, or use the web version. If nothing appears after that, restart OBS.',
+    'live.notice.restart':
+      'On a Mac, the first browser source added from here appears only after OBS restarts. Quit OBS and open it again.',
     'live.notice.failed': 'OBS reported an error: {detail}',
     'live.aiko':
       'Aiko’s artwork may not be used for streaming without written permission. Import your own character to go live.',
@@ -184,9 +188,12 @@ export const LIVE_TEXT = {
     'live.notice.elsewhere': '「{source}」在別的場景。',
     'live.notice.checking': '正在等 OBS 顯示…',
     'live.notice.shown': 'OBS 正在顯示角色。',
-    'live.notice.blank': 'OBS 打不開這一頁。請確認執行 OBS 的電腦能開啟這個網址，再按「重新載入」。',
+    'live.notice.blank':
+      'OBS 打不開這一頁。請確認執行 OBS 的電腦能開啟這個網址，再按「重新載入」。還是沒有畫面的話，請重新開啟 OBS。',
     'live.notice.blankFile':
-      'OBS 打不開這個檔案。macOS 可能不讓 OBS 讀取「文件」「桌面」「下載項目」裡的檔案，請移到其他資料夾，或改用網頁版。',
+      'OBS 打不開這個檔案。macOS 可能不讓 OBS 讀取「文件」「桌面」「下載項目」裡的檔案，請移到其他資料夾，或改用網頁版。還是沒有畫面的話，請重新開啟 OBS。',
+    'live.notice.restart':
+      'Mac 版 OBS 從這裡加入第一個瀏覽器來源後，要重開一次才會顯示。請結束 OBS，再重新開啟。',
     'live.notice.failed': 'OBS 回報錯誤：{detail}',
     'live.aiko': 'Aiko 的素材未經書面許可不得用於直播，請匯入自己的角色。',
     'live.output': '輸出畫面',
@@ -253,9 +260,12 @@ export const LIVE_TEXT = {
     'live.notice.elsewhere': '“{source}”在别的场景。',
     'live.notice.checking': '正在等 OBS 显示…',
     'live.notice.shown': 'OBS 正在显示角色。',
-    'live.notice.blank': 'OBS 打不开这个页面。请确认运行 OBS 的电脑能打开这个网址，再点“重新加载”。',
+    'live.notice.blank':
+      'OBS 打不开这个页面。请确认运行 OBS 的电脑能打开这个网址，再点“重新加载”。如果还是没有画面，请重新打开 OBS。',
     'live.notice.blankFile':
-      'OBS 打不开这个文件。macOS 可能不让 OBS 读取“文稿”“桌面”“下载”里的文件，请移到其他文件夹，或改用网页版。',
+      'OBS 打不开这个文件。macOS 可能不让 OBS 读取“文稿”“桌面”“下载”里的文件，请移到其他文件夹，或改用网页版。如果还是没有画面，请重新打开 OBS。',
+    'live.notice.restart':
+      'Mac 版 OBS 从这里添加第一个浏览器来源后，要重启一次才会显示。请退出 OBS，再重新打开。',
     'live.notice.failed': 'OBS 报告错误：{detail}',
     'live.aiko': 'Aiko 的素材未经书面许可不得用于直播，请导入自己的角色。',
     'live.output': '输出画面',

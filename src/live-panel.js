@@ -85,7 +85,7 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
     $('obsAdd').disabled = $('obsReload').disabled = obs.state !== 'ready' || obs.notice === 'checking';
     $('obsMessage').textContent = message(obs);
     $('obsView').hidden = !$('obsMessage').textContent;
-    $('obsView').classList.toggle('is-error', !!obs.error || ['blank', 'failed'].includes(obs.notice));
+    $('obsView').classList.toggle('is-error', !!obs.error || ['blank', 'restart', 'failed'].includes(obs.notice));
     $('obsPicture').hidden = !obs.picture;
     if (obs.picture) $('obsPicture').src = obs.picture;
   }

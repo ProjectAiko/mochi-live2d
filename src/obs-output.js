@@ -2,6 +2,7 @@ import { isOutputUrl, outputUrl, pageRequest } from './live-protocol.js';
 
 const KIND = 'browser_source';
 const NAME = 'Mochi Live2D';
+const MAC = 'macos';
 // Enlarging this in the scene looks the same as drawing a page for 4K, and
 // costs far less.
 const LARGEST = 1440;
@@ -23,10 +24,11 @@ const MOST_NAMES = 50;
 // The browser sources that show the output page. `request` belongs to a
 // connected client, `page` is the address of the editor.
 export function createObsOutput({ request, page, isBlank, wait }) {
+  const browserSources = async () => (await request('GetInputList', { inputKind: KIND })).inputs;
+
   async function findSources() {
-    const { inputs } = await request('GetInputList', { inputKind: KIND });
     const sources = await Promise.all(
-      inputs.map(async ({ inputName }) => {
+      (await browserSources()).map(async ({ inputName }) => {
         const { inputSettings } = await request('GetInputSettings', { inputName });
         return { inputName, ...inputSettings };
       }),
@@ -136,6 +138,13 @@ export function createObsOutput({ request, page, isBlank, wait }) {
       const states = await Promise.all(names.map((sourceName) => request('GetSourceActive', { sourceName })));
       return names.filter((_, i) => states[i].videoShowing);
     },
+    // OBS starts its browser together with the first browser source. On a Mac
+    // that has to happen in the main thread. A request runs in another one, and
+    // every page then stays empty until OBS is started again.
+    async needsRestart() {
+      const { platform } = await request('GetVersion');
+      return platform === MAC && !(await browserSources()).length;
+    },
     // Returns the name of the source that is now in the scene.
     addToScene,
     // The refresh button of OBS keeps the last picture, even if the page is gone,
@@ -150,14 +159,14 @@ export function createObsOutput({ request, page, isBlank, wait }) {
       await Promise.all(sources.map(refresh));
     },
     // A page that OBS cannot open stays fully transparent, and nothing else
-    // tells. That is late after a while, but a slow connection may still bring
-    // the page. Returns null when nobody wants the picture any more.
-    async picture(sourceName, isWanted = () => true, onBlank = () => {}) {
+    // tells. That is late after some checks, but a slow connection may still
+    // bring the page. Returns null when nobody wants the picture any more.
+    async picture(sourceName, isWanted = () => true, onBlank = () => {}, checks = CHECKS) {
       for (let looks = 1; isWanted(); looks++) {
         const image = await screenshot(sourceName);
         if (image) return image;
-        if (isWanted()) onBlank(looks === CHECKS);
-        await wait(looks < CHECKS ? CHECK_TIME : SLOW_CHECK_TIME);
+        if (isWanted()) onBlank(looks === checks);
+        await wait(looks < checks ? CHECK_TIME : SLOW_CHECK_TIME);
       }
       return null;
     },

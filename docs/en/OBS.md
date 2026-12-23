@@ -12,7 +12,7 @@ You need OBS 28 or newer. Open the editor in Chrome or Firefox.
 
 1. In OBS, open **Tools → WebSocket Server Settings** and turn on **Enable WebSocket server**. Press **Show Connect Info** and copy the password.
 2. In the editor, open the **Live** tab, paste the password and press **Connect to OBS**. If your browser asks whether the page may “access other apps and services on this device”, choose Allow.
-3. Press **Add to current scene**. OBS gets a browser source named “Mochi Live2D”, with the character at the bottom center. Move and resize it in OBS as you like.
+3. Press **Add to current scene**. OBS gets a browser source named “Mochi Live2D”, with the character at the bottom center. Move and resize it in OBS as you like. On a Mac, if OBS had no browser source before, quit OBS and open it again to see the character.
 4. Set **Motion** to **Cam** and face forward to calibrate.
 
 <p align="center">
@@ -150,6 +150,7 @@ Set `OBS_ADDRESS` as well if OBS is not at `127.0.0.1:4455`.
 | The browser does not let the page reach OBS | Click the icon to the left of the address, allow “Apps on device”, then connect again |
 | Safari stays at “Waiting for permission” | Safari does not let the web version connect to OBS. Use Chrome or Firefox |
 | OBS cannot open this page | OBS opens the same address as your editor. The web version needs an internet connection. For your own build, keep `npx serve dist` running while you stream |
+| On a Mac, the character does not appear after you add it | This is a fault in OBS. When OBS starts without any browser source, the first one added from the editor stays empty. Quit OBS and open it again. From then on OBS starts with this source in place, so it does not happen again |
 | The character is gone for good in OBS 30 or earlier on a Mac | This is a fault in OBS that can follow a change to the settings of the source. It is fixed in version 31. Update OBS, or delete the source and press **Add to current scene** |
 | The character in OBS only breathes and does not follow you | Keep the editor open and connected. The light on **Live** at the top right is green when it is |
 | OBS still shows the old version after an update | Press **Reload** in the **Live** tab |

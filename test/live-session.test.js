@@ -193,6 +193,64 @@ test('A page that was still loading gets everything once more', async () => {
   assert.equal(lab.documents(lab.received).length, 1);
 });
 
+test('OBS on a Mac has to start again after its first browser source', async () => {
+  async function add({ platform, sources = {}, ...answers }) {
+    const lab = open({ sources, blank: ['Mochi Live2D'] });
+    const { CreateInput } = lab.answers;
+    Object.assign(lab.answers, { GetVersion: () => ({ platform }), ...answers });
+    // OBS tells about the new source before it answers.
+    lab.answers.CreateInput = (data) => {
+      const item = CreateInput(data);
+      lab.client.event('InputCreated', data);
+      return item;
+    };
+    lab.client.become('ready');
+    await settle();
+    lab.session.addToScene();
+    return { ...lab, notice: async (ms) => (await lab.advance(ms), lab.session.state.obs.notice) };
+  }
+  const chat = { Chat: 'https://chat.example/' };
+  for (const usual of [{ platform: 'windows' }, { platform: 'macos', sources: chat }]) {
+    const { notice } = await add(usual);
+    assert.equal(await notice(10000), 'checking');
+    assert.equal(await notice(10000), 'blank');
+  }
+
+  const lab = await add({ platform: 'macos' });
+  assert.equal(await lab.notice(4000), 'checking');
+  assert.equal(await lab.notice(6000), 'restart');
+  assert.equal(lab.session.state.obs.source, 'Mochi Live2D');
+  // Nothing in the editor helps.
+  lab.session.reload();
+  assert.equal(await lab.notice(10000), 'restart');
+  lab.session.addToScene();
+  assert.equal(await lab.notice(10000), 'restart');
+  // If OBS has started again and the page still does not appear, it has another reason.
+  lab.client.become('retrying');
+  lab.client.become('ready');
+  assert.equal(await lab.notice(10000), 'checking');
+  assert.equal(await lab.notice(10000), 'blank');
+  lab.blank.length = 0;
+  assert.equal(await lab.notice(6000), 'shown');
+
+  // The source is there even if OBS then fails to put it in its place.
+  const SetSceneItemTransform = () => {
+    throw new Error('SetSceneItemTransform: no answer');
+  };
+  const misplaced = await add({ platform: 'macos', SetSceneItemTransform });
+  assert.equal(await misplaced.notice(10000), 'restart');
+
+  // A dock with a page has started the browser of OBS before, so all is well.
+  const docked = await add({ platform: 'macos' });
+  await docked.advance(2000);
+  docked.blank.length = 0;
+  assert.equal(await docked.notice(2000), 'shown');
+  docked.blank.push('Mochi Live2D');
+  docked.session.reload();
+  assert.equal(await docked.notice(10000), 'checking');
+  assert.equal(await docked.notice(10000), 'blank');
+});
+
 test('A page that finishes loading off screen gets everything when it appears', async () => {
   const lab = open({ sources: { Mochi: PAGE + '?mochi-output' }, blank: ['Mochi'] });
   const switchTo = async (isShowing) => {

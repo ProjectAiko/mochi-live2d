@@ -8,9 +8,12 @@ const OURS = PAGE + '?mochi-output';
 const PNG = 'data:image/png;base64,';
 
 // A small OBS: scenes with items, browser sources and a canvas.
-function fakeObs({ canvas = [1920, 1080], sources = {}, scenes = { Main: [] }, studio = false, pictures = [] } = {}) {
+function fakeObs({
+  canvas = [1920, 1080], sources = {}, scenes = { Main: [] }, studio = false, pictures = [], platform = 'windows',
+} = {}) {
   const calls = [];
   const handlers = {
+    GetVersion: () => ({ platform }),
     GetStudioModeEnabled: () => ({ studioModeEnabled: studio }),
     GetCurrentProgramScene: () => ({ currentProgramSceneName: Object.keys(scenes)[0] }),
     GetCurrentPreviewScene: () => ({ sceneName: Object.keys(scenes)[1] }),
@@ -123,6 +126,18 @@ test('A name that is taken gets a number, and studio mode edits the preview', as
   assert.deepEqual(scenes, { Live: [], Next: ['Mochi Live2D 3'] });
 });
 
+test('Only the first browser source of all needs a restart, and only on a Mac', async () => {
+  const chat = { Chat: { url: 'https://chat.example/' } };
+  for (const [platform, sources, isNeeded] of [
+    ['macos', {}, true],
+    ['macos', chat, false],
+    ['windows', {}, false],
+    ['ubuntu', {}, false],
+    [undefined, {}, false],
+  ])
+    assert.equal(await fakeObs({ platform, sources }).output.needsRestart(), isNeeded, platform);
+});
+
 test('Other failures of OBS are not hidden', async () => {
   const { output } = fakeObs({ scenes: { Main: [] } });
   const broken = createObsOutput({
@@ -180,6 +195,12 @@ test('The picture check waits for a page that is loading and tells about one tha
   assert.equal(late.length, 1);
   assert.ok(late[0][0] >= 10000 && late[0][0] <= 20000, String(late));
   assert.ok(failed.of('GetSourceScreenshot').length < 30);
+  // Whoever knows better can give up sooner.
+  const hopeless = [];
+  const isLate = (late) => hopeless.push(late);
+  const lab = fakeObs();
+  await lab.output.picture('A', () => lab.waited() < 20000, isLate, 3);
+  assert.deepEqual(hopeless.slice(0, 4), [false, false, true, false]);
   const gone = fakeObs({ pictures: [new Error('closed')] });
   await assert.rejects(gone.output.picture('A'), /closed/);
 });

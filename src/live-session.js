@@ -20,6 +20,8 @@ const REPEAT_TIME = 2000;
 const UNPACK_TIME = 1000;
 // OBS needs a few frames to take an old page off the screen.
 const OPEN_TIME = 300;
+// Looks at a page that will most likely stay empty.
+const RESTART_CHECKS = 8;
 const NOTHING = { error: null, notice: null, source: null, picture: null };
 
 // Everything between the editor and its outputs. `read` gives the project of a
@@ -46,7 +48,8 @@ export function createLiveSession({
     isTold = false,
     opening = Promise.resolve(),
     // The source that OBS opened last, whose page takes the longest.
-    newest = null;
+    newest = null,
+    needsRestart = false;
 
   const client = createClient({ onState: changeObs, onEvent: (type, data) => events[type]?.(data) });
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -105,6 +108,8 @@ export function createLiveSession({
   function changeObs(next, error = null) {
     watching++;
     state.obs = { ...NOTHING, state: next, error };
+    // A lost connection mostly means that OBS has been closed.
+    needsRestart = false;
     if (next === 'ready') {
       isTold = false;
       attach(obs);
@@ -129,11 +134,13 @@ export function createLiveSession({
     if (!showing.length) return report('elsewhere', { source: names[0] });
     const source = showing.includes(newest) ? newest : showing[0];
     report('checking', { source, picture: source === state.obs.source ? state.obs.picture : null });
-    const picture = await obs.picture(source, isCurrent, (isLate) => {
+    const onBlank = (isLate) => {
       isTold = false;
-      if (isLate) report('blank', { source });
-    });
+      if (isLate) report(needsRestart ? 'restart' : 'blank', { source });
+    };
+    const picture = await obs.picture(source, isCurrent, onBlank, needsRestart ? RESTART_CHECKS : undefined);
     if (!isCurrent()) return;
+    needsRestart = false;
     if (!isTold) link.add(obs, performer.state);
     isTold = true;
     report('shown', { source, picture });
@@ -160,6 +167,11 @@ export function createLiveSession({
       await opened;
       await follow(isCurrent);
     });
+
+  async function addToScene() {
+    needsRestart ||= await obs.needsRestart();
+    await obs.addToScene();
+  }
 
   const watchOutput = ({ inputName, inputSettings }) => {
     if (!isOutputUrl(inputSettings?.url)) return;
@@ -230,7 +242,7 @@ export function createLiveSession({
     },
     connect: client.connect,
     disconnect: client.disconnect,
-    addToScene: () => load(obs.addToScene),
+    addToScene: () => load(addToScene),
     reload: () => load(obs.reload),
     openWindow: popup.open,
     setOptions,

@@ -5,7 +5,7 @@
 ## [0.7.0] - 2026-12-23
 
 ### 日本語
-- 「配信」タブを追加しました。OBS の WebSocket のパスワードを入力して「現在のシーンに追加」を押すと、キャラクターが背景を透明にしたまま OBS に表示され、カメラやマウス、モーションに合わせて動きます。OBS 28 以降が必要です。使い方は [OBS で配信する](docs/OBS.md)をご覧ください。
+- 「配信」タブを追加しました。OBS の WebSocket のパスワードを入力して「現在のシーンに追加」を押すと、キャラクターが背景を透明にしたまま OBS に表示され、カメラやマウス、モーションに合わせて動きます。OBS 28 以降が必要です。Mac の OBS にブラウザソースが 1 つもない場合は、最初に追加したあと、OBS を開き直してください。使い方は [OBS で配信する](docs/OBS.md)をご覧ください。
 - エディターがほかのウィンドウに隠れても、別のタブに切り替えても、OBS のキャラクターは動き続けます。エディターを閉じると自然に呼吸し、OBS の再起動後も最後のキャラクターを表示します。
 - カメラとマウスのモードで表情や動作を押すと、追跡を止めずに重ねるようになりました。
 - OBS 用のホットキーのスクリプトを追加しました。ほかのソフトの操作中も、表情、動作、構図を切り替えられます。キーを押している間だけ表情を出すこともできます。
@@ -15,7 +15,7 @@
 - カメラの追跡で、左右が逆になる問題を修正しました。片目だけを閉じても、キャラクターの両目が閉じることはなくなりました。片方の眉だけを上げたりひそめたりする動きや、口を片側に寄せる動きも、鏡と同じ側に出ます。顔を大きく横に向けている間は、両目が一緒に動きます。
 
 ### English
-- Added the Live tab. Enter the WebSocket password of OBS and press Add to current scene. The character appears in OBS with a transparent background and follows the camera, the mouse or your motion. This needs OBS 28 or newer. See [Stream with OBS](docs/en/OBS.md).
+- Added the Live tab. Enter the WebSocket password of OBS and press Add to current scene. The character appears in OBS with a transparent background and follows the camera, the mouse or your motion. This needs OBS 28 or newer. On a Mac, if OBS has no browser source yet, restart OBS after adding the first one. See [Stream with OBS](docs/en/OBS.md).
 - The character in OBS keeps moving when other windows cover the editor or you switch to another tab. It breathes on its own when the editor is closed, and OBS shows the last character again after a restart.
 - In camera and mouse mode, expressions and motions now go on top of the tracking instead of ending it.
 - Added a hotkey script for OBS. It changes expressions, motions and views while you use other programs, and can show an expression only while its key is held.
@@ -25,7 +25,7 @@
 - Fixed left and right in camera tracking. Closing one eye no longer closes both eyes of the character, and raising or lowering one eyebrow or pulling the mouth to one side now shows on the same side as in a mirror. While your head is turned far to one side, both eyes move together.
 
 ### 繁體中文
-- 新增「直播」分頁。輸入 OBS 的 WebSocket 密碼，按「加到目前場景」，角色就會以透明背景顯示在 OBS，並跟著鏡頭、滑鼠或動作一起動。需要 OBS 28 以上，做法見[用 OBS 直播](docs/zh-TW/OBS.md)。
+- 新增「直播」分頁。輸入 OBS 的 WebSocket 密碼，按「加到目前場景」，角色就會以透明背景顯示在 OBS，並跟著鏡頭、滑鼠或動作一起動。需要 OBS 28 以上。Mac 版 OBS 如果原本沒有瀏覽器來源，第一次加入後要重新開啟 OBS。做法見[用 OBS 直播](docs/zh-TW/OBS.md)。
 - 編輯器被其他視窗蓋住，或切到別的分頁時，OBS 裡的角色會繼續動。關掉編輯器後，角色會自己呼吸；OBS 重開後，也會顯示最後一次的角色。
 - 在鏡頭和滑鼠模式按表情或動作，現在會疊加在追蹤上，不會中斷追蹤。
 - 新增 OBS 快捷鍵腳本，操作其他程式時也能切換表情、動作和構圖，也可以設成按住時才顯示表情。
@@ -35,7 +35,7 @@
 - 修正鏡頭追蹤左右相反的問題。只閉一隻眼時，角色不會再兩眼都閉；單邊挑眉、皺眉和歪嘴，也會出現在和鏡子裡相同的一側。頭轉得比較開時，兩眼會一起動。
 
 ### 简体中文
-- 新增“直播”标签页。输入 OBS 的 WebSocket 密码，点“添加到当前场景”，角色就会以透明背景显示在 OBS，并跟着摄像头、鼠标或动作一起动。需要 OBS 28 以上，做法见[用 OBS 直播](docs/zh-CN/OBS.md)。
+- 新增“直播”标签页。输入 OBS 的 WebSocket 密码，点“添加到当前场景”，角色就会以透明背景显示在 OBS，并跟着摄像头、鼠标或动作一起动。需要 OBS 28 以上。Mac 版 OBS 如果原本没有浏览器来源，第一次添加后要重新打开 OBS。做法见[用 OBS 直播](docs/zh-CN/OBS.md)。
 - 编辑器被其他窗口挡住，或切换到别的标签页时，OBS 里的角色会继续动。关掉编辑器后，角色会自己呼吸；OBS 重启后，也会显示最后一次的角色。
 - 在镜头和鼠标模式点表情或动作，现在会叠加在追踪上，不会中断追踪。
 - 新增 OBS 快捷键脚本，操作其他程序时也能切换表情、动作和构图，也可以设成按住时才显示表情。
