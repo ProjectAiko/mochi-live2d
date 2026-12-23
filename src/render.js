@@ -346,8 +346,12 @@ export function createRenderer(doc, textures, makeCanvas) {
           }
         }
         if (round > 0) {
+          // A round mouth that is drawn in is an "u", which is small all around.
+          const inward = Math.min(0, mW),
+            wide = 1 + (mW < 0 ? inward * 0.42 : mW * 0.18),
+            high = clamp(0.82 + p.open * 0.35, 0.78, 1.2) * (1 + inward * 0.32);
           ctx.save();
-          around(ctx, A.mouth, 0, clamp(1 + mW * 0.18, 0.78, 1.22), clamp(0.82 + p.open * 0.35, 0.78, 1.2));
+          around(ctx, A.mouth, 0, wide, high);
           part('round', round);
           ctx.restore();
         }

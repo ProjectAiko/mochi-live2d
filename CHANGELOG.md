@@ -10,6 +10,11 @@
 - 表情を自分で作れるようになりました。スライダーで作るか、カメラに向かって表情を作り、「＋」を押すと保存されます。あとから名前の変更、更新、削除ができます。1 キャラクターにつき 50 個まで保存でき、「配信」タブと OBS のホットキーにも表示されます。
 - 待機中の動きに「落ち着き」「元気」「きょろきょろ」「眠そう」を追加しました。タイムラインのモーションも再生できます。OBS のキャラクターも同じように動きます。
 - エディターでもホットキーを使えるようになりました。英字か数字のキーで、表情、動作、出力画面を切り替えられます。
+- カメラが、いつもの表情を覚えるようになりました。「校正」を押し、表情をゆるめて口を閉じたまま約 2 秒待つと、次からはそのまま使えます。保存先はこのブラウザだけで、いつでも消せます。
+- 左右の目を別々に追跡します。まばたきでは両目が一緒に閉じ、ウインクでは片目だけがしっかり閉じます。ウインクはカメラの設定でオフにできます。
+- 話しているときの口が、あ・い・う・え・お の 5 つの形になりました。
+- 目、眉、口は、いつもの表情との違いで動くようになりました。目が細めの人でも、目が半分閉じたまま、眉が下がったままにはなりません。横を向いたときに、左右の眉の高さがずれることもなくなりました。
+- 話しているときの口と、まばたきへの反応が速くなりました。
 - マウスモードでも自然にまばたきします。まばたきの間隔も一定ではなくなりました。
 - 待機中に表情を押しても手動に切り替わらず、待機中の動きに重なるようになりました。
 - 待機から手動に切り替えると、正面を向いた落ち着いた表情から始まるようになりました。顔を横に向けたまま、目を半分閉じたままで止まることはありません。
@@ -17,9 +22,12 @@
 - カスタム表情と待機中の動きの設定は、v0.7 以前で開いて保存し直すと失われます。
 - 選択中のトラックのキーをまとめて消す「全削除」ボタンを追加しました。
 - キーが多いモーションも滑らかに再生します。
+- 「口すぼめ」のときに「口幅」を狭くすると、口全体が小さくなるようになりました。
 - 「動作」タブを開いても、カメラやマウスの追従は止まらなくなりました。タイムラインを操作すると止まります。
 - まばたきやデモの途中でマウスモードに切り替えると、目が半分閉じたまま、またはデモの表情のまま戻らない問題を修正しました。
 - タッチ画面では、指でドラッグした方向をキャラクターが向くようになりました。
+- 少しだけカメラから外れて戻ると、「顔を検出中」の表示が消えない問題を修正しました。
+- スマートフォンや高さの低いウィンドウでカメラの設定を開くと、閉じるボタンが画面の外に出ていた問題を修正しました。
 
 ### English
 - You can now record a motion with the camera or the mouse in the Keys tab. Recording starts after a 3-second countdown and turns up to 10 seconds of movement into keyframes. Edit them like any other keys, or undo the whole take in one step.
@@ -27,6 +35,11 @@
 - You can now make your own expressions. Shape one with the sliders, or make a face at the camera, and press ＋ to save it. You can rename, update or delete it later. Each character can have 50, and they also appear in the Live tab and among the hotkeys for OBS.
 - Added four idle motions: Calm, Lively, Curious and Sleepy. The character can also play the motion from your timeline while idle. The character in OBS moves the same way.
 - The editor now has hotkeys of its own. Switch expressions, motions and the output picture with a letter or a digit.
+- The camera now remembers your usual face. Select Zero, relax your face and keep your mouth closed for about two seconds, and it is ready for your next visit. It stays in your browser, and you can delete it at any time.
+- Each eye is now tracked on its own. A blink closes both eyes together, and a wink closes one eye all the way. You can turn winks off in the camera options.
+- The mouth now takes five shapes while you talk, one for each Japanese vowel.
+- Eyes, eyebrows and mouth now move by how far they are from your usual face. If your eyes are narrow, the character no longer looks half asleep, and its eyebrows no longer droop. Turning your head no longer leaves one eyebrow higher than the other.
+- The mouth follows your speech more closely, and blinks are quicker.
 - The character now blinks naturally in mouse mode, and blinks no longer come at fixed intervals.
 - Pressing an expression in idle mode now puts it on top of the idle motion instead of switching to manual.
 - Switching from idle to manual now starts from a relaxed face that looks ahead, instead of stopping in the middle of a turn or a blink.
@@ -34,9 +47,12 @@
 - Custom expressions and the choice of idle motion are lost when a file is opened and saved again in v0.7 or older.
 - Added a Clear button that deletes every key on the selected track.
 - Motions with many keys now play smoothly.
+- A narrow Mouth Width now makes a round mouth smaller as a whole.
 - Opening the Keys tab no longer ends camera or mouse tracking. It ends when you use the timeline.
 - Fixed the eyes staying half closed, or the face of the demo staying on, after switching to Mouse during a blink or a demo.
 - On a touch screen, the character now follows your finger in mouse mode.
+- Fixed “Looking for face…” staying on after you left the picture for a moment.
+- Fixed the camera options pushing the Close button off the screen on phones and in low windows.
 
 ### 繁體中文
 - 「動作」分頁可以用鏡頭或滑鼠錄製動作了。按「錄製」後倒數 3 秒，最多錄 10 秒，動作會變成關鍵影格，可以接著修改，也可以一次復原整段錄製。
@@ -44,6 +60,11 @@
 - 可以自己做表情了。用滑桿調好，或對著鏡頭做出表情，再按「＋」就會存起來，之後可以改名、更新或刪除。每個角色最多 50 個，也會出現在「直播」分頁和 OBS 的快捷鍵裡。
 - 新增沉穩、活潑、東張西望、愛睏 4 種待機動作，也可以播放時間軸上的動作。OBS 裡的角色會做同樣的動作。
 - 編輯器裡也能用快捷鍵了。用英文字母或數字鍵切換表情、動作和輸出畫面。
+- 鏡頭會記住你平常的表情了。按「校正」，放鬆表情、閉上嘴巴約兩秒，下次開鏡頭就能直接使用。校正只存在這個瀏覽器，隨時可以刪除。
+- 左右眼分開追蹤。眨眼時兩眼一起閉，眨單眼時只有那一隻會完全閉上；也可以在鏡頭設定關掉眨單眼。
+- 說話時的嘴形有 A、I、U、E、O 五種（日文的あいうえお）。
+- 眼睛、眉毛和嘴巴改成跟你平常的表情比較。眼睛比較小的人，角色不會再一直半閉著眼，眉毛也不會一直垂著。轉頭時，兩邊眉毛也不會再一高一低。
+- 說話和眨眼時，角色的反應更快。
 - 滑鼠模式也會自然眨眼，眨眼的間隔不再固定。
 - 待機時按表情，會疊在待機動作上，不再切到手動。
 - 從待機切到手動時，角色會從正面的放鬆表情開始，不再停在轉頭或眨眼到一半的樣子。
@@ -51,9 +72,12 @@
 - 用 v0.7 或更早的版本打開檔案再存檔，自訂表情和待機動作的設定會消失。
 - 新增「清空」按鈕，一次刪除所選軌道的所有影格。
 - 影格很多的動作，現在也能順暢播放。
+- 「圓嘴」搭配收窄的「嘴寬」時，整個嘴巴會跟著縮小。
 - 打開「動作」分頁時，不會再中斷鏡頭或滑鼠追蹤；操作時間軸後才會停止。
 - 修正眨眼或展演到一半時切到滑鼠模式，眼睛停在半閉、臉停在展演表情的問題。
 - 在觸控螢幕使用滑鼠模式時，角色會看向手指拖曳的位置。
+- 修正短暫離開鏡頭再回來後，一直顯示「尋找人臉中」的問題。
+- 修正在手機或較矮的視窗打開鏡頭設定時，關閉鈕跑到畫面外的問題。
 
 ### 简体中文
 - “动作”标签页可以用镜头或鼠标录制动作了。点击“录制”后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
@@ -61,6 +85,11 @@
 - 可以自己做表情了。用滑杆调好，或对着镜头做出表情，再点击“＋”就会保存，之后可以改名、更新或删除。每个角色最多 50 个，也会出现在“直播”标签页和 OBS 的快捷键里。
 - 新增沉稳、活泼、东张西望、犯困 4 种待机动作，也可以播放时间轴上的动作。OBS 里的角色会做同样的动作。
 - 编辑器里也能用快捷键了。用英文字母或数字键切换表情、动作和输出画面。
+- 镜头会记住你平常的表情了。点击“校正”，放松表情、闭上嘴巴约两秒，下次开镜头就能直接使用。校正只存在这个浏览器，随时可以删除。
+- 左右眼分开追踪。眨眼时两眼一起闭，眨单眼时只有那一只会完全闭上；也可以在镜头设置关掉眨单眼。
+- 说话时的嘴形有 A、I、U、E、O 五种（日文的あいうえお）。
+- 眼睛、眉毛和嘴巴改成跟你平常的表情比较。眼睛比较小的人，角色不会再一直半闭着眼，眉毛也不会一直垂着。转头时，两边眉毛也不会再一高一低。
+- 说话和眨眼时，角色的反应更快。
 - 鼠标模式也会自然眨眼，眨眼的间隔不再固定。
 - 待机时点击表情，会叠加在待机动作上，不再切换到手动。
 - 从待机切换到手动时，角色会从正面的放松表情开始，不再停在转头或眨眼到一半的样子。
@@ -68,9 +97,12 @@
 - 用 v0.7 或更早的版本打开文件再保存，自定义表情和待机动作的设置会消失。
 - 新增“清空”按钮，一次删除所选轨道的所有关键帧。
 - 关键帧很多的动作，现在也能流畅播放。
+- “圆嘴”搭配收窄的“嘴宽”时，整个嘴巴会跟着缩小。
 - 打开“动作”标签页时，不会再中断镜头或鼠标追踪；操作时间轴后才会停止。
 - 修正眨眼或展演到一半时切换到鼠标模式，眼睛停在半闭、脸停在展演表情的问题。
 - 在触控屏幕使用鼠标模式时，角色会看向手指拖动的位置。
+- 修正短暂离开镜头再回来后，一直显示“寻找人脸中”的问题。
+- 修正在手机或较矮的窗口打开镜头设置时，关闭按钮跑到画面外的问题。
 
 ## [0.7.1] - 2026-12-23
 

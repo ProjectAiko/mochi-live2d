@@ -129,7 +129,7 @@ https://projectaiko.github.io/mochi-live2d/?mochi-output&view=face
 { "eventData": { "mochi": { "type": "expression", "name": "smile" } } }
 ```
 
-這個方式多一種訊息 `{ "type": "calibrate" }`，可以校正鏡頭。
+這個方式多一種訊息 `{ "type": "calibrate" }`，可以校正鏡頭。效果和編輯器的「校正」相同，會把當下的表情記成你平常的表情。
 
 ### 命令列範例
 

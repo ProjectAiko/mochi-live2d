@@ -111,8 +111,19 @@ Aiko's back hair already has an 8 px correction to the left in its base position
 
 - **Idle.** Left alone, the character breathes, blinks and sways a little. The menu next to the modes makes it calm, lively, curious or sleepy, or plays the motion from your timeline. Each character remembers its own choice.
 - **Demo, Mouse and Manual.** Play the 24-second demo, have the character follow your cursor, or pose it with the sliders and XY pad.
-- **Camera.** Face forward with your eyes open and mouth closed for about one second to calibrate. Select **Zero** to calibrate again later. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load.
+- **Camera.** Face forward with your eyes open and mouth closed, and the character starts to follow you. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load. Before you use it for the first time, [let the camera remember your face](#let-the-camera-remember-your-face).
 - **Microphone.** Turn it on from the camera panel and the mouth follows your voice.
+
+### Let the camera remember your face
+
+Eyes, eyebrows and mouths look different on everybody, even at rest. Calibrate once, and the character moves by how far you are from your usual face.
+
+1. Relax your face, close your mouth and look at the screen.
+2. Select **Zero** in the camera window and hold still for about two seconds, until it says that your usual face is saved.
+
+The calibration is kept in your current browser and used the next time you turn on the camera. Calibrate again when somebody else uses it, when you put on glasses, or when the character no longer matches your face. To delete it, open **Opts** in the camera window and select **Forget it**. Offline tracking does not save a calibration.
+
+Each eye is tracked on its own, so the character winks when you do. If you do not want that, turn off **Winks** under **Opts**. When you talk, the mouth takes one of five shapes, one for each Japanese vowel (A, I, U, E, O). The camera window shows which one it is.
 
 ### Make your own expressions
 
@@ -187,6 +198,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | --- | --- |
 | Imported artwork and edits | Stay in your browser's IndexedDB and localStorage |
 | Camera video | Analyzed in your browser. The editor does not upload it |
+| Camera calibration | Proportions of your face, as numbers. They stay in localStorage and are not part of character files, settings JSON or backups |
 | Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
 | Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 

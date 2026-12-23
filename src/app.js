@@ -8,6 +8,13 @@ import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, r
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
+import { OneEuroFilter } from './one-euro.js';
+import { createCalibration } from './tracking-calibration.js';
+import { measureFace } from './tracking-measure.js';
+import { createOfflineTracker } from './tracking-offline.js';
+import { drawFace, drawOffline } from './tracking-overlay.js';
+import { createPoseTracker } from './tracking-pose.js';
+import { forgetProfile, hasProfile, readProfile, saveProfile } from './tracking-profile.js';
 import { DICT, ACCENTS } from './i18n.js';
 import { faceOf, findFace, poseWith } from './faces.js';
 import { createFacePanel } from './face-panel.js';
@@ -64,8 +71,13 @@ const TRACKING = ['camera', 'mouse'];
 // While something moves the pose, a face goes on top of it. Otherwise it goes on
 // the sliders.
 const OVERLAID = ['idle', ...TRACKING];
-// Faces that the calibration takes, with the model and without a network.
-const CALIBRATION = { ready: 10, fallback: 12 };
+// Milliseconds between two pictures of the camera that are looked at, and the
+// longest time in seconds that may count between them. A camera that has just
+// started has no picture before.
+const CAMERA_GAP = 33;
+const LONGEST_GAP = 0.2;
+// Seconds that somebody has to read what came of a calibration.
+const HINT_TIME = 5;
 
 const $ = (id) => document.getElementById(id);
 // Sliders, checkboxes and menus keep the focus after use but have no undo of
@@ -794,40 +806,8 @@ async function main() {
     };
   }
 
-  class OneEuroFilter {
-    constructor(minCutoff = 1.5, beta = 0.1, dCutoff = 1.0) {
-      this.minCutoff = minCutoff;
-      this.beta = beta;
-      this.dCutoff = dCutoff;
-      this.reset();
-    }
-    reset() {
-      this.x = null;
-      this.dx = 0;
-      this.t = null;
-    }
-    alpha(cutoff, dt) {
-      const tau = 1 / (2 * Math.PI * cutoff);
-      return 1 / (1 + tau / dt);
-    }
-    filter(v, tSec) {
-      if (this.x === null || this.t === null) {
-        this.x = v;
-        this.dx = 0;
-        this.t = tSec;
-        return v;
-      }
-      const dt = Math.max(1 / 240, Math.min(0.15, tSec - this.t));
-      this.t = tSec;
-      const ad = this.alpha(this.dCutoff, dt);
-      const rawDx = (v - this.x) / dt;
-      this.dx = ad * rawDx + (1 - ad) * this.dx;
-      const cutoff = this.minCutoff + this.beta * Math.abs(this.dx);
-      const a = this.alpha(cutoff, dt);
-      this.x = a * v + (1 - a) * this.x;
-      return this.x;
-    }
-  }
+  // The lips and the lids are quick, or words and blinks would get lost. The head
+  // may take its time.
   const camFilters = {
     yaw: new OneEuroFilter(1.3, 0.07),
     pitch: new OneEuroFilter(1.3, 0.07),
@@ -835,21 +815,21 @@ async function main() {
     bodyX: new OneEuroFilter(1.1, 0.08),
     bodyY: new OneEuroFilter(1.1, 0.08),
     bodyZ: new OneEuroFilter(0.9, 0.06),
-    gaze: new OneEuroFilter(1.8, 0.14),
-    gazeY: new OneEuroFilter(1.8, 0.14),
-    blink: new OneEuroFilter(2.8, 0.28),
-    wink: new OneEuroFilter(2.8, 0.28),
-    winkL: new OneEuroFilter(2.8, 0.28),
+    gaze: new OneEuroFilter(2.4, 0.22),
+    gazeY: new OneEuroFilter(2.4, 0.22),
+    blink: new OneEuroFilter(5, 0.8),
+    wink: new OneEuroFilter(5, 0.8),
+    winkL: new OneEuroFilter(5, 0.8),
     eyeWide: new OneEuroFilter(2.2, 0.18),
-    open: new OneEuroFilter(2.2, 0.22),
-    round: new OneEuroFilter(1.8, 0.15),
-    mouthForm: new OneEuroFilter(1.6, 0.14),
-    mouthW: new OneEuroFilter(1.6, 0.14),
+    open: new OneEuroFilter(5, 0.8),
+    round: new OneEuroFilter(4, 0.5),
+    mouthForm: new OneEuroFilter(2.4, 0.2),
+    mouthW: new OneEuroFilter(3, 0.3),
     mouthX: new OneEuroFilter(1.8, 0.15),
     cheekPuff: new OneEuroFilter(1.6, 0.14),
-    brow: new OneEuroFilter(1.5, 0.12),
-    browR: new OneEuroFilter(1.6, 0.14),
-    browL: new OneEuroFilter(1.6, 0.14),
+    brow: new OneEuroFilter(2.5, 0.25),
+    browR: new OneEuroFilter(2.5, 0.25),
+    browL: new OneEuroFilter(2.5, 0.25),
     blush: new OneEuroFilter(0.7, 0.03),
   };
   let camStream = null;
@@ -859,73 +839,20 @@ async function main() {
   let camIdleActive = false;
   let mpLandmarker = null;
   let mpState = 'idle'; // 'idle' | 'loading' | 'ready' | 'fallback'
-  const camWork = makeCanvas(80, 60);
-  const camCtx = camWork.getContext('2d', { willReadFrequently: true });
-  let camCalib = {
-    count: 0,
-    yaw: 0,
-    pitch: 0,
-    roll: 0,
-    posX: 0,
-    posY: 0,
-    posZ: 0,
-    browDistL: 0,
-    browDistR: 0,
-    irisX: 0.5,
-    irisY: 0,
-    bsGazeX: 0,
-    bsGazeY: 0,
-    mar: 0.04,
-    mouthRatio: 0.36,
-    lipCurve: 0,
-    x: 40,
-    y: 30,
-    eyeLDark: 0.25,
-    eyeRDark: 0.25,
-    pupilX: 0,
-    pupilY: 0,
-    mouthDark: 0.2,
-    mouthOffX: 0,
-    frownDark: 0.1,
+  // A browser that blocks storage throws as soon as somebody touches it, so
+  // nobody does before it is needed.
+  const storage = {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, text) => localStorage.setItem(key, text),
+    removeItem: (key) => localStorage.removeItem(key),
   };
-  let camMouthOpen = false;
-  const camTarget = {
-    yaw: 0,
-    pitch: 0,
-    roll: 0,
-    bodyX: 0,
-    bodyY: 0,
-    bodyZ: 0,
-    gaze: 0,
-    gazeY: 0,
-    blink: 0,
-    wink: 0,
-    winkL: 0,
-    eyeWide: 0,
-    open: 0,
-    round: 0,
-    mouthForm: 0,
-    mouthW: 0,
-    mouthX: 0,
-    cheekPuff: 0,
-    brow: 0,
-    browR: 0,
-    browL: 0,
-    blush: 0,
-    happyEye: 0,
-  };
-
-  // MediaPipe FaceLandmarker contour indices for clean overlay drawing.
-  const MP_FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
-  const MP_EYE_L = [33, 160, 158, 133, 153, 144];
-  const MP_EYE_R = [362, 385, 387, 263, 373, 380];
-  const MP_BROW_L = [70, 63, 105, 66, 107];
-  const MP_BROW_R = [336, 296, 334, 293, 300];
-  const MP_LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
-  const MP_INNER_LIPS = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
-  // Degrees off the camera at which the far eye begins to follow the near one, and at which it does nothing else.
-  const FAR_EYE_FADES = 15;
-  const FAR_EYE_GONE = 25;
+  const calibration = createCalibration(readProfile(storage));
+  const offline = createOfflineTracker(makeCanvas);
+  let trackPose = createPoseTracker();
+  const calmPose = Object.fromEntries([...Object.keys(camFilters), 'happyEye'].map((key) => [key, 0]));
+  let camTarget = { ...calmPose };
+  // Seconds that the line in the picture stays.
+  let camHintLeft = 0;
 
   const camOpts = {
     privacy: true,
@@ -934,6 +861,7 @@ async function main() {
     move: true,
     expr: true,
     blush: true,
+    wink: true,
     idle: true,
     smooth: true,
     headGain: 1,
@@ -954,60 +882,84 @@ async function main() {
 
   function applyCamIdle(now) {
     if (!camLastFaceSeen) camLastFaceSeen = now;
-    if (!camOpts.idle || now - camLastFaceSeen < 1500) {
-      if ($('camLabel')) $('camLabel').textContent = tr('cam.searching');
-      return;
-    }
+    if (!camOpts.idle || now - camLastFaceSeen < 1500) return;
     camIdleActive = true;
-    if ($('camLabel')) $('camLabel').textContent = tr('cam.lostIdle');
     const p = idlePose(now * 0.001, state.idle, state.keyframes);
-    for (const k of Object.keys(camTarget)) {
-      camTarget[k] = p[k] ?? 0;
-    }
+    camTarget = Object.fromEntries(Object.keys(calmPose).map((key) => [key, p[key] ?? 0]));
   }
 
+  // While the model loads, the offline tracker only stands in for it.
   function isCalibrated() {
-    return camCalib.count >= CALIBRATION[mpState];
+    return mpState === 'ready' ? !!calibration.normal : mpState === 'fallback' && offline.isReady;
   }
-  function resetCamCalibration() {
-    camMouthOpen = false;
+  function camStatus(isSeen) {
+    if (mpState === 'loading') return 'cam.loading';
+    if (!isSeen) return camIdleActive ? 'cam.lostIdle' : 'cam.searching';
+    if (!isCalibrated()) return 'cam.calibing';
+    return mpState === 'ready' ? 'cam.aiReady' : 'cam.offline';
+  }
+  function showCamStatus(isSeen) {
+    const text = tr(camStatus(isSeen));
+    if ($('camLabel').textContent !== text) $('camLabel').textContent = text;
+  }
+
+  // A line over the picture, for somebody who looks into the camera. It stays
+  // during a calibration, and then as long as it takes to read it.
+  function showCamHint(key) {
+    const hint = $('camHint');
+    hint.textContent = key ? tr(key) : '';
+    // The language may change while the line is there.
+    if (key) hint.setAttribute('data-i18n', key);
+    else hint.removeAttribute('data-i18n');
+    camHintLeft = key ? HINT_TIME : 0;
+  }
+  function updateCamHint(seconds) {
+    if (camHintLeft <= 0) return;
+    $('camHint').style.setProperty('--done', calibration.progress);
+    if (!calibration.isAsking) camHintLeft -= seconds;
+    if (camHintLeft <= 0) showCamHint(null);
+  }
+
+  // Everything that is known about somebody in front of the camera starts anew.
+  function restartTracking() {
+    calibration.restart();
+    offline.restart();
+    trackPose = createPoseTracker();
     camIdleActive = false;
     camLastFaceSeen = performance.now();
     for (const f of Object.values(camFilters)) f.reset();
-    camCalib = {
-      count: 0,
-      yaw: 0,
-      pitch: 0,
-      roll: 0,
-      posX: 0,
-      posY: 0,
-      posZ: 0,
-      browDistL: 0,
-      browDistR: 0,
-      irisX: 0,
-      irisY: 0,
-      bsGazeX: 0,
-      bsGazeY: 0,
-      mar: 0,
-      mouthRatio: 0,
-      lipCurve: 0,
-      x: 0,
-      y: 0,
-      eyeLDark: 0,
-      eyeRDark: 0,
-      pupilX: 0,
-      pupilY: 0,
-      mouthDark: 0,
-      mouthOffX: 0,
-      frownDark: 0,
-    };
-    if ($('camLabel')) $('camLabel').textContent = tr('cam.calibing');
+    showCamHint(null);
+  }
+  // The normal face, on request. What the offline tracker knows about it is only
+  // good for this light and this place. A model that still loads takes it later.
+  function calibrate() {
+    if (!camStream) return;
+    if (mpState === 'fallback') {
+      offline.restart();
+      return showCamHint('cam.calibForNow');
+    }
+    calibration.ask();
+    showCamHint('cam.calibAsk');
+  }
+  // The other tracker takes over, and also what somebody has asked for.
+  function changeTracker(next) {
+    const isAsked = calibration.isAsking;
+    mpState = next;
+    restartTracking();
+    if (isAsked) calibrate();
+  }
+  function finishCalibration(news) {
+    if (news === 'missed') return showCamHint('cam.calibMissed');
+    showCamHint(saveProfile(storage, calibration.normal) ? 'cam.calibDone' : 'cam.calibUnsaved');
+    syncProfile();
+  }
+  function syncProfile() {
+    $('camForget').hidden = !hasProfile(storage);
   }
 
   async function loadMediaPipe() {
     if (mpState === 'ready' || mpState === 'loading') return;
     mpState = 'loading';
-    if ($('camLabel')) $('camLabel').textContent = tr('cam.loading');
     try {
       const vision = await Promise.race([
         import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'),
@@ -1027,11 +979,9 @@ async function main() {
         outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: true,
       });
-      mpState = 'ready';
-      resetCamCalibration();
+      changeTracker('ready');
     } catch {
-      mpState = 'fallback';
-      if ($('camLabel')) $('camLabel').textContent = tr('cam.offline');
+      changeTracker('fallback');
     }
   }
 
@@ -1075,7 +1025,8 @@ async function main() {
         await video.play();
         if (camOpening !== request) return;
       }
-      resetCamCalibration();
+      restartTracking();
+      camTarget = { ...calmPose };
       if ($('camBox')) $('camBox').hidden = false;
       changeMode('camera');
       loadMediaPipe();
@@ -1090,515 +1041,64 @@ async function main() {
     }
   }
 
-  function drawTag(octx, text, x, y, color) {
-    octx.font = 'bold 10px -apple-system, sans-serif';
-    const w = octx.measureText(text).width + 6;
-    const tx = clamp(x, 2, octx.canvas.width - w - 2);
-    const ty = clamp(y, 12, octx.canvas.height - 2);
-    octx.fillStyle = 'rgba(15, 11, 22, 0.78)';
-    octx.fillRect(tx, ty - 11, w, 13);
-    octx.fillStyle = color;
-    octx.fillText(text, tx + 3, ty - 1);
-  }
-
-  function drawPoly(octx, pts, color, lw = 1.6, close = true) {
-    if (!pts.length) return;
-    octx.beginPath();
-    octx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) octx.lineTo(pts[i][0], pts[i][1]);
-    if (close) octx.closePath();
-    octx.strokeStyle = color;
-    octx.lineWidth = lw;
-    octx.stroke();
-  }
-
-  function analyzeFallbackFrame(video) {
-    const W = 80, H = 60;
-    camCtx.save();
-    camCtx.translate(W, 0);
-    camCtx.scale(-1, 1);
-    camCtx.drawImage(video, 0, 0, W, H);
-    camCtx.restore();
-    const { data } = camCtx.getImageData(0, 0, W, H);
-    const mask = new Uint8Array(W * H);
-    for (let y = 4; y < H - 4; y++) {
-      for (let x = 6; x < W - 6; x++) {
-        const idx = y * W + x;
-        const i = idx * 4;
-        const r = data[i], g = data[i + 1], b = data[i + 2];
-        const Y = 0.299 * r + 0.587 * g + 0.114 * b;
-        const Cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-        const Cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-        if (Y > 52 && Cb >= 76 && Cb <= 128 && Cr >= 132 && Cr <= 176) mask[idx] = 1;
-      }
+  // What the model sees in a picture, or null without a face.
+  function detectFace(video, now) {
+    let result;
+    try {
+      result = mpLandmarker.detectForVideo(video, now);
+    } catch {
+      changeTracker('fallback');
+      return null;
     }
-    // Keep only the largest central connected skin region to reject background.
-    const seen = new Uint8Array(W * H);
-    let best = null;
-    const queue = new Int32Array(W * H);
-    for (let y = 6; y < H - 6; y++) {
-      for (let x = 8; x < W - 8; x++) {
-        const start = y * W + x;
-        if (!mask[start] || seen[start]) continue;
-        let head = 0, tail = 0;
-        queue[tail++] = start;
-        seen[start] = 1;
-        let count = 0, sx = 0, sy = 0;
-        let minX = W, maxX = 0, minY = H, maxY = 0;
-        while (head < tail) {
-          const cur = queue[head++];
-          const cx0 = cur % W, cy0 = (cur / W) | 0;
-          count++; sx += cx0; sy += cy0;
-          if (cx0 < minX) minX = cx0; if (cx0 > maxX) maxX = cx0;
-          if (cy0 < minY) minY = cy0; if (cy0 > maxY) maxY = cy0;
-          for (const d of [-1, 1, -W, W]) {
-            const nb = cur + d;
-            if (nb >= 0 && nb < W * H && mask[nb] && !seen[nb]) {
-              seen[nb] = 1;
-              queue[tail++] = nb;
-            }
-          }
-        }
-        if (count < 35) continue;
-        const bx = sx / count, by = sy / count;
-        const centerBonus = Math.exp(-(((bx - W / 2) / 26) ** 2 + ((by - H / 2) / 22) ** 2));
-        const score = count * (0.4 + 0.6 * centerBonus);
-        if (!best || score > best.score)
-          best = { score, cx: bx, cy: by, minX, maxX, minY, maxY };
-      }
-    }
-    if (!best) return null;
-    const bw = clamp(best.maxX - best.minX, 14, 52);
-    const bh = clamp(best.maxY - best.minY, 16, 48);
-    const cx = best.cx, cy = best.cy;
-    // Estimate average skin brightness inside the face box for adaptive thresholding.
-    let skinLumSum = 0, skinLumN = 0;
-    for (let y = best.minY; y <= best.maxY; y++) {
-      for (let x = best.minX; x <= best.maxX; x++) {
-        const idx = y * W + x;
-        if (!mask[idx]) continue;
-        const i = idx * 4;
-        skinLumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-        skinLumN++;
-      }
-    }
-    const faceLum = skinLumN ? skinLumSum / skinLumN : 145;
-    // Locate eyes & mouth inside the face box using adaptive contrast vs skin brightness.
-    const findFeature = (x0, x1, y0, y1, darkRatio) => {
-      let wSum = 0, sx = 0, sy = 0, darkN = 0, total = 0;
-      let minDX = W, maxDX = 0, minDY = H, maxDY = 0;
-      const thresh = faceLum * darkRatio;
-      const ax = Math.max(2, Math.floor(x0)), bx = Math.min(W - 2, Math.ceil(x1));
-      const ay = Math.max(2, Math.floor(y0)), by = Math.min(H - 2, Math.ceil(y1));
-      for (let y = ay; y <= by; y++) {
-        for (let x = ax; x <= bx; x++) {
-          const i = (y * W + x) * 4;
-          const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-          total++;
-          const diff = faceLum - lum;
-          if (lum < thresh) {
-            darkN++;
-            if (x < minDX) minDX = x; if (x > maxDX) maxDX = x;
-            if (y < minDY) minDY = y; if (y > maxDY) maxDY = y;
-          }
-          if (diff > 12) { wSum += diff; sx += x * diff; sy += y * diff; }
-        }
-      }
-      return {
-        x: wSum ? sx / wSum : (x0 + x1) * 0.5,
-        y: wSum ? sy / wSum : (y0 + y1) * 0.5,
-        dark: total ? darkN / total : 0.15,
-        contrast: total ? wSum / (total * Math.max(40, faceLum)) : 0,
-        aspect: maxDX > minDX ? (maxDY - minDY + 1) / (maxDX - minDX + 1) : 0.3,
-      };
-    };
-    const eyeL = findFeature(cx - bw * 0.36, cx - bw * 0.06, cy - bh * 0.26, cy + bh * 0.02, 0.78);
-    const eyeR = findFeature(cx + bw * 0.06, cx + bw * 0.36, cy - bh * 0.26, cy + bh * 0.02, 0.78);
-    const frown = findFeature(cx - bw * 0.15, cx + bw * 0.15, cy - bh * 0.32, cy - bh * 0.10, 0.80);
-    const mouth = findFeature(cx - bw * 0.22, cx + bw * 0.22, cy + bh * 0.14, cy + bh * 0.42, 0.74);
-    const roll = clamp(Math.atan2(eyeR.y - eyeL.y, Math.max(4, eyeR.x - eyeL.x)) * (180 / Math.PI) * 0.75, -12, 12);
-    const pOffLX = (eyeL.x - (cx - bw * 0.21)) / Math.max(3, bw * 0.15);
-    const pOffRX = (eyeR.x - (cx + bw * 0.21)) / Math.max(3, bw * 0.15);
-    const pOffLY = (eyeL.y - (cy - bh * 0.12)) / Math.max(3, bh * 0.14);
-    const pOffRY = (eyeR.y - (cy - bh * 0.12)) / Math.max(3, bh * 0.14);
+    const points = result.faceLandmarks?.[0];
+    if (!points) return null;
+    const scores = result.faceBlendshapes?.[0]?.categories ?? [];
     return {
-      cx, cy, bw, bh, eyeL, eyeR, mouth, roll,
-      eyeLDark: eyeL.contrast,
-      eyeRDark: eyeR.contrast,
-      pupilX: (pOffLX + pOffRX) * 0.5,
-      pupilY: (pOffLY + pOffRY) * 0.5,
-      frownDark: frown.dark + frown.contrast * 0.7,
-      mouthDark: mouth.dark + mouth.contrast * 0.6,
-      mouthAspect: mouth.aspect,
+      points,
+      scores: Object.fromEntries(scores.map(({ categoryName, score }) => [categoryName, score])),
+      matrix: result.facialTransformationMatrixes?.[0]?.data,
     };
   }
 
-  function drawMeterBars(octx, shutL, shutR, openVal, angryVal) {
-    const H = octx.canvas.height;
-    const drawBar = (x, label, val, color) => {
-      octx.fillStyle = 'rgba(15, 11, 22, 0.74)';
-      octx.fillRect(x, H - 18, 74, 14);
-      octx.fillStyle = color;
-      octx.font = 'bold 9px -apple-system, sans-serif';
-      octx.fillText(label, x + 3, H - 8);
-      octx.fillStyle = 'rgba(255,255,255,0.18)';
-      octx.fillRect(x + 25, H - 13, 45, 5);
-      octx.fillStyle = color;
-      octx.fillRect(x + 25, H - 13, 45 * clamp(val, 0, 1), 5);
-    };
-    drawBar(4, tr('cam.meterEyeL'), shutL, '#f4b860');
-    drawBar(82, tr('cam.meterEyeR'), shutR, '#fbbf24');
-    drawBar(160, tr('cam.meterMouth'), openVal, '#ff6b9d');
-    drawBar(238, tr('cam.meterAngry'), angryVal, '#f97316');
+  // These two follow a face with and without the model. They return how to mark
+  // it in the picture, or null without a face.
+  function followModel(video, now, seconds) {
+    const seen = detectFace(video, now);
+    if (!seen) {
+      if (calibration.miss(seconds)) finishCalibration('missed');
+      return null;
+    }
+    const face = measureFace(seen, video.videoHeight / video.videoWidth || undefined),
+      news = calibration.see(face, seconds);
+    if (news) finishCalibration(news);
+    if (calibration.normal) camTarget = trackPose(face, calibration.normal, camOpts, seconds);
+    return (ctx) => drawFace(ctx, seen.points, camTarget, tr);
+  }
+  function followOffline(video) {
+    const seen = offline.look(video);
+    if (!seen) return null;
+    camTarget = { ...calmPose, ...offline.step(seen, camOpts) };
+    return (ctx) => drawOffline(ctx, seen, camTarget, tr);
   }
 
   function updateCameraTracking(now) {
     const video = $('camVideo');
-    if (!camStream || !video || video.readyState < 2) return;
-    if (now - camLastSample < 33) return;
+    if (!camStream || !video || video.readyState < 2 || now - camLastSample < CAMERA_GAP) return;
+    const seconds = Math.min(LONGEST_GAP, (now - camLastSample) / 1000);
     camLastSample = now;
-    const ov = $('camOverlay');
-    const octx = ov?.getContext('2d');
-    if (octx) octx.clearRect(0, 0, ov.width, ov.height);
-
-    // Engine A: MediaPipe 468-point FaceLandmarker (high accuracy)
-    if (mpState === 'ready' && mpLandmarker) {
-      let result;
-      try {
-        result = mpLandmarker.detectForVideo(video, now);
-      } catch {
-        mpState = 'fallback';
-      }
-      const lm = result?.faceLandmarks?.[0];
-      if (!lm) {
-        applyCamIdle(now);
-        return;
-      }
+    const mark = mpState === 'ready' ? followModel(video, now, seconds) : followOffline(video);
+    if (mark) {
       camLastFaceSeen = now;
-      if (camIdleActive) {
-        camIdleActive = false;
-        if (camCalib.count >= CALIBRATION.ready && $('camLabel')) $('camLabel').textContent = tr('cam.aiReady');
-      }
-      const dist = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
-      const faceH = Math.max(0.05, dist(10, 152));
-      const mat = result.facialTransformationMatrixes?.[0]?.data;
-      let rawYaw = 0, rawPitch = 0, rawRoll = 0;
-      let rawPosX = 0, rawPosY = 0, rawPosZ = 0;
-      if (mat && mat.length >= 16) {
-        rawYaw = Math.atan2(mat[8], mat[10]) * (180 / Math.PI);
-        rawPitch = Math.asin(clamp(mat[9], -1, 1)) * (180 / Math.PI);
-        rawRoll = Math.atan2(-mat[1], mat[5]) * (180 / Math.PI);
-        rawPosX = mat[12];
-        rawPosY = mat[13];
-        rawPosZ = mat[14];
-      } else {
-        const nose = lm[1], leftC = lm[234], rightC = lm[454];
-        rawYaw = (((nose.x - leftC.x) / Math.max(0.05, rightC.x - leftC.x) - 0.5) * 75);
-        rawPitch = ((0.5 - nose.y) * 55);
-        rawRoll = Math.atan2(lm[263].y - lm[33].y, lm[263].x - lm[33].x) * (180 / Math.PI);
-        rawPosX = (nose.x - 0.5) * 40;
-        rawPosY = (0.5 - nose.y) * 30;
-        rawPosZ = (faceH - 0.35) * 60;
-      }
-      const bs = Object.fromEntries(
-        (result.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score]),
-      );
-      // MediaPipe raw-image coordinates: 33/133 = image-left (user's right eye -> screen right -> Mochi eyeL/winkL);
-      // 362/263 = image-right (user's left eye -> screen left -> Mochi eyeR/wink).
-      // Blendshapes go by the user as well, so eyeBlinkLeft and browDownLeft belong to 362/263.
-      const earImgL = dist(159, 145) / Math.max(0.01, dist(33, 133));
-      const earImgR = dist(386, 374) / Math.max(0.01, dist(362, 263));
-      const geoShutScreenR = clamp((0.23 - earImgL) / 0.11, 0, 1);
-      const geoShutScreenL = clamp((0.23 - earImgR) / 0.11, 0, 1);
-      const browDistImgL = dist(107, 133) / faceH;
-      const browDistImgR = dist(336, 362) / faceH;
-      let irisX = 0.5, irisY = 0;
-      if (lm[468] && lm[473]) {
-        const wR = Math.max(0.005, lm[133].x - lm[33].x);
-        const wL = Math.max(0.005, lm[263].x - lm[362].x);
-        const rxR = (lm[468].x - lm[33].x) / wR;
-        const rxL = (lm[473].x - lm[362].x) / wL;
-        // Measure vertical iris offset against fixed eye-corner midlines (avoids upper-eyelid inversion).
-        const midYR = (lm[33].y + lm[133].y) * 0.5;
-        const midYL = (lm[362].y + lm[263].y) * 0.5;
-        const ryR = (midYR - lm[468].y) / wR;
-        const ryL = (midYL - lm[473].y) / wL;
-        irisX = (rxR + rxL) * 0.5;
-        irisY = (ryR + ryL) * 0.5;
-      }
-      // MediaPipe blendshapes use subject's anatomical Left/Right:
-      // looking toward subject's right (= mirrored screen right = +gaze) raises eyeLookOutRight + eyeLookInLeft.
-      const lookL = ((bs.eyeLookOutLeft || 0) + (bs.eyeLookInRight || 0)) * 0.5;
-      const lookR = ((bs.eyeLookOutRight || 0) + (bs.eyeLookInLeft || 0)) * 0.5;
-      const rawBsGazeX = lookR - lookL;
-      const lookUp = ((bs.eyeLookUpLeft || 0) + (bs.eyeLookUpRight || 0)) * 0.5;
-      const lookDown = ((bs.eyeLookDownLeft || 0) + (bs.eyeLookDownRight || 0)) * 0.5;
-      const rawBsGazeY = lookUp - lookDown;
-      const mouthW = Math.max(0.01, dist(61, 291));
-      const faceW = Math.max(0.05, dist(234, 454));
-      const mouthRatio = mouthW / faceW;
-      const mar = dist(13, 14) / mouthW;
-      const lipMidY = (lm[0].y + lm[17].y) * 0.5;
-      const cornerY = (lm[61].y + lm[291].y) * 0.5;
-      const lipCurve = (lipMidY - cornerY) / mouthW;
-
-      if (camCalib.count < CALIBRATION.ready) {
-        camCalib.count++;
-        camCalib.yaw += (rawYaw - camCalib.yaw) / camCalib.count;
-        camCalib.pitch += (rawPitch - camCalib.pitch) / camCalib.count;
-        camCalib.roll += (rawRoll - camCalib.roll) / camCalib.count;
-        camCalib.posX += (rawPosX - camCalib.posX) / camCalib.count;
-        camCalib.posY += (rawPosY - camCalib.posY) / camCalib.count;
-        camCalib.posZ += (rawPosZ - camCalib.posZ) / camCalib.count;
-        camCalib.browDistL += (browDistImgL - camCalib.browDistL) / camCalib.count;
-        camCalib.browDistR += (browDistImgR - camCalib.browDistR) / camCalib.count;
-        camCalib.irisX += (irisX - camCalib.irisX) / camCalib.count;
-        camCalib.irisY += (irisY - camCalib.irisY) / camCalib.count;
-        camCalib.bsGazeX += (rawBsGazeX - camCalib.bsGazeX) / camCalib.count;
-        camCalib.bsGazeY += (rawBsGazeY - camCalib.bsGazeY) / camCalib.count;
-        camCalib.mar += (mar - camCalib.mar) / camCalib.count;
-        camCalib.mouthRatio += (mouthRatio - camCalib.mouthRatio) / camCalib.count;
-        camCalib.lipCurve += (lipCurve - camCalib.lipCurve) / camCalib.count;
-        if (camCalib.count === CALIBRATION.ready && $('camLabel'))
-          $('camLabel').textContent = tr('cam.aiReady');
-      } else {
-        const hg = camOpts.headGain;
-        const bg = camOpts.bodyGain;
-        camTarget.yaw = clamp(-(rawYaw - camCalib.yaw) * 1.15 * hg, -30, 30);
-        camTarget.pitch = clamp((rawPitch - camCalib.pitch) * 1.25 * hg, -30, 30);
-        camTarget.roll = clamp(-(rawRoll - camCalib.roll) * 0.7 * hg, -12, 12);
-        // Body X / Y / Z translation & zoom from 4x4 matrix (individually toggleable in camera settings).
-        camTarget.bodyX = camOpts.move ? clamp(-(rawPosX - camCalib.posX) / 14 * bg, -1, 1) : 0;
-        camTarget.bodyY = camOpts.move ? clamp((rawPosY - camCalib.posY) / 10 * bg, -1, 1) : 0;
-        camTarget.bodyZ = camOpts.zoom ? clamp((rawPosZ - camCalib.posZ) / 18 * bg, -1, 1) : 0;
-        // Independent left & right eye tracking (with user-tunable blink sensitivity).
-        const bSens = clamp(camOpts.blinkSens ?? 1, 0.5, 1.8);
-        const bThresh = 0.12 / bSens;
-        const seenScreenL = clamp((Math.max(bs.eyeBlinkLeft || 0, geoShutScreenL) - bThresh) * 1.45 * bSens, 0, 1);
-        const seenScreenR = clamp((Math.max(bs.eyeBlinkRight || 0, geoShutScreenR) - bThresh) * 1.45 * bSens, 0, 1);
-        // On a turned head the far eye reads as open even while both look down, which would be a wink.
-        const near = rawYaw > 0 ? seenScreenR : seenScreenL;
-        const linked = clamp((Math.abs(rawYaw) - FAR_EYE_FADES) / (FAR_EYE_GONE - FAR_EYE_FADES), 0, 1);
-        const shutScreenL = seenScreenL + (near - seenScreenL) * linked;
-        const shutScreenR = seenScreenR + (near - seenScreenR) * linked;
-        const bothBlink = Math.min(shutScreenL, shutScreenR);
-        camTarget.blink = bothBlink;
-        camTarget.wink = shutScreenL - bothBlink;
-        camTarget.winkL = shutScreenR - bothBlink;
-        // Calibrated eyeball gaze (aligned signs between blendshapes and iris landmarks; freeze during full blink).
-        if (bothBlink < 0.55) {
-          const bsGazeX = clamp((rawBsGazeX - camCalib.bsGazeX) * 2.4, -1, 1);
-          const irisGazeX = clamp((camCalib.irisX - irisX) * 8.5, -1, 1);
-          camTarget.gaze = clamp(bsGazeX * 0.65 + irisGazeX * 0.55, -1, 1);
-          const bsGazeY = clamp((rawBsGazeY - camCalib.bsGazeY) * 2.6, -1, 1);
-          const irisGazeY = clamp((irisY - camCalib.irisY) * 11.0, -1, 1);
-          camTarget.gazeY = clamp(bsGazeY * 0.65 + irisGazeY * 0.55, -1, 1);
-        }
-        // Surprised wide-eye & cheek-puff detection.
-        const wideAmt = ((bs.eyeWideLeft || 0) + (bs.eyeWideRight || 0)) * 0.5;
-        camTarget.eyeWide = camOpts.expr ? clamp((wideAmt - 0.22) * 1.9, 0, 1) : 0;
-        camTarget.cheekPuff = camOpts.expr ? clamp(((bs.cheekPuff || 0) - 0.16) * 2.2, 0, 1) : 0;
-        const smileAmt = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
-        const frownAmt = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
-        const stretchAmt = ((bs.mouthStretchLeft || 0) + (bs.mouthStretchRight || 0)) * 0.5;
-        const puckerAmt = (bs.mouthPucker || 0) * 0.9 + (bs.mouthFunnel || 0) * 0.65;
-        camTarget.happyEye = smileAmt > 0.38 && Math.max(shutScreenL, shutScreenR) > 0.42 ? 1 : 0;
-        // Continuous mouth shape tracking (works both closed and open: smile/frown, wide/narrow, left/right shift).
-        const geoCurve = clamp((lipCurve - camCalib.lipCurve) * 4.5, -1, 1);
-        camTarget.mouthForm = clamp((smileAmt * 1.45 - frownAmt * 1.85) + geoCurve * 0.45, -1, 1);
-        const geoWidth = Math.abs(camTarget.yaw) < 18
-          ? clamp((mouthRatio - camCalib.mouthRatio) / 0.08, -1, 1)
-          : 0;
-        camTarget.mouthW = clamp((smileAmt * 0.95 + stretchAmt * 1.15 - puckerAmt * 1.25) + geoWidth * 0.5, -1, 1);
-        // Positive mouthX is screen right, which is the user's right in the mirror.
-        camTarget.mouthX = clamp(((bs.mouthRight || 0) - (bs.mouthLeft || 0)) * 1.8, -1, 1);
-        // Calibrated mouth open with hysteresis & user-tunable mouth sensitivity.
-        const mSens = clamp(camOpts.mouthSens ?? 1, 0.5, 1.8);
-        const bsOpen = clamp(((bs.jawOpen || 0) - 0.11 / mSens) * 1.65 * mSens, 0, 1);
-        const geoOpen = clamp((mar - camCalib.mar - 0.075 / mSens) / (0.30 / mSens), 0, 1);
-        const rawOpen = Math.max(bsOpen, geoOpen);
-        if (camMouthOpen ? rawOpen < 0.07 : rawOpen < 0.14) {
-          camMouthOpen = false;
-          camTarget.open = 0;
-          camTarget.round = 0;
-        } else {
-          camMouthOpen = true;
-          camTarget.open = rawOpen;
-          const bsRound = clamp(((bs.mouthPucker || 0) * 0.85 + (bs.mouthFunnel || 0) - 0.52) * 2.2, 0, 1);
-          const geoRound = Math.abs(camTarget.yaw) < 16
-            ? clamp((camCalib.mouthRatio * 0.80 - mouthRatio) / 0.09, 0, 1)
-            : 0;
-          camTarget.round = rawOpen > 0.24 ? Math.max(bsRound, geoRound) : 0;
-        }
-        // Independent left & right brow detection (supports angry furrow + single-brow raise).
-        const sneer = ((bs.noseSneerLeft || 0) + (bs.noseSneerRight || 0)) * 0.5;
-        const browInner = bs.browInnerUp || 0;
-        // Mirror-matched: image-right (user's Left blendshapes, browDistR) -> screen left (Mochi browR);
-        // image-left (user's Right blendshapes, browDistL) -> screen right (Mochi browL).
-        const geoDownScreenL = clamp((camCalib.browDistR - browDistImgR) / Math.max(0.015, camCalib.browDistR * 0.18), 0, 1);
-        const geoDownScreenR = clamp((camCalib.browDistL - browDistImgL) / Math.max(0.015, camCalib.browDistL * 0.18), 0, 1);
-        const geoUpScreenL = clamp((browDistImgR - camCalib.browDistR) / Math.max(0.015, camCalib.browDistR * 0.16), 0, 1);
-        const geoUpScreenR = clamp((browDistImgL - camCalib.browDistL) / Math.max(0.015, camCalib.browDistL * 0.16), 0, 1);
-        const angryScreenL = Math.max((bs.browDownLeft || 0) * 1.85 + sneer * 0.4 + frownAmt * 0.3, geoDownScreenL);
-        const angryScreenR = Math.max((bs.browDownRight || 0) * 1.85 + sneer * 0.4 + frownAmt * 0.3, geoDownScreenR);
-        const upScreenL = Math.max(browInner * 0.9, (bs.browOuterUpLeft || 0) * 1.25, geoUpScreenL * 0.85);
-        const upScreenR = Math.max(browInner * 0.9, (bs.browOuterUpRight || 0) * 1.25, geoUpScreenR * 0.85);
-        const moodScreenL = clamp(upScreenL - angryScreenL, -1, 1);
-        const moodScreenR = clamp(upScreenR - angryScreenR, -1, 1);
-        camTarget.brow = (moodScreenL + moodScreenR) * 0.5;
-        camTarget.browR = clamp((moodScreenL - camTarget.brow) * 1.45, -1, 1);
-        camTarget.browL = clamp((moodScreenR - camTarget.brow) * 1.45, -1, 1);
-        // Auto-blush on warm smile, puffed cheeks, or shy downward glance.
-        const shyLook = camTarget.pitch < -7 && Math.abs(camTarget.gaze) > 0.35 ? 0.55 : 0;
-        camTarget.blush = camOpts.blush
-          ? clamp(Math.max(0, smileAmt - 0.32) * 1.15 + camTarget.cheekPuff * 0.65 + shyLook, 0, 0.85)
-          : 0;
-      }
-      if (octx) {
-        const W = ov.width, H = ov.height;
-        const pt = (idx) => [(1 - lm[idx].x) * W, lm[idx].y * H];
-        const facePts = MP_FACE_OVAL.map(pt);
-        const eyeLPts = MP_EYE_L.map(pt);
-        const eyeRPts = MP_EYE_R.map(pt);
-        const browLPts = MP_BROW_L.map(pt);
-        const browRPts = MP_BROW_R.map(pt);
-        const lipPts = MP_LIPS.map(pt);
-        const innerLipPts = MP_INNER_LIPS.map(pt);
-        const fx0 = Math.min(...facePts.map((p) => p[0]));
-        const fy0 = Math.min(...facePts.map((p) => p[1]));
-        const fx1 = Math.max(...facePts.map((p) => p[0]));
-        const fy1 = Math.max(...facePts.map((p) => p[1]));
-        octx.strokeStyle = 'rgba(45, 212, 191, 0.55)';
-        octx.lineWidth = 1.2;
-        octx.strokeRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
-        drawPoly(octx, facePts, '#2dd4bf', 1.4, true);
-        const faceTag = camTarget.cheekPuff > 0.35 ? tr('cam.tagPuff') : camTarget.eyeWide > 0.4 ? tr('cam.tagWide') : tr('cam.tagFace');
-        drawTag(octx, faceTag, fx0, fy0 - 2, '#2dd4bf');
-        const browColor = camTarget.brow < -0.35 ? '#f97316' : '#a78bfa';
-        drawPoly(octx, browLPts, browColor, 1.8, false);
-        drawPoly(octx, browRPts, browColor, 1.8, false);
-        drawPoly(octx, eyeLPts, '#fbbf24', 1.8, true);
-        drawPoly(octx, eyeRPts, '#f4b860', 1.8, true);
-        for (const irisIdx of [468, 473]) {
-          if (lm[irisIdx]) {
-            const [ix, iy] = pt(irisIdx);
-            octx.strokeStyle = '#38bdf8';
-            octx.lineWidth = 1.6;
-            octx.beginPath();
-            octx.moveTo(ix, iy);
-            octx.lineTo(ix + camTarget.gaze * 11, iy - camTarget.gazeY * 8);
-            octx.stroke();
-            octx.fillStyle = '#f4b860';
-            octx.beginPath();
-            octx.arc(ix, iy, 2.6, 0, Math.PI * 2);
-            octx.fill();
-          }
-        }
-        drawTag(octx, tr('cam.tagEyeL'), eyeRPts[0][0] - 24, eyeRPts[1][1] - 5, '#f4b860');
-        drawTag(octx, tr('cam.tagEyeR'), eyeLPts[0][0] + 2, eyeLPts[1][1] - 5, '#fbbf24');
-        drawPoly(octx, lipPts, '#ff6b9d', 1.8, true);
-        drawPoly(octx, innerLipPts, 'rgba(255, 230, 240, 0.85)', 1.2, true);
-        const mState = camTarget.open > 0.14
-          ? (camTarget.round > 0.45 ? tr('cam.tagMouthO') : camTarget.mouthW > 0.35 ? tr('cam.tagMouthW') : tr('cam.tagMouthOpen'))
-          : (camTarget.cheekPuff > 0.35 ? tr('cam.tagMouthPuff') : camTarget.mouthForm > 0.3 ? tr('cam.tagMouthSmile') : camTarget.mouthForm < -0.3 ? tr('cam.tagMouthFrown') : camTarget.mouthW < -0.3 ? tr('cam.tagMouthPout') : tr('cam.tagMouthClosed'));
-        drawTag(octx, mState, Math.max(...lipPts.map((p) => p[0])) + 3, lipPts[0][1] + 4, '#ff6b9d');
-        drawMeterBars(octx, camTarget.blink + camTarget.wink, camTarget.blink + camTarget.winkL, camTarget.open, Math.max(0, -camTarget.brow));
-      }
-      return;
-    }
-
-    // Engine B: Offline fallback with independent left/right eye + angry brow markers
-    const res = analyzeFallbackFrame(video);
-    if (!res) {
-      applyCamIdle(now);
-      return;
-    }
-    camLastFaceSeen = now;
-    if (camIdleActive) {
       camIdleActive = false;
-      if (camCalib.count >= CALIBRATION.fallback && $('camLabel')) $('camLabel').textContent = tr('cam.offline');
-    }
-    if (camCalib.count < CALIBRATION.fallback) {
-      camCalib.count++;
-      camCalib.x += (res.cx - camCalib.x) / camCalib.count;
-      camCalib.y += (res.cy - camCalib.y) / camCalib.count;
-      camCalib.eyeLDark += (res.eyeLDark - camCalib.eyeLDark) / camCalib.count;
-      camCalib.eyeRDark += (res.eyeRDark - camCalib.eyeRDark) / camCalib.count;
-      camCalib.pupilX += (res.pupilX - camCalib.pupilX) / camCalib.count;
-      camCalib.pupilY += (res.pupilY - camCalib.pupilY) / camCalib.count;
-      camCalib.frownDark += (res.frownDark - camCalib.frownDark) / camCalib.count;
-      camCalib.mouthDark += (res.mouthDark - camCalib.mouthDark) / camCalib.count;
-      if (camCalib.count === CALIBRATION.fallback && $('camLabel'))
-        $('camLabel').textContent = tr('cam.offline');
     } else {
-      const dx = (res.cx - camCalib.x) / 13;
-      const dy = (camCalib.y - res.cy) / 10;
-      camTarget.yaw = clamp(dx * 28, -30, 30);
-      camTarget.pitch = clamp(dy * 26, -30, 30);
-      camTarget.roll = clamp(res.roll, -12, 12);
-      camTarget.gaze = clamp((res.pupilX - camCalib.pupilX) * 2.2, -1, 1);
-      camTarget.gazeY = clamp(-(res.pupilY - camCalib.pupilY) * 2.2, -1, 1);
-      // Independent left & right eye drop relative to each eye's open baseline.
-      const bSens = clamp(camOpts.blinkSens ?? 1, 0.5, 1.8);
-      const mSens = clamp(camOpts.mouthSens ?? 1, 0.5, 1.8);
-      const dropL = (camCalib.eyeLDark - res.eyeLDark) / Math.max(0.05, camCalib.eyeLDark);
-      const dropR = (camCalib.eyeRDark - res.eyeRDark) / Math.max(0.05, camCalib.eyeRDark);
-      const shutL = clamp((dropL - 0.14 / bSens) * 3.2 * bSens, 0, 1);
-      const shutR = clamp((dropR - 0.14 / bSens) * 3.2 * bSens, 0, 1);
-      const bothBlink = Math.min(shutL, shutR);
-      camTarget.blink = bothBlink;
-      camTarget.wink = shutL - bothBlink;
-      camTarget.winkL = shutR - bothBlink;
-      camTarget.happyEye = 0;
-      // Opening mouth exposes darker cavity -> mouth darkness rises relative to closed baseline.
-      const mouthRise = res.mouthDark - camCalib.mouthDark;
-      const rawOpen = clamp((mouthRise - 0.075 / mSens) * 4.8 * mSens, 0, 1);
-      if (camMouthOpen ? rawOpen < 0.08 : rawOpen < 0.16) {
-        camMouthOpen = false;
-        camTarget.open = 0;
-        camTarget.round = 0;
-      } else {
-        camMouthOpen = true;
-        camTarget.open = rawOpen;
-        camTarget.round = rawOpen > 0.32 && res.mouthAspect > 0.78 ? 1 : 0;
-      }
-      // Furrowing brows darkens the glabella area between eyes.
-      const frownRise = res.frownDark - camCalib.frownDark;
-      camTarget.brow = -clamp((frownRise - 0.04) * 4.5, 0, 1);
+      applyCamIdle(now);
     }
-    if (octx) {
-      const sx = ov.width / 80, sy = ov.height / 60;
-      const fx = (res.cx - res.bw * 0.5) * sx, fy = (res.cy - res.bh * 0.5) * sy;
-      const fw = res.bw * sx, fh = res.bh * sy;
-      octx.strokeStyle = '#2dd4bf';
-      octx.lineWidth = 1.8;
-      octx.strokeRect(fx, fy, fw, fh);
-      drawTag(octx, tr('cam.tagFace'), fx, fy - 2, '#2dd4bf');
-      const shutL = camTarget.blink + camTarget.wink;
-      const shutR = camTarget.blink + camTarget.winkL;
-      for (const [eye, shutVal, lbl, col] of [
-        [res.eyeL, shutL, tr('cam.tagEyeL'), '#f4b860'],
-        [res.eyeR, shutR, tr('cam.tagEyeR'), '#fbbf24'],
-      ]) {
-        const ex = eye.x * sx, ey = eye.y * sy;
-        const ew = Math.max(18, fw * 0.24), eh = Math.max(5, fh * 0.14 * (1 - shutVal * 0.78));
-        octx.strokeStyle = col;
-        octx.lineWidth = 1.6;
-        octx.strokeRect(ex - ew / 2, ey - eh / 2, ew, eh);
-        octx.fillStyle = col;
-        octx.beginPath();
-        octx.arc(ex, ey, 2.5, 0, Math.PI * 2);
-        octx.fill();
-        drawTag(octx, lbl, ex - ew / 2, ey - eh / 2 - 2, col);
-      }
-      const mx = res.mouth.x * sx, my = res.mouth.y * sy;
-      const mw = Math.max(24, fw * 0.34), mh = Math.max(10, fh * (0.12 + camTarget.open * 0.2));
-      octx.strokeStyle = '#ff6b9d';
-      octx.lineWidth = 1.8;
-      octx.strokeRect(mx - mw / 2, my - mh / 2, mw, mh);
-      drawTag(octx, tr('cam.tagMouth'), mx + mw / 2 + 3, my + 4, '#ff6b9d');
-      drawMeterBars(octx, shutL, shutR, camTarget.open, Math.max(0, -camTarget.brow));
-    }
+    showCamStatus(!!mark);
+    updateCamHint(seconds);
+    const ctx = $('camOverlay')?.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    mark?.(ctx);
   }
 
   if ($('modeIdle')) $('modeIdle').onclick = () => changeMode('idle');
@@ -1614,7 +1114,16 @@ async function main() {
     changeMode('manual');
     syncPose();
   };
-  if ($('camCalib')) $('camCalib').onclick = resetCamCalibration;
+  $('camCalib').onclick = calibrate;
+  $('camForget').onclick = () => {
+    if (!forgetProfile(storage)) return say('error.storage');
+    calibration.forget();
+    syncProfile();
+    showCamHint('cam.forgotten');
+    // The button is gone, and the focus should not go with it.
+    $('camCalib').focus();
+  };
+  syncProfile();
   if ($('camClose')) $('camClose').onclick = () => changeMode('manual');
   function syncCamPrivacy() {
     const on = !!camOpts.privacy;
@@ -1653,6 +1162,7 @@ async function main() {
     ['camOptMove', 'move', () => { camTarget.bodyX = 0; camTarget.bodyY = 0; pose.bodyX = 0; pose.bodyY = 0; camFilters.bodyX.reset(); camFilters.bodyY.reset(); }],
     ['camOptExpr', 'expr', () => { camTarget.cheekPuff = 0; camTarget.eyeWide = 0; pose.cheekPuff = 0; pose.eyeWide = 0; }],
     ['camOptBlush', 'blush', () => { camTarget.blush = 0; pose.blush = 0; }],
+    ['camOptWink', 'wink', null],
     ['camOptIdle', 'idle', null],
     ['camOptSmooth', 'smooth', () => { for (const f of Object.values(camFilters)) f.reset(); }],
   ];
@@ -1677,7 +1187,9 @@ async function main() {
     const el = $(elId), out = $(outId);
     if (!el) continue;
     el.value = camOpts[key];
-    if (out) out.textContent = Number(camOpts[key]).toFixed(2);
+    // The slider takes nothing beyond its ends, whatever was saved.
+    camOpts[key] = Number(el.value);
+    if (out) out.textContent = camOpts[key].toFixed(2);
     el.oninput = () => {
       camOpts[key] = Number(el.value);
       if (out) out.textContent = camOpts[key].toFixed(2);
@@ -1933,12 +1445,6 @@ async function main() {
     openTab('pose');
     return { values, hint: isTracked ? 'face.toCamera' : 'face.toSliders' };
   }
-  // A browser that blocks storage throws as soon as somebody touches it, so
-  // nobody does before it is needed.
-  const storage = {
-    getItem: (key) => localStorage.getItem(key),
-    setItem: (key, text) => localStorage.setItem(key, text),
-  };
   const keys = createShortcuts({
     storage,
     items: () => hotkeys(tr, ownFaces()),
@@ -1992,7 +1498,7 @@ async function main() {
             },
             lang: resolveLang,
             isBuiltIn: () => isBuiltInCharacter(activeCharId),
-            calibrate: resetCamCalibration,
+            calibrate,
             download,
             onExpression: showFace,
             setActive: (isActive) => ticker.run(isActive ? COVERED_GAP : 0),

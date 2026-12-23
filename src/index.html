@@ -84,55 +84,63 @@
             <button id="micToggle" class="mic-btn" title="マイク音声リップシンクをオン">🎙️</button>
             <button id="camPrivacy" class="on" title="プライバシー保護中（検出点のみ表示・クリックで映像表示）">🛡</button>
             <button id="camSettingsBtn" data-i18n="cam.settings" data-i18n-title="cam.settingsTitle" title="トラッキング設定と感度">設定</button>
-            <button id="camCalib" data-i18n="cam.calib" data-i18n-title="cam.calibTitle" title="現在の姿勢を正面に設定">校正</button>
+            <button id="camCalib" data-i18n="cam.calib" data-i18n-title="cam.calibTitle" title="いつもの表情と正面の向きを覚える">校正</button>
             <button id="camClose" data-i18n-title="cam.closeTitle" title="カメラを閉じる">✕</button>
           </div>
         </div>
-        <div class="cam-view privacy" id="camView">
-          <video id="camVideo" autoplay playsinline muted></video>
-          <canvas id="camOverlay" width="320" height="240"></canvas>
-        </div>
-        <div class="cam-legend">
-          <span><i style="background:#2dd4bf"></i><em data-i18n="cam.legendFace">顔</em></span>
-          <span><i style="background:#f4b860"></i><em data-i18n="cam.legendEye">目</em></span>
-          <span><i style="background:#ff6b9d"></i><em data-i18n="cam.legendMouth">口</em></span>
-        </div>
-        <div id="camSettings" class="cam-settings" hidden>
-          <div class="cam-opt-grid">
-            <label><input id="camOptPrivacy" type="checkbox" checked> <span data-i18n="cam.optPrivacy">映像を隠す</span></label>
-            <label><input id="camOptMic" type="checkbox"> <span data-i18n="cam.optMic">音声リップシンク</span></label>
-            <label><input id="camOptZoom" type="checkbox" checked> <span data-i18n="cam.optZoom">前後ズーム</span></label>
-            <label><input id="camOptMove" type="checkbox" checked> <span data-i18n="cam.optMove">体の平行移動</span></label>
-            <label><input id="camOptExpr" type="checkbox" checked> <span data-i18n="cam.optExpr">頬膨らみ / 驚き</span></label>
-            <label><input id="camOptBlush" type="checkbox" checked> <span data-i18n="cam.optBlush">自動赤面</span></label>
-            <label><input id="camOptIdle" type="checkbox" checked> <span data-i18n="cam.optIdle">自動待機</span></label>
-            <label><input id="camOptSmooth" type="checkbox" checked> <span data-i18n="cam.optSmooth">スムージング</span></label>
+        <div class="cam-body">
+          <div class="cam-view privacy" id="camView">
+            <video id="camVideo" autoplay playsinline muted></video>
+            <canvas id="camOverlay" width="320" height="240"></canvas>
+            <p class="cam-hint" role="status"><span id="camHint"></span></p>
           </div>
-          <label class="cam-opt-slider">
-            <span data-i18n="cam.headGain">頭の感度</span>
-            <input id="camHeadGain" type="range" min="0.4" max="1.8" step="0.05" value="1">
-            <output id="camHeadGainOut" class="mono">1.00</output>
-          </label>
-          <label class="cam-opt-slider">
-            <span data-i18n="cam.bodyGain">体の感度</span>
-            <input id="camBodyGain" type="range" min="0" max="1.5" step="0.05" value="1">
-            <output id="camBodyGainOut" class="mono">1.00</output>
-          </label>
-          <label class="cam-opt-slider">
-            <span data-i18n="cam.blinkSens">瞬き感度</span>
-            <input id="camBlinkSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
-            <output id="camBlinkSensOut" class="mono">1.00</output>
-          </label>
-          <label class="cam-opt-slider">
-            <span data-i18n="cam.mouthSens">口の感度</span>
-            <input id="camMouthSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
-            <output id="camMouthSensOut" class="mono">1.00</output>
-          </label>
-          <label class="cam-opt-slider">
-            <span data-i18n="cam.micSens">マイク感度</span>
-            <input id="camMicSens" type="range" min="0.4" max="2.2" step="0.05" value="1">
-            <output id="camMicSensOut" class="mono">1.00</output>
-          </label>
+          <div class="cam-legend">
+            <span><i style="background:#2dd4bf"></i><em data-i18n="cam.legendFace">顔</em></span>
+            <span><i style="background:#f4b860"></i><em data-i18n="cam.legendEye">目</em></span>
+            <span><i style="background:#ff6b9d"></i><em data-i18n="cam.legendMouth">口</em></span>
+          </div>
+          <div id="camSettings" class="cam-settings" hidden>
+            <div class="cam-opt-grid">
+              <label><input id="camOptPrivacy" type="checkbox" checked> <span data-i18n="cam.optPrivacy">映像を隠す</span></label>
+              <label><input id="camOptMic" type="checkbox"> <span data-i18n="cam.optMic">音声リップシンク</span></label>
+              <label><input id="camOptZoom" type="checkbox" checked> <span data-i18n="cam.optZoom">前後ズーム</span></label>
+              <label><input id="camOptMove" type="checkbox" checked> <span data-i18n="cam.optMove">体の平行移動</span></label>
+              <label><input id="camOptExpr" type="checkbox" checked> <span data-i18n="cam.optExpr">頬膨らみ / 驚き</span></label>
+              <label><input id="camOptBlush" type="checkbox" checked> <span data-i18n="cam.optBlush">自動赤面</span></label>
+              <label><input id="camOptWink" type="checkbox" checked> <span data-i18n="cam.optWink">ウインク</span></label>
+              <label><input id="camOptIdle" type="checkbox" checked> <span data-i18n="cam.optIdle">自動待機</span></label>
+              <label><input id="camOptSmooth" type="checkbox" checked> <span data-i18n="cam.optSmooth">スムージング</span></label>
+            </div>
+            <label class="cam-opt-slider">
+              <span data-i18n="cam.headGain">頭の感度</span>
+              <input id="camHeadGain" type="range" min="0.4" max="1.8" step="0.05" value="1">
+              <output id="camHeadGainOut" class="mono">1.00</output>
+            </label>
+            <label class="cam-opt-slider">
+              <span data-i18n="cam.bodyGain">体の感度</span>
+              <input id="camBodyGain" type="range" min="0" max="1.5" step="0.05" value="1">
+              <output id="camBodyGainOut" class="mono">1.00</output>
+            </label>
+            <label class="cam-opt-slider">
+              <span data-i18n="cam.blinkSens">瞬き感度</span>
+              <input id="camBlinkSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
+              <output id="camBlinkSensOut" class="mono">1.00</output>
+            </label>
+            <label class="cam-opt-slider">
+              <span data-i18n="cam.mouthSens">口の感度</span>
+              <input id="camMouthSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
+              <output id="camMouthSensOut" class="mono">1.00</output>
+            </label>
+            <label class="cam-opt-slider">
+              <span data-i18n="cam.micSens">マイク感度</span>
+              <input id="camMicSens" type="range" min="0.4" max="2.2" step="0.05" value="1">
+              <output id="camMicSensOut" class="mono">1.00</output>
+            </label>
+            <div class="cam-profile">
+              <p data-i18n="cam.profileNote">「校正」で覚えた表情は、次回から自動で使います。保存先はこのブラウザだけです。</p>
+              <button id="camForget" data-i18n="cam.forget" hidden>保存した校正を消す</button>
+            </div>
+          </div>
         </div>
       </div>
 

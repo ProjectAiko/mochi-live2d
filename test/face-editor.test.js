@@ -255,7 +255,7 @@ test('The camera stays on while it takes a face', async () => {
   e.faceAdd.onclick();
   assert.deepEqual(await faces(), []);
   assert.match(e.status.textContent, /カメラに向かって/);
-  seen.face = { turn: 20, scores: { jawOpen: 0.7, cheekPuff: 0.9 } };
+  seen.face = { turn: 20, mouth: { gap: 0.18 }, scores: { cheekPuff: 0.9 } };
   run(2);
   e.faceAdd.onclick();
   const [face] = await faces();
@@ -291,10 +291,14 @@ test('Nobody in front of the camera, no face to save', async () => {
   await refuses('nobody has been there yet');
   run(4);
   await refuses('the character moves by itself');
-  seen.face = { scores: { jawOpen: 0.7 } };
+  const talking = { mouth: { gap: 0.18 } };
+  seen.face = talking;
   run(4 * STEP);
   await refuses('the camera still gets to know the face');
-  run(2);
+  seen.face = {};
+  run(1);
+  seen.face = talking;
+  run(1);
   e.faceAdd.onclick();
   assert.equal((await faces()).length, 1);
 });

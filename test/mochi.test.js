@@ -103,6 +103,31 @@ test('Three mouth weights add up to one, round requires an open mouth', () => {
     assert.ok(Math.abs(mix.reduce((x, y) => x + y) - 1) < 1e-8);
   }
 });
+test('A round mouth that is drawn in says "u" and is smaller all around than an "o"', () => {
+  const c = createCanvas(doc.w, doc.h).getContext('2d'),
+    motion = new Dynamics().positions(),
+    without = { round: { visible: false } };
+  // How wide and high the round mouth is, by what is gone without it.
+  function sizeOf(pose) {
+    const [shown, hidden] = [{}, without].map((layers) => {
+      c.clearRect(0, 0, doc.w, doc.h);
+      render(c, { ...neutral, open: 0.4, round: 1, ...pose }, motion, layers);
+      return c.getImageData(780, 420, 180, 130);
+    });
+    const changed = [];
+    for (let i = 0; i < shown.data.length; i += 4)
+      if (shown.data[i] !== hidden.data[i]) changed.push([(i / 4) % 180, Math.floor(i / 4 / 180)]);
+    return [0, 1].map((axis) => {
+      const places = changed.map((place) => place[axis]);
+      return Math.max(...places) - Math.min(...places);
+    });
+  }
+  const [wide, high] = sizeOf({}),
+    [narrow, low] = sizeOf({ mouthW: -1 });
+  assert.ok(wide > 10 && high > 10, `${wide}, ${high}`);
+  assert.ok(narrow < wide * 0.72 && low < high * 0.8, `${narrow} of ${wide}, ${low} of ${high}`);
+  assert.ok(sizeOf({ mouthW: 1 })[0] > wide);
+});
 test('Nodding swings the hair vertically, a pure turn does not, and both reset', () => {
   const dyn = new Dynamics(),
     peak = {};

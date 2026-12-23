@@ -129,7 +129,7 @@ To change the preview in the editor, OBS and the separate window together, send 
 { "eventData": { "mochi": { "type": "expression", "name": "smile" } } }
 ```
 
-This way also accepts `{ "type": "calibrate" }`, which calibrates the camera.
+This way also accepts `{ "type": "calibrate" }`, which calibrates the camera. Like **Zero** in the editor, it saves the face you make at that moment as your usual one.
 
 ### Command line example
 

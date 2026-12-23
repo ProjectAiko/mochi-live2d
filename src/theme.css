@@ -825,11 +825,15 @@ canvas#screen {
   font-size: 11px;
 }
 
+/* The buttons at its top stay within reach, however low the window is. */
 #camBox {
   position: absolute;
   right: 12px;
   bottom: 12px;
+  display: flex;
+  flex-direction: column;
   width: 248px;
+  max-height: calc(100% - 24px);
   z-index: 25;
   border-radius: 10px;
   overflow: hidden;
@@ -840,6 +844,7 @@ canvas#screen {
 
 .cam-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
@@ -869,9 +874,16 @@ canvas#screen {
   border-radius: 5px;
 }
 
+.cam-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .cam-view {
   position: relative;
-  width: 248px;
+  flex: none;
   height: 186px;
   background: #0d0a12;
 }
@@ -889,8 +901,44 @@ canvas#screen {
   pointer-events: none;
 }
 
+/* A line for somebody who looks into the camera. The bar shows how much of a
+   calibration is done. */
+.cam-hint {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+}
+
+.cam-hint span {
+  display: block;
+  position: relative;
+  padding: 6px 10px 8px;
+  background: rgba(15, 11, 22, 0.88);
+  color: #f9f5fc;
+  font-size: 11px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.cam-hint span:empty {
+  display: none;
+}
+
+.cam-hint span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #2dd4bf;
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
 .cam-legend {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 12px;
@@ -921,6 +969,20 @@ canvas#screen {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow-y: auto;
+}
+
+/* Too low for both, so the settings cover the picture. */
+@media (max-width: 680px), (max-height: 640px) {
+  .cam-view {
+    flex: 0 1 186px;
+    min-height: 0;
+  }
+  .cam-settings {
+    position: absolute;
+    inset: 0;
+    border-top: none;
+  }
 }
 
 .cam-opt-grid {
@@ -945,6 +1007,27 @@ canvas#screen {
   gap: 6px;
   font-size: 10px;
   color: var(--mochi-muted);
+}
+
+.cam-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--mochi-border);
+  font-size: 10px;
+  color: var(--mochi-muted);
+}
+
+.cam-profile p {
+  flex: 1;
+  margin: 0;
+}
+
+.cam-profile button {
+  padding: 3px 7px;
+  font-size: 10px;
+  flex-shrink: 0;
 }
 
 #camVideo,

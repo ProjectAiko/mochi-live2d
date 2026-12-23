@@ -29,7 +29,7 @@ Latest release [v0.7.1](./README.md) · 2026-12-23
 
 - [x] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [x] Custom expression combinations, idle variations, and shortcut triggers
-- [ ] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
+- [x] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
 - [ ] Linked head/shoulder/body motion, hand tracking, and latency/stability tuning
 
 ## v0.9 AI Voice & Interaction (Planned)

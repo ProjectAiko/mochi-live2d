@@ -313,7 +313,7 @@ test('A take with the camera waits for a calibrated face and records all of it',
   assert.equal(e.recordNumber.textContent, '3');
   run(3);
   assert.equal(e.stage.classList.contains('is-recording'), true);
-  seen.face = { turn: 15, side: -7, scores: { jawOpen: 0.6 } };
+  seen.face = { turn: 15, side: -7, mouth: { gap: 0.18 } };
   run(2);
   const yaw = yawOf(e);
   assert.ok(Math.abs(yaw) > 14, 'turned to ' + yaw);

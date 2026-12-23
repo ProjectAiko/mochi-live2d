@@ -27,7 +27,7 @@ const USAGE = `Usage: node tools/obs-send.js <command>
   view <name>                   ${VIEWS.join(' ')}
   params <key>=<value>…         such as yaw=20 open=0.5 seconds=2
   stop                          ends all of these
-  calibrate                     centres the camera of the connected editor`;
+  calibrate                     calibrates the camera of the connected editor`;
 const REASONS = {
   auth: 'The password is wrong. Set OBS_PASSWORD.',
   address: 'The address is not valid. Set OBS_ADDRESS.',
