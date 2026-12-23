@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { createAssembler } from '../src/live-protocol.js';
-import { listeners, openEditor } from './open-editor.js';
+import { createOutput } from '../src/output.js';
+import { TextUrl, createWindow, listeners, openEditor } from './open-editor.js';
 import { until } from './until.js';
 
 const PAGE = 'https://example.com/mochi/';
@@ -58,6 +60,23 @@ function createObs() {
   return obs;
 }
 
+// The page in OBS, which gets what the editor sends. It waits for a character
+// that never comes, so it moves without having to draw. Returns what viewers
+// would see at that moment.
+function createPage(received) {
+  const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
+  const textures = Object.fromEntries(doc.parts.map(({ id }) => [id, createCanvas(1, 1)]));
+  const page = createOutput({
+    doc, textures, makeCanvas: createCanvas, canvas: createCanvas(8, 8), awaitsEditor: true,
+  });
+  let read = 0;
+  return (now) => {
+    for (; read < received.length; read++) if (received[read].type !== 'part') page.receive(received[read], now);
+    page.frame(now);
+    return page.pose;
+  };
+}
+
 // The editor, connected to that OBS. Frames and ticks only come when a test
 // asks for them, and so does the time.
 async function openLive() {
@@ -89,10 +108,11 @@ async function openLive() {
   const editor = await openEditor({
     ...timers,
     window,
+    localStorage: window.localStorage,
     navigator: { mediaDevices },
     Worker,
     WebSocket: obs.WebSocket,
-    URL: Object.assign(class extends URL {}, { createObjectURL: (blob) => blob }),
+    URL: TextUrl,
     performance: { now: () => now },
   });
   const { elements } = editor;
@@ -112,9 +132,20 @@ async function openLive() {
   elements.obsAddress.value = 'localhost';
   elements.obsForm.onsubmit({ preventDefault() {} });
   await until(() => elements.obsMessage.textContent && obs.documents().length);
+  let show;
   return {
     ...editor, obs, page, saved, frame, camera,
     drawn: () => drawn,
+    // Some seconds on air, picture by picture.
+    async air(seconds) {
+      show ??= createPage(obs.received);
+      const poses = [];
+      for (let i = 0; i < seconds * 60; i++) {
+        await frame(1000 / 60);
+        poses.push({ ...show(now) });
+      }
+      return poses;
+    },
     async picture() {
       size = 640;
       await frame(0);
@@ -144,6 +175,8 @@ test('Connecting puts the character into OBS, and every frame moves it', async (
   assert.equal(e.obsPicture.src, picture.toDataURL('image/png'));
 
   e.modeManual.onclick();
+  // The idle motion fades out first.
+  for (let i = 0; i < 20; i++) await frame();
   const yaw = e.poses.children[0].children[1];
   yaw.value = 17;
   yaw.oninput();
@@ -190,11 +223,106 @@ test('A face goes on top of the mouse and the camera instead of ending them', as
   angry.onclick();
   await frame();
 
-  // Elsewhere the same button sets the sliders, as it always did.
+  // The idle motion goes on as well.
   e.modeIdle.onclick();
   angry.onclick();
-  assert.match(e.status.textContent, /手動操作/);
-  assert.equal(obs.of('expression').length, 4);
+  await frame();
+  assert.match(e.status.textContent, /待機中/);
+  assert.equal(obs.of('expression').length, 5);
+  // By hand the same button sets the sliders.
+  e.modeManual.onclick();
+  e.exprBar.children[0].onclick();
+  assert.equal(obs.of('expression').length, 5);
+});
+
+const valuesOf = (poses, key) => poses.map((pose) => pose[key]);
+const farthestStep = (values) => Math.max(...values.slice(1).map((value, i) => Math.abs(value - values[i])));
+const pressFace = (e, name) => e.exprBar.children.find(({ dataset }) => dataset.expr === name).onclick();
+
+test('A face leaves the screen on air without a last swing', async () => {
+  const { elements: e, air } = await openLive();
+  for (const mode of [e.modeMouse, e.modeIdle]) {
+    mode.onclick();
+    for (const [name, key, value] of [['angry', 'brow', -1], ['shy', 'blush', 1], ['laugh', 'open', 0.92]]) {
+      await air(0.6);
+      pressFace(e, name);
+      const on = valuesOf(await air(0.6), key);
+      pressFace(e, name);
+      const off = valuesOf(await air(0.6), key);
+      const most = Math.max(...[...on, ...off].map((x) => x / value));
+      assert.ok(most < 1.01, `${name} reaches ${most} of its ${key}`);
+      assert.ok(on.at(-1) / value > 0.99 && Math.abs(off.at(-1)) < 0.01, name);
+    }
+  }
+});
+
+test('The character on air does not jump when somebody takes over', async () => {
+  const { elements: e, obs, air } = await openLive();
+  e.idleStyle.value = 'curious';
+  e.idleStyle.onchange();
+  for (const mode of ['modeManual', 'modeMouse', 'modeCamera']) {
+    e.modeIdle.onclick();
+    let last = 0;
+    for (let i = 0; i < 90 && Math.abs(last) < 10; i++) last = (await air(0.2)).at(-1).yaw;
+    assert.ok(Math.abs(last) >= 10, 'the head has not turned');
+    await e[mode].onclick();
+    const yaws = [last, ...valuesOf(await air(0.8), 'yaw')];
+    assert.ok(farthestStep(yaws) < 3, `${mode}: ${yaws.slice(0, 12)}`);
+    assert.ok(Math.max(...yaws.map((yaw) => yaw / last)) < 1.05, `${mode} swings`);
+    assert.ok(Math.abs(yaws.at(-1)) < 1, `${mode} ends at ${yaws.at(-1)}`);
+  }
+
+  // The face that is on stays on when the sliders take it over.
+  e.modeIdle.onclick();
+  pressFace(e, 'angry');
+  await air(0.6);
+  const before = obs.of('stop').length;
+  e.modeManual.onclick();
+  const poses = await air(0.6);
+  assert.equal(obs.of('stop').length, before + 1);
+  for (const brow of valuesOf(poses, 'brow')) assert.ok(Math.abs(brow + 1) < 0.03, `the brows go to ${brow}`);
+  assert.deepEqual([poses.at(-1).yaw, poses.at(-1).brow], [4, -1]);
+  // Another face by hand takes the place of one that lies over the sliders.
+  e.liveExpressions.children.find(({ dataset }) => dataset.name === 'sad').onclick();
+  await air(0.6);
+  pressFace(e, 'sad');
+  for (const { brow } of await air(0.6)) assert.ok(Math.abs(brow - 0.95) < 0.03, `the brows go to ${brow}`);
+});
+
+test('Saving a face leaves the character where it stands', async () => {
+  const { elements: e, downloads, air } = await openLive();
+  e.save.onclick();
+  const settings = JSON.parse(await downloads.pop().text());
+  const keyframes = { bodyX: [[0, 0.8], [1000, 0.8]], bodyY: [[0, -0.3], [1000, -0.3]] };
+  await e.file.onchange({ target: { files: [new Blob([JSON.stringify({ ...settings, keyframes })])] } });
+  e.tabs.children.find(({ dataset }) => dataset.tab === 'animation').onclick();
+  e.seek.oninput({ target: { value: '2' } });
+  const place = async () => {
+    const { bodyX, bodyY } = (await air(0.6)).at(-1);
+    return [bodyX, bodyY].map((x) => Math.round(x * 100) / 100);
+  };
+  assert.deepEqual(await place(), [0.8, -0.3]);
+  e.faceNew.onclick();
+  assert.match(e.status.textContent, /スライダー/, 'there is no face to save yet');
+  assert.deepEqual(await place(), [0.8, -0.3]);
+  e.liveExpressions.children.find(({ dataset }) => dataset.name === 'angry').onclick();
+  await air(0.6);
+  e.faceNew.onclick();
+  assert.match(e.status.textContent, /保存しました/);
+  assert.deepEqual(await place(), [0.8, -0.3]);
+});
+
+test('Following the mouse, the character on air blinks and the slider stays still', async () => {
+  const { elements: e, air } = await openLive();
+  const lids = e.poses.children[5].children[1];
+  e.modeMouse.onclick();
+  await air(0.5);
+  let widest = 0;
+  for (let i = 0; i < 12; i++) {
+    widest = Math.max(widest, ...valuesOf(await air(0.5), 'blink'));
+    assert.equal(+lids.value, 0);
+  }
+  assert.ok(widest > 0.8, `the lids only get to ${widest}`);
 });
 
 test('The button of a face is lit while that face is on', async () => {
@@ -292,4 +420,21 @@ test('A covered window still moves the output and draws nothing', async () => {
   assert.equal(drawn(), pictures);
   await frame();
   assert.equal(drawn(), pictures + 1);
+});
+
+// A browser that keeps no data for websites refuses even to hand out its storage.
+test('The editor also starts where the browser blocks its storage', async () => {
+  const window = createWindow({});
+  Object.defineProperty(window, 'localStorage', {
+    get() {
+      throw new Error('blocked');
+    },
+  });
+  const { elements: e } = await openEditor({ window, URL: TextUrl, performance });
+  const views = [...e.liveViews.children];
+  const lit = () => views.filter((b) => b.classList.contains('on')).map(({ dataset }) => dataset.view);
+  assert.deepEqual(lit(), ['bust']);
+  // A choice still counts until the page is closed.
+  views.find(({ dataset }) => dataset.view === 'full').onclick();
+  assert.deepEqual(lit(), ['full']);
 });

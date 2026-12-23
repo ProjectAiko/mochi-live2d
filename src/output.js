@@ -1,6 +1,7 @@
 import { mixCamera, outputCamera } from './camera.js';
 import { createAssetBuilder } from './character-assets.js';
 import { initialEdits, readProject, withVisibility } from './edit-state.js';
+import { idlePose } from './idle.js';
 import {
   BACKGROUNDS,
   LIVE_EVENT,
@@ -10,7 +11,7 @@ import {
   documentId,
   readMessage,
 } from './live-protocol.js';
-import { Dynamics, idlePose, neutral, readSettings } from './motion.js';
+import { Dynamics, neutral, readSettings } from './motion.js';
 import { createOutputStore } from './output-store.js';
 import { Performer } from './performer.js';
 import { createRenderer } from './render.js';
@@ -25,6 +26,8 @@ const LOW_FRAME = 1 / 30;
 // Timestamps of a 60 Hz display wander by a fraction of a millisecond.
 const FRAME_SLACK = 0.003;
 const LONGEST_STEP = 0.1;
+// A face can be asked for this long (ms) before the settings that bring it.
+const EARLY = 10000;
 // The longest time (ms) that the page stays empty. A slow connection may need
 // most of it to load the page again.
 const LONGEST_GAP = 20000;
@@ -45,7 +48,7 @@ function readSavedOptions(text) {
 export function createOutput({ doc, textures, makeCanvas, canvas, store, view, awaitsEditor = false }) {
   const context = canvas.getContext('2d');
   const buildAssets = createAssetBuilder(doc.parts, textures, makeCanvas);
-  const performer = new Performer();
+  const performer = new Performer({ own: () => settings.expressions });
   const dynamics = new Dynamics();
   const still = dynamics.positions();
   const assemble = createAssembler();
@@ -77,6 +80,8 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     target = null,
     targetAt = -Infinity,
     followed = null,
+    isCut = false,
+    early = null,
     live = false,
     camera = null,
     cameraFrom = null,
@@ -89,8 +94,10 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     if (!next) return;
     isWaiting = false;
     const missing = next.parts.filter((p) => p.missing).map((p) => p.id);
+    const { idle } = settings;
     settings = missing.length ? withVisibility(wanted.settings, missing, false) : wanted.settings;
     performer.tracks = settings.keyframes;
+    if (!live && (settings.idle !== idle || idle === 'timeline')) performer.cut();
     if (shown === next.id) return;
     shown = next.id;
     render = createRenderer({ ...doc, parts: next.parts }, next.textures, makeCanvas);
@@ -181,6 +188,11 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     pose(message, now) {
       target = message.pose;
       targetAt = now;
+      if (isCut) startOver();
+    },
+    // The next pose comes from somewhere else.
+    cut() {
+      isCut = true;
     },
     part(message) {
       const text = assemble(message);
@@ -188,10 +200,15 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     },
     options: ({ type, ...next }) => change(next),
     view: ({ name }) => change({ view: name }),
-    expression: ({ name, ...how }) => performer.expression(name, how),
+    expression({ name, ...how }, now) {
+      early = performer.expression(name, how) ? null : { name, how, until: now + EARLY };
+    },
     action: ({ name, ...how }) => performer.action(name, how),
     params: ({ values, seconds }) => performer.params(values, seconds),
-    stop: () => performer.stop(),
+    stop() {
+      early = null;
+      performer.stop();
+    },
     // The page is about to be loaded again. Without a picture of the old page
     // the editor knows the new one when it sees it.
     clear() {
@@ -206,18 +223,29 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     return message ? handlers[message.type]?.(message, now) : undefined;
   }
 
+  // The performer leads from the picture on screen to a pose that has nothing to
+  // do with the last one. Following it as well would do so twice.
+  function startOver() {
+    isCut = false;
+    followed = { ...target };
+    performer.cut();
+  }
+
   function basePose(now, dt) {
     const fresh = now - targetAt < QUIET;
     if (fresh !== live) {
       live = fresh;
-      followed = { ...target };
-      performer.cut();
+      startOver();
     }
-    if (!live) return idlePose(now / 1000);
+    if (!live) return idlePose(now / 1000, settings.idle, settings.keyframes);
     const follow = 1 - Math.exp(-dt / FOLLOW);
     for (const key of Object.keys(neutral)) followed[key] += (target[key] - followed[key]) * follow;
     followed.happyEye = target.happyEye;
     return followed;
+  }
+
+  function catchUp(now) {
+    if (early && (now > early.until || performer.expression(early.name, early.how))) early = null;
   }
 
   function moveCamera(dt) {
@@ -248,6 +276,7 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     if (options.low && last !== null && elapsed < LOW_FRAME - FRAME_SLACK) return false;
     last = now;
     const dt = Math.min(elapsed, LONGEST_STEP);
+    catchUp(now);
     pose = performer.step(dt, basePose(now, dt));
     const motion = options.physics
       ? dynamics.step(pose, settings.groups, elapsed, true, settings.wind)

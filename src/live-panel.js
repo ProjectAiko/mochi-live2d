@@ -1,4 +1,6 @@
+import { createFaceBar } from './face-bar.js';
 import { hotkeyScript } from './hotkey-script.js';
+import { createKeyList } from './key-list.js';
 import { hasKeys } from './keyframes.js';
 import { BACKGROUNDS, VIEWS, outputUrl, pageRequest } from './live-protocol.js';
 import { createLiveSession } from './live-session.js';
@@ -42,8 +44,8 @@ const isBlank = (makeCanvas) => async (url) => {
 
 // The live tab and the light in the toolbar. `editor` is what the tab needs to
 // know about the rest of the page.
-export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }) {
-  const prefs = readPrefs(window.localStorage);
+export function createLivePanel({ $, tr, window, storage, makeCanvas, performer, keys, editor }) {
+  const prefs = readPrefs(storage);
   let shownFace, shownAction, wasActive = false;
 
   const session = createLiveSession({
@@ -54,11 +56,16 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
     onChange: sync,
     onCalibrate: editor.calibrate,
   });
+  const faces = createFaceBar({
+    bar: $('liveExpressions'), key: 'name',
+    press: (name) => session.perform({ type: 'expression', name, toggle: true }),
+  });
+  const syncKeyList = createKeyList({ box: $('keyList'), keys, tr });
 
   function save(change) {
     Object.assign(prefs, change);
     try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      storage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch {
       // The choice still counts until the page is closed.
     }
@@ -108,9 +115,14 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
     if (!isForced && expressionName === shownFace && actionName === shownAction) return;
     shownFace = expressionName;
     shownAction = actionName;
-    for (const [id, name] of [['liveExpressions', shownFace], ['liveActions', shownAction]])
-      for (const button of $(id).children) button.classList.toggle('on', button.dataset.name === name);
-    editor.showExpression(shownFace);
+    faces.show(shownFace);
+    for (const button of $('liveActions').children) button.classList.toggle('on', button.dataset.name === shownAction);
+    editor.onExpression();
+  }
+
+  function syncFaces() {
+    faces.sync(editor.read.faces(), keys.labels);
+    syncKeyList();
   }
 
   function syncTracks() {
@@ -158,8 +170,6 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
     $('obsAdd').onclick = () => session.addToScene();
     $('obsReload').onclick = () => session.reload();
 
-    for (const button of $('liveExpressions').children)
-      button.onclick = () => session.perform({ type: 'expression', name: button.dataset.name, toggle: true });
     for (const button of $('liveActions').children)
       button.onclick = () => session.perform({ type: 'action', name: button.dataset.name });
     $('liveClear').onclick = () => session.perform({ type: 'stop' });
@@ -174,7 +184,7 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
       $('liveBlocked').hidden = session.openWindow();
     };
     $('liveKeys').onclick = () =>
-      editor.download(new Blob([hotkeyScript(tr)], { type: 'text/x-lua' }), 'mochi-hotkeys.lua');
+      editor.download(new Blob([hotkeyScript(tr, editor.read.faces())], { type: 'text/x-lua' }), 'mochi-hotkeys.lua');
     $('liveUrlCopy').onclick = () => copy($('liveUrl').value, $('liveUrlCopy'), $('liveUrl'));
     $('liveExample').textContent = JSON.stringify(EXAMPLE, null, 2);
     $('liveExampleCopy').onclick = () => copy($('liveExample').textContent, $('liveExampleCopy'));
@@ -193,6 +203,7 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
     },
     perform: session.perform,
     pose: session.pose,
+    cut: session.cut,
     setPhysics: (physics) => session.setOptions({ physics }),
     changed(kind) {
       session.changed(kind);
@@ -201,6 +212,10 @@ export function createLivePanel({ $, tr, window, makeCanvas, performer, editor }
     },
     // Expressions and actions also end by themselves.
     follow: () => syncReactions(false),
-    translate: sync,
+    syncFaces,
+    translate() {
+      sync();
+      syncFaces();
+    },
   };
 }

@@ -23,10 +23,10 @@ You are done when you see the small picture and “The character is showing in O
 
 ## While you are live
 
-- **Leave the editor in the background.** The character keeps following you when other windows cover the editor or you switch to another tab. If you close the editor, the character breathes on its own. After OBS restarts, it shows the last character again.
-- **Add expressions and motions.** In the **Live** tab they go on top of the camera or mouse movement. **Clear** removes them all.
+- **Leave the editor in the background.** The character keeps following you when other windows cover the editor or you switch to another tab. If you close the editor, the character goes on with the idle motion you chose. After OBS restarts, it shows the last character again.
+- **Add expressions and motions.** In the **Live** tab they go on top of the idle motion, the camera or the mouse. **Clear** removes them all. You can also [make your own expressions](./README.md#make-your-own-expressions).
 - **Change the view.** Choose Full, Bust or Face under **Output picture**.
-- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a warp handle, or opening the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
+- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a warp handle, or using the timeline in the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
 - **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.
 
 ## Hotkeys
@@ -35,9 +35,11 @@ OBS handles the hotkeys, so they work while you use other programs.
 
 1. In the **Live** tab, open **Hotkeys** and press **Save script for OBS**. Keep `mochi-hotkeys.lua` in a folder where it can stay.
 2. In OBS, open **Tools → Scripts**, press **+** and add the file.
-3. Open **Settings → Hotkeys**, search for “Mochi” and assign your keys. There are 12 expressions, 8 motions, 3 views and Clear.
+3. Open **Settings → Hotkeys**, search for “Mochi” and assign your keys. There are 12 expressions, your custom expressions, 8 motions, 3 views and Clear.
 
 Press an expression key once to show it and again to remove it. To show it only while you hold the key, select `mochi-hotkeys.lua` in the **Scripts** window and turn on **Show expressions only while the key is held**.
+
+After you add a custom expression, press **Save script for OBS** again and replace the old `mochi-hotkeys.lua` with the new file. Then select it in the **Scripts** window and press **Reload Scripts**. The keys you have assigned stay. The script only knows the custom expressions of the current character, so save it again when you switch characters too.
 
 If the keys only work on macOS while OBS is in front, allow OBS under **System Settings → Privacy & Security → Accessibility**.
 
@@ -100,6 +102,7 @@ Send `CallVendorRequest` with the message in `event_data`:
 | Kind | `name` |
 | --- | --- |
 | Expression | `smile`, `happy`, `closed`, `wink`, `shy`, `surprised`, `genki` (Cheer), `laugh`, `angry`, `sad`, `tsun`, `sleepy` |
+| Custom expression | The name you gave it, such as `Weeping`. It only works on the character that has it |
 | Motion | `breath`, `sway` (Turn), `shy`, `wind`, `talk`, `happy`, `demo` (the 24-second demo), `timeline` (the motion you made with keyframes) |
 | View | `full`, `bust`, `face` |
 
@@ -152,7 +155,7 @@ Set `OBS_ADDRESS` as well if OBS is not at `127.0.0.1:4455`.
 | OBS cannot open this page | OBS opens the same address as your editor. The web version needs an internet connection. For your own build, keep `npx serve dist` running while you stream |
 | On a Mac, the character does not appear after you add it | This is a fault in OBS. When OBS starts without any browser source, the first one added from the editor stays empty. Quit OBS and open it again. From then on OBS starts with this source in place, so it does not happen again |
 | The character is gone for good in OBS 30 or earlier on a Mac | This is a fault in OBS that can follow a change to the settings of the source. It is fixed in version 31. Update OBS, or delete the source and press **Add to current scene** |
-| The character in OBS only breathes and does not follow you | Keep the editor open and connected. The light on **Live** at the top right is green when it is |
+| The character in OBS only shows its idle motion and does not follow you | Keep the editor open and connected. The light on **Live** at the top right is green when it is |
 | OBS still shows the old version after an update | Press **Reload** in the **Live** tab |
 
 ## What is sent to OBS

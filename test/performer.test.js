@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neutral, idlePose } from '../src/motion.js';
+import { idlePose } from '../src/idle.js';
+import { neutral } from '../src/motion.js';
 import { EXPRESSIONS } from '../src/expressions.js';
 import { Performer } from '../src/performer.js';
 
@@ -51,6 +52,54 @@ test('Open-eyed expressions keep natural blinks, and brows and gaze follow the e
   assert.equal(settle(performer, base).gaze, EXPRESSIONS.shy.gaze);
 });
 
+// Faces that belong to the character, each with the parts that it uses.
+const OWN = [
+  { id: 'my-wink', name: 'ウィンク', values: { wink: 1, blush: 0.4 } },
+  { id: 'my-frown', name: 'Frown', values: { brow: -0.7 } },
+  { id: 'my-pout', name: 'Pout', values: { mouthForm: -0.5, roll: 3, gazeY: -0.4 } },
+];
+
+test('What a face of the character leaves out goes on following the tracking', () => {
+  const performer = new Performer({ own: () => OWN });
+  const base = { ...tracked, brow: 0.6, browR: 0.4, mouthW: 0.3 };
+  const show = (name) => (performer.expression(name), settle(performer, base));
+  assert.deepEqual(show('my-wink'), { ...base, wink: 1, blush: 0.4 });
+  // One brow alone would not go with the other two.
+  assert.deepEqual(show('my-frown'), { ...base, brow: -0.7, browR: 0 });
+  assert.deepEqual(show('my-pout'), { ...base, mouthForm: -0.5, mouthW: 0, roll: base.roll + 3, gazeY: -0.4 });
+  // The faces of Mochi are complete.
+  assert.deepEqual([show('smile').brow, show('smile').mouthW], [0, 0]);
+});
+
+test('A face answers to its id and to its name', () => {
+  const performer = new Performer({ own: () => OWN });
+  assert.equal(performer.expression('Frown'), true);
+  assert.equal(performer.expressionName, 'my-frown');
+  assert.deepEqual(performer.state, [{ type: 'expression', name: 'my-frown' }]);
+  performer.expression('my-frown', { toggle: true });
+  assert.equal(performer.expressionName, null);
+  performer.expression('my-frown');
+  performer.expression('Frown', { toggle: true });
+  assert.equal(performer.expressionName, null);
+  for (const name of ['Grin', 'constructor', 'toString']) assert.equal(performer.expression(name), false, name);
+});
+
+test('A face that is deleted or changed while it is on does so smoothly', () => {
+  let own = OWN;
+  const performer = new Performer({ own: () => own });
+  performer.expression('my-frown');
+  const before = settle(performer, tracked);
+  own = [{ ...OWN[1], values: { brow: 0.8 } }];
+  const [changed] = play(performer, tracked, FRAME);
+  assert.ok(Math.abs(changed.brow - before.brow) < 0.2, 'brow ' + changed.brow);
+  assert.equal(settle(performer, tracked).brow, 0.8);
+  own = [];
+  const [first] = play(performer, tracked, FRAME);
+  assert.ok(Math.abs(first.brow - 0.8) < 0.2, 'brow ' + first.brow);
+  assert.equal(performer.expressionName, null);
+  assert.deepEqual(settle(performer, tracked), tracked);
+});
+
 test('Speech moves the mouth during an expression, and silence gives it back', () => {
   const performer = new Performer();
   performer.expression('laugh');
@@ -99,6 +148,20 @@ test('Changes of any kind start from the pose on screen', () => {
     assert.ok(largest[key] < 0.2, key + ' ' + largest[key]);
   // A natural blink alone already reaches 0.26 per frame.
   assert.ok(largest.blink < 0.35, 'blink ' + largest.blink);
+});
+
+test('Tells where a change leads before it has settled', () => {
+  const performer = new Performer();
+  settle(performer, tracked);
+  performer.expression('shy');
+  const half = play(performer, tracked, 0.1).at(-1),
+    goal = performer.goal(tracked);
+  assert.ok(half.blush < EXPRESSIONS.shy.blush);
+  assert.equal(goal.blush, EXPRESSIONS.shy.blush);
+  // Asking changes nothing.
+  assert.deepEqual(settle(performer, tracked), goal);
+  performer.stop();
+  assert.deepEqual(performer.goal(tracked), tracked);
 });
 
 test('Smiling eyes stay drawn as smiling eyes until they have opened', () => {

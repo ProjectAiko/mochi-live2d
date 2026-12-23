@@ -37,9 +37,9 @@ function open({ size = 160, ...options } = {}) {
     return drawn;
   };
   const pixel = (x, y) => [...canvas.getContext('2d').getImageData(x * size, y * size, 1, 1).data];
-  const send = (text) =>
-    Promise.all(splitDocument(text, 100000).map((part) => output.receive(part, now)));
-  return { output, run, pixel, send, canvas };
+  const tell = (message) => output.receive(message, now);
+  const send = (text) => Promise.all(splitDocument(text, 100000).map(tell));
+  return { output, run, pixel, tell, send, canvas };
 }
 
 // A character whose dress is one flat colour, and with no other artwork.
@@ -108,6 +108,80 @@ test('Obeys expressions, actions and views sent by any program', () => {
   output.receive(null);
   run(0.1);
   assert.equal(output.options.view, 'full');
+});
+
+// Faces that belong to the character of the settings.
+const crying = { id: 'my-cry1', name: '哭哭', values: { brow: 0.9, blink: 0.3 } };
+
+test('Shows the faces of the character, also when the command arrives before them', async () => {
+  const { output, run, tell, send } = open({ size: 40 });
+  const ask = (name) => tell({ type: 'expression', name });
+  const brow = () => (run(0.6, { step: 0.1 }), Math.round(output.pose.brow * 10) / 10);
+  await send(settings('aiko', { expressions: [crying] }));
+  ask('哭哭');
+  assert.equal(brow(), 0.9);
+  // A face that has just been made. The editor sends edits a little later.
+  ask('my-new1');
+  assert.equal(brow(), 0.9, 'the last face stays until then');
+  await send(settings('aiko', { expressions: [crying, { ...crying, id: 'my-new1', values: { brow: -0.6 } }] }));
+  assert.equal(brow(), -0.6);
+
+  // Whatever is asked for in the meantime counts more.
+  for (const message of [{ type: 'expression', name: 'none' }, { type: 'stop' }]) {
+    ask('my-new2');
+    tell(message);
+    await send(settings('aiko', { expressions: [{ ...crying, id: 'my-new2' }] }));
+    assert.equal(brow(), 0, message.type);
+  }
+  // A name with a mistake must not come true much later.
+  ask('my-new3');
+  run(20, { step: 10 });
+  await send(settings('aiko', { expressions: [{ ...crying, id: 'my-new3' }] }));
+  assert.equal(brow(), 0);
+});
+
+test('A pose from somewhere else is reached without a jump, and a face can move into it', () => {
+  const step = 1 / 60;
+  for (const isLate of [false, true]) {
+    const { output, run, tell } = open({ size: 8, awaitsEditor: true });
+    run(0.3, { live: { yaw: -20 }, step });
+    tell({ type: 'expression', name: 'angry' });
+    run(0.5, { live: { yaw: -20 }, step });
+    const seen = [output.pose];
+    tell({ type: 'cut' });
+    tell({ type: 'stop' });
+    // The next pose may be a picture later than the commands.
+    if (isLate) run(step, { step });
+    for (let i = 0; i < 30; i++) {
+      run(step, { live: { yaw: 14, brow: -1 }, step });
+      seen.push(output.pose);
+    }
+    assert.ok(seen.every(({ brow }) => Math.abs(brow + 1) < 0.03), 'brows ' + seen.map(({ brow }) => brow));
+    const yaws = seen.map(({ yaw }) => yaw);
+    assert.ok(yaws.slice(1).every((yaw, i) => yaw >= yaws[i] - 0.5 && yaw - yaws[i] < 4), 'yaw ' + yaws);
+    assert.deepEqual([yaws[0], yaws.at(-1)], [-16, 14]);
+  }
+});
+
+test('Moves by itself in the way that was chosen for the character', async () => {
+  const { output, run, send } = open({ size: 40 });
+  const lids = () => {
+    let sum = 0;
+    for (let i = 0; i < 25; i++) {
+      run(0.2, { step: 0.2 });
+      sum += output.pose.blink;
+    }
+    return sum / 25;
+  };
+  assert.ok(lids() < 0.2);
+  const before = output.pose;
+  await send(settings('aiko', { idle: 'sleepy' }));
+  run(1 / 60, { step: 1 / 60 });
+  assert.ok(Math.abs(output.pose.blink - before.blink) < 0.2, 'no jump');
+  assert.ok(lids() > 0.3);
+  await send(settings('aiko', { idle: 'timeline', keyframes: { yaw: [[0, 28]] } }));
+  run(1, { step: 0.1 });
+  assert.equal(output.pose.yaw, 28);
 });
 
 test('An address that names a view keeps it for its source', () => {

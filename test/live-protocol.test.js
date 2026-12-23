@@ -35,6 +35,9 @@ test('Commands from other programs are cleaned before use', () => {
     type: 'params', values: { open: 1, yaw: -30, bodyX: 0.5 }, seconds: 1,
   });
   assert.equal(readMessage({ type: 'expression', name: 'sad', seconds: 1e9 }).seconds, 3600);
+  // Only the page that shows a character knows the faces that belong to it.
+  for (const name of ['my-a1b2c3d4', '👩‍👩‍👧 哭哭', '😀'.repeat(24)])
+    assert.equal(readMessage({ type: 'expression', name }).name, name);
   assert.equal(EXPRESSION_NAMES.length, 12);
   assert.ok(ACTIONS.includes('wind') && ACTIONS.includes('demo'));
 });
@@ -42,8 +45,10 @@ test('Commands from other programs are cleaned before use', () => {
 test('Anything unknown or malformed is ignored', () => {
   for (const raw of [
     null, undefined, 1, 'expression', [], {}, { type: 'eval' }, { type: '__proto__' },
-    { type: 'expression', name: 'constructor' },
-    { type: 'expression', name: 'toString' },
+    { type: 'expression', name: '' },
+    { type: 'expression', name: 'two\nlines' },
+    { type: 'expression', name: 'x'.repeat(65) },
+    { type: 'expression', name: ['smile'] },
     { type: 'expression', name: 4 },
     { type: 'expression', name: null },
     { type: 'expression' },

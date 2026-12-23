@@ -40,12 +40,34 @@ export async function openEditor(globals = {}) {
     root = {};
   class Element {
     children = [];
+    dataset = {};
     style = { setProperty() {} };
-    setAttribute() {}
+    attributes = {};
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    }
+    removeAttribute(name) {
+      delete this.attributes[name];
+    }
     setPointerCapture() {}
+    select() {}
     classList = createClassList();
     append(...items) {
+      for (const item of items) item.parent = this;
       this.children.push(...items);
+    }
+    remove() {
+      this.parent.children = this.parent.children.filter((item) => item !== this);
+    }
+    focus() {
+      if (document.activeElement === this) return;
+      document.activeElement?.blur();
+      document.activeElement = this;
+    }
+    blur() {
+      if (document.activeElement !== this) return;
+      document.activeElement = null;
+      this.onblur?.({});
     }
     add(item) {
       this.value ??= item.value;
@@ -70,6 +92,7 @@ export async function openEditor(globals = {}) {
     clientHeight: 640,
   });
   const document = {
+    activeElement: null,
     documentElement: Object.assign(new Element(), listeners(root)),
     getElementById: (id) => elements[id],
     createElement: (tag) => {
@@ -113,8 +136,24 @@ export async function openEditor(globals = {}) {
     ...globals,
   });
   await started;
-  return { elements, downloads, root, tick: (time) => tick(time) };
+  return { elements, downloads, root, document, tick: (time) => tick(time) };
 }
+
+// The parts of a browser that the live tab uses. What the page keeps between
+// visits ends up in `saved`.
+export function createWindow(page, saved = {}) {
+  return {
+    ...listeners(page),
+    location: new URL('https://example.com/mochi/'),
+    localStorage: {
+      getItem: (key) => saved[key] ?? null,
+      setItem: (key, text) => void (saved[key] = text),
+      removeItem: (key) => void delete saved[key],
+    },
+    setTimeout, clearTimeout, setInterval, clearInterval,
+  };
+}
+export const TextUrl = Object.assign(class extends URL {}, { createObjectURL: (blob) => blob });
 
 // Collects event handlers, so that a test can call root.mouseleave() or similar.
 export function listeners(events) {

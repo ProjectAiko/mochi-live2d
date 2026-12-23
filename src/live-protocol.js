@@ -8,8 +8,6 @@ import { clamp, neutral } from './motion.js';
 export const LIVE_EVENT = 'mochi';
 
 export const EXPRESSION_NAMES = Object.keys(EXPRESSIONS);
-// Takes the expression away again. OBS drops null from what it passes on.
-export const NO_EXPRESSION = 'none';
 export const ACTIONS = [...Object.keys(SCENES), 'demo', 'timeline'];
 export const VIEWS = ['full', 'bust', 'face'];
 // Pure colours, the presets of the chroma key filter in OBS.
@@ -33,6 +31,7 @@ export const broadcastRequest = (message) => [
 
 const RANGES = new Map([...controls, ...places].map(([key, min, max]) => [key, [min, max]]));
 const LONGEST = 3600;
+const LONGEST_NAME = 64;
 const MOST_PARTS = 4096;
 const PART_SIZE = 192 * 1024;
 const LARGEST_DOCUMENT = 96 * 1024 * 1024;
@@ -59,13 +58,17 @@ function readValues(raw) {
 const seconds = (raw, fallback) =>
   Number.isFinite(raw) && raw > 0 ? Math.min(raw, LONGEST) : fallback;
 
+// Every character can have faces of its own. Which ones there are is only known
+// where it is shown, so this looks at the form of a name.
+const isName = (raw) =>
+  typeof raw === 'string' && raw.length > 0 && raw.length <= LONGEST_NAME && !/\p{Cc}/u.test(raw);
+
 const readers = {
-  expression({ name, toggle, seconds: time }) {
-    const isKnown = name === NO_EXPRESSION || EXPRESSION_NAMES.includes(name);
-    return isKnown ? { name, toggle: toggle === true, seconds: seconds(time, undefined) } : null;
-  },
+  expression: ({ name, toggle, seconds: time }) =>
+    isName(name) ? { name, toggle: toggle === true, seconds: seconds(time, undefined) } : null,
   action: ({ name, loop }) => (ACTIONS.includes(name) ? { name, loop: loop === true } : null),
   stop: () => ({}),
+  cut: () => ({}),
   calibrate: () => ({}),
   clear: () => ({}),
   view: ({ name }) => (VIEWS.includes(name) ? { name } : null),

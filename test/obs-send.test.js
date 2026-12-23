@@ -11,12 +11,14 @@ test('A command line becomes a message, and anything unknown is refused', () => 
   assert.deepEqual(parse('expression smile'), { type: 'expression', name: 'smile', toggle: false });
   assert.deepEqual(parse('expression happy 3'), { type: 'expression', name: 'happy', toggle: false, seconds: 3 });
   assert.deepEqual(parse('expression none'), { type: 'expression', name: 'none', toggle: false });
+  // A character can have faces that nobody knows here.
+  assert.deepEqual(parse('expression 哭哭'), { type: 'expression', name: '哭哭', toggle: false });
   assert.deepEqual(parse('action wind loop'), { type: 'action', name: 'wind', loop: true });
   assert.deepEqual(parse('view face'), { type: 'view', name: 'face' });
   assert.deepEqual(parse('params yaw=20 open=0.5 seconds=2'), { type: 'params', values: { yaw: 20, open: 0.5 }, seconds: 2 });
   assert.deepEqual(parse('stop'), { type: 'stop' });
   assert.deepEqual(parse('calibrate'), { type: 'calibrate' });
-  for (const line of ['', 'smile', 'expression', 'expression grin', 'view', 'params', 'params yaw', 'params yaw=left', 'part', 'pose', 'options', 'toString'])
+  for (const line of ['', 'smile', 'expression', 'view', 'view crown', 'params', 'params yaw', 'params yaw=left', 'part', 'pose', 'options', 'toString'])
     assert.equal(parse(line), null, line);
 });
 

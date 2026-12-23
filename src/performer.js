@@ -1,7 +1,8 @@
 import { clipFor } from './clips.js';
-import { EXPRESSIONS } from './expressions.js';
+import { NO_EXPRESSION } from './expressions.js';
+import { findFace, isSameFace } from './faces.js';
 import { places } from './keyframes.js';
-import { NO_EXPRESSION, clampPose } from './live-protocol.js';
+import { clampPose } from './live-protocol.js';
 import { neutral } from './motion.js';
 
 // Seconds for a change of expression, action or source to settle.
@@ -14,6 +15,7 @@ const SPEECH_FADE = 0.12;
 const OUTSIDE_FOLLOW = 0.03;
 
 const HEAD = ['yaw', 'pitch', 'roll'];
+const GAZE = ['gaze', 'gazeY'];
 const PLACE = places.map(([key]) => key);
 const MOUTH = ['open', 'round', 'mouthForm', 'mouthW', 'mouthX'];
 const BROWS = ['brow', 'browR', 'browL'];
@@ -28,7 +30,9 @@ const smooth = (x) => x * x * (3 - 2 * x);
 // Puts expressions, actions and outside values on top of a moving pose. Both
 // the editor and the output page run one, so a command looks the same in each.
 export class Performer {
-  constructor() {
+  // `own` reads the faces of the character, which can change at any time.
+  constructor({ own = () => [] } = {}) {
+    this.own = own;
     this.tracks = undefined;
     this.time = 0;
     this.face = null;
@@ -74,9 +78,11 @@ export class Performer {
     this.changed = true;
   }
   expression(name, { toggle = false, seconds } = {}) {
-    const clear = !name || name === NO_EXPRESSION || (toggle && name === this.expressionName);
-    if (!clear && !Object.hasOwn(EXPRESSIONS, name)) return false;
-    this.face = clear ? null : { name, until: seconds ? this.time + seconds : Infinity };
+    const found = name && name !== NO_EXPRESSION ? findFace(name, this.own()) : { id: null };
+    if (!found) return false;
+    const clear = !found.id || (toggle && found.id === this.expressionName);
+    const until = seconds ? this.time + seconds : Infinity;
+    this.face = clear ? null : { name: found.id, values: found.values, until };
     this.cut();
     return true;
   }
@@ -124,7 +130,24 @@ export class Performer {
     return pose;
   }
 
+  // What `step` leads to, without the time that a change takes to settle.
+  goal(base) {
+    return this.compose(base, 0);
+  }
+
+  // The face on screen can be changed or deleted in the meantime.
+  refresh() {
+    const { name, values } = this.face,
+      found = findFace(name, this.own());
+    if (found?.id !== name) this.expression(null);
+    else if (!isSameFace(found.values, values)) {
+      this.face = { ...this.face, values: found.values };
+      this.cut();
+    }
+  }
+
   expire() {
+    if (this.face) this.refresh();
     if (this.face && this.time >= this.face.until) this.expression(null);
     const { clip } = this;
     if (clip && !clip.loop && this.time - clip.start >= clip.duration) {
@@ -151,7 +174,7 @@ export class Performer {
       // The place on the screen is the streamer's, unless the timeline moves it.
       for (const key of PLACE) if (!moves?.(key)) pose[key] = base[key];
     }
-    if (this.face) this.applyFace(pose, EXPRESSIONS[this.face.name]);
+    if (this.face) this.applyFace(pose, this.face.values);
     if (this.face || this.clip)
       for (const key of MOUTH) pose[key] += (base[key] - pose[key]) * this.speech;
     const follow = 1 - Math.exp(-dt / OUTSIDE_FOLLOW);
@@ -165,8 +188,10 @@ export class Performer {
   applyFace(pose, face) {
     for (const key of HEAD) pose[key] += face[key] ?? 0;
     for (const key of ADDED) pose[key] = Math.max(pose[key], face[key] ?? 0);
-    for (const key of [...BROWS, ...MOUTH]) pose[key] = face[key] ?? 0;
-    pose.gaze = face.gaze ?? pose.gaze;
-    pose[SWITCHED] = face[SWITCHED] ?? pose[SWITCHED];
+    // These only make sense together. A face without any of them leaves them alone.
+    for (const group of [BROWS, MOUTH])
+      if (group.some((key) => Object.hasOwn(face, key)))
+        for (const key of group) pose[key] = face[key] ?? 0;
+    for (const key of [...GAZE, SWITCHED]) pose[key] = face[key] ?? pose[key];
   }
 }

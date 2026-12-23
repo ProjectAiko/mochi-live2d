@@ -1,7 +1,7 @@
+import { NO_EXPRESSION } from './expressions.js';
 import { createLiveLink } from './live-link.js';
 import {
   LIVE_EVENT,
-  NO_EXPRESSION,
   characterDocument,
   documentId,
   isOutputUrl,
@@ -248,6 +248,8 @@ export function createLiveSession({
     setOptions,
     perform,
     pose: link.pose,
+    // The next pose comes from somewhere else.
+    cut: () => link.command({ type: 'cut' }),
     // Call this after a change of the character or of its settings.
     changed(kind) {
       stale[kind] = true;

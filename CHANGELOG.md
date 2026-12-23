@@ -6,43 +6,75 @@
 
 ### 日本語
 - 「動作」タブで、カメラやマウスの動きを記録できるようになりました。「記録」を押すと 3 秒のカウントダウンのあとに始まり、最長 10 秒間の動きがキーフレームになります。そのまま編集でき、元に戻すと記録全体を 1 回で取り消せます。
-- カメラはすべてのトラックを記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。記録中に押した表情も一緒に記録されます。
+- カメラはすべてのトラックを記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。「両目閉じ」のトラックにキーがないときは、自然なまばたきも加わります。記録中に押した表情も一緒に記録されます。
+- 表情を自分で作れるようになりました。スライダーで作るか、カメラに向かって表情を作り、「＋」を押すと保存されます。あとから名前の変更、更新、削除ができます。1 キャラクターにつき 50 個まで保存でき、「配信」タブと OBS のホットキーにも表示されます。
+- 待機中の動きに「落ち着き」「元気」「きょろきょろ」「眠そう」を追加しました。タイムラインのモーションも再生できます。OBS のキャラクターも同じように動きます。
+- エディターでもホットキーを使えるようになりました。英字か数字のキーで、表情、動作、出力画面を切り替えられます。
+- マウスモードでも自然にまばたきします。まばたきの間隔も一定ではなくなりました。
+- 待機中に表情を押しても手動に切り替わらず、待機中の動きに重なるようになりました。
+- 待機から手動に切り替えると、正面を向いた落ち着いた表情から始まるようになりました。顔を横に向けたまま、目を半分閉じたままで止まることはありません。
 - タイムラインに体の左右、上下、前後の 3 本を追加し、トラックは 24 本になりました。この 3 本を使ったモーション、設定、バックアップのファイルは、v0.7 以前では読み込めません。
+- カスタム表情と待機中の動きの設定は、v0.7 以前で開いて保存し直すと失われます。
 - 選択中のトラックのキーをまとめて消す「全削除」ボタンを追加しました。
 - キーが多いモーションも滑らかに再生します。
 - 「動作」タブを開いても、カメラやマウスの追従は止まらなくなりました。タイムラインを操作すると止まります。
 - まばたきやデモの途中でマウスモードに切り替えると、目が半分閉じたまま、またはデモの表情のまま戻らない問題を修正しました。
 - タッチ画面では、指でドラッグした方向をキャラクターが向くようになりました。
+- ブラウザがサイトのデータをブロックしていると、エディターが開かない問題を修正しました。
 
 ### English
 - You can now record a motion with the camera or the mouse in the Keys tab. Recording starts after a 3-second countdown and turns up to 10 seconds of movement into keyframes. Edit them like any other keys, or undo the whole take in one step.
-- The camera records every track. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. Expressions you select during a take are recorded too.
+- The camera records every track. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. If the Blink track has no keys, it adds natural blinks. Expressions you select during a take are recorded too.
+- You can now make your own expressions. Shape one with the sliders, or make a face at the camera, and press ＋ to save it. You can rename, update or delete it later. Each character can have 50, and they also appear in the Live tab and among the hotkeys for OBS.
+- Added four idle motions: Calm, Lively, Curious and Sleepy. The character can also play the motion from your timeline while idle. The character in OBS moves the same way.
+- The editor now has hotkeys of its own. Switch expressions, motions and the output picture with a letter or a digit.
+- The character now blinks naturally in mouse mode, and blinks no longer come at fixed intervals.
+- Pressing an expression in idle mode now puts it on top of the idle motion instead of switching to manual.
+- Switching from idle to manual now starts from a relaxed face that looks ahead, instead of stopping in the middle of a turn or a blink.
 - The timeline has three new tracks for moving the body sideways, up and down, and closer, which makes 24. Motion, settings and backup files that use them cannot be opened in v0.7 or older.
+- Custom expressions and the choice of idle motion are lost when a file is opened and saved again in v0.7 or older.
 - Added a Clear button that deletes every key on the selected track.
 - Motions with many keys now play smoothly.
 - Opening the Keys tab no longer ends camera or mouse tracking. It ends when you use the timeline.
 - Fixed the eyes staying half closed, or the face of the demo staying on, after switching to Mouse during a blink or a demo.
 - On a touch screen, the character now follows your finger in mouse mode.
+- Fixed the editor not opening when the browser blocks website data.
 
 ### 繁體中文
 - 「動作」分頁可以用鏡頭或滑鼠錄製動作了。按「錄製」後倒數 3 秒，最多錄 10 秒，動作會變成關鍵影格，可以接著修改，也可以一次復原整段錄製。
-- 鏡頭會錄下所有軌道。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留。錄製時按下的表情也會一起錄進去。
-- 時間軸新增身體左右、上下、前後 3 條軌道，共 24 條。用到這 3 條軌道的動作、設定和備份檔，v0.7 以前的版本無法讀取。
+- 鏡頭會錄下所有軌道。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留；「雙眼閉眼」軌道沒有影格時，會加上自然的眨眼。錄製時按下的表情也會一起錄進去。
+- 可以自己做表情了。用滑桿調好，或對著鏡頭做出表情，再按「＋」就會存起來，之後可以改名、更新或刪除。每個角色最多 50 個，也會出現在「直播」分頁和 OBS 的快捷鍵裡。
+- 新增沉穩、活潑、東張西望、愛睏 4 種待機動作，也可以播放時間軸上的動作。OBS 裡的角色會做同樣的動作。
+- 編輯器裡也能用快捷鍵了。用英文字母或數字鍵切換表情、動作和輸出畫面。
+- 滑鼠模式也會自然眨眼，眨眼的間隔不再固定。
+- 待機時按表情，會疊在待機動作上，不再切到手動。
+- 從待機切到手動時，角色會從正面的放鬆表情開始，不再停在轉頭或眨眼到一半的樣子。
+- 時間軸新增身體左右、上下、前後 3 條軌道，共 24 條。用到這 3 條軌道的動作、設定和備份檔，v0.7 和更早的版本無法讀取。
+- 用 v0.7 或更早的版本打開檔案再存檔，自訂表情和待機動作的設定會消失。
 - 新增「清空」按鈕，一次刪除所選軌道的所有影格。
 - 影格很多的動作，現在也能順暢播放。
 - 打開「動作」分頁時，不會再中斷鏡頭或滑鼠追蹤；操作時間軸後才會停止。
 - 修正眨眼或展演到一半時切到滑鼠模式，眼睛停在半閉、臉停在展演表情的問題。
 - 在觸控螢幕使用滑鼠模式時，角色會看向手指拖曳的位置。
+- 修正瀏覽器封鎖網站資料時，編輯器打不開的問題。
 
 ### 简体中文
-- 「动作」标签页可以用镜头或鼠标录制动作了。点击「录制」后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
-- 镜头会录下所有轨道。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留。录制时点击的表情也会一起录进去。
-- 时间轴新增身体左右、上下、前后 3 条轨道，共 24 条。用到这 3 条轨道的动作、设置和备份文件，v0.7 以前的版本无法读取。
-- 新增「清空」按钮，一次删除所选轨道的所有关键帧。
+- “动作”标签页可以用镜头或鼠标录制动作了。点击“录制”后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
+- 镜头会录下所有轨道。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留；“双眼闭眼”轨道没有关键帧时，会加上自然的眨眼。录制时点击的表情也会一起录进去。
+- 可以自己做表情了。用滑杆调好，或对着镜头做出表情，再点击“＋”就会保存，之后可以改名、更新或删除。每个角色最多 50 个，也会出现在“直播”标签页和 OBS 的快捷键里。
+- 新增沉稳、活泼、东张西望、犯困 4 种待机动作，也可以播放时间轴上的动作。OBS 里的角色会做同样的动作。
+- 编辑器里也能用快捷键了。用英文字母或数字键切换表情、动作和输出画面。
+- 鼠标模式也会自然眨眼，眨眼的间隔不再固定。
+- 待机时点击表情，会叠加在待机动作上，不再切换到手动。
+- 从待机切换到手动时，角色会从正面的放松表情开始，不再停在转头或眨眼到一半的样子。
+- 时间轴新增身体左右、上下、前后 3 条轨道，共 24 条。用到这 3 条轨道的动作、设置和备份文件，v0.7 和更早的版本无法读取。
+- 用 v0.7 或更早的版本打开文件再保存，自定义表情和待机动作的设置会消失。
+- 新增“清空”按钮，一次删除所选轨道的所有关键帧。
 - 关键帧很多的动作，现在也能流畅播放。
-- 打开「动作」标签页时，不会再中断镜头或鼠标追踪；操作时间轴后才会停止。
+- 打开“动作”标签页时，不会再中断镜头或鼠标追踪；操作时间轴后才会停止。
 - 修正眨眼或展演到一半时切换到鼠标模式，眼睛停在半闭、脸停在展演表情的问题。
 - 在触控屏幕使用鼠标模式时，角色会看向手指拖动的位置。
+- 修正浏览器阻止网站数据时，编辑器打不开的问题。
 
 ## [0.7.0] - 2026-12-23
 

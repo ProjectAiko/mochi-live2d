@@ -1,22 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
-import { listeners, openEditor } from './open-editor.js';
+import { TextUrl, createWindow, openEditor } from './open-editor.js';
 
 const STEP = 0.05;
-const BY_MOUSE = ['breath', 'gaze', 'gazeY', 'pitch', 'roll', 'yaw'];
+const BY_MOUSE = ['blink', 'breath', 'gaze', 'gazeY', 'pitch', 'roll', 'yaw'];
 
 const openTab = (e, name) => e.tabs.children.find((b) => b.dataset.tab === name).onclick();
 const choose = (e, name) => e.recordSources.children.find((b) => b.dataset.source === name).onclick();
-
-// What faces over the tracking need: the parts of a browser that the live tab uses.
-const createWindow = (page) => ({
-  ...listeners(page),
-  location: new URL('https://example.com/mochi/'),
-  localStorage: { getItem: () => null, setItem() {} },
-  setTimeout, clearTimeout, setInterval, clearInterval,
-});
-const TextUrl = Object.assign(class extends URL {}, { createObjectURL: (blob) => blob });
 
 // The editor with its timeline open. Nothing moves until a test lets time pass.
 async function openTimeline(camera) {

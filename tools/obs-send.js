@@ -8,10 +8,10 @@
 // OBS_ADDRESS and OBS_PASSWORD hold the address and the password of the
 // WebSocket server in OBS.
 import { pathToFileURL } from 'node:url';
+import { NO_EXPRESSION } from '../src/expressions.js';
 import {
   ACTIONS,
   EXPRESSION_NAMES,
-  NO_EXPRESSION,
   VIEWS,
   broadcastRequest,
   pageRequest,
@@ -22,6 +22,7 @@ import { createObsClient } from '../src/obs-client.js';
 const USAGE = `Usage: node tools/obs-send.js <command>
 
   expression <name> [seconds]   ${[...EXPRESSION_NAMES, NO_EXPRESSION].join(' ')}
+                                or the name of a face that you have made
   action <name> [loop]          ${ACTIONS.join(' ')}
   view <name>                   ${VIEWS.join(' ')}
   params <key>=<value>…         such as yaw=20 open=0.5 seconds=2

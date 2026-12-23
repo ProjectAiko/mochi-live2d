@@ -1,3 +1,5 @@
+import { readFaces } from './faces.js';
+import { IDLE_STYLES } from './idle.js';
 import { readTracks } from './keyframes.js';
 import { readWind, windAt } from './wind.js';
 import { readRig } from './skeleton.js';
@@ -53,29 +55,6 @@ const smooth = (x) => {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);
 };
-export function idlePose(seconds) {
-  const s = Math.max(0, seconds);
-  const cycle = (s % 4) / 4;
-  const inhale = smooth(cycle < 0.42 ? cycle / 0.42 : (1 - cycle) / 0.58);
-  const bCycle = s % 4.1;
-  let blink = 0;
-  if (bCycle < 0.2) blink = Math.sin((bCycle / 0.2) * Math.PI);
-  else if (Math.floor(s / 4.1) % 3 === 1 && bCycle >= 0.3 && bCycle < 0.48)
-    blink = Math.sin(((bCycle - 0.3) / 0.18) * Math.PI);
-  return {
-    ...neutral,
-    yaw:
-      3.4 * Math.sin((Math.PI * 2 * s) / 11) +
-      1.1 * Math.sin((Math.PI * 2 * s) / 5.5),
-    pitch: 2.2 * inhale + 1.2 * Math.sin((Math.PI * 2 * s) / 9 + 0.8),
-    roll: 1.7 * Math.sin((Math.PI * 2 * s) / 7.5 + 0.3),
-    gaze: 0.16 * Math.sin((Math.PI * 2 * s) / 8.5 + 0.4),
-    gazeY: 0.05 * Math.sin((Math.PI * 2 * s) / 10 + 1.2),
-    blink: clamp(blink, 0, 1),
-    mouthForm: 0.08,
-    breath: clamp(inhale * 0.85, 0, 1),
-  };
-}
 export const DEMO_DURATION = 24;
 export function performancePose(seconds) {
   const t = ((seconds % DEMO_DURATION) + DEMO_DURATION) % DEMO_DURATION;
@@ -492,6 +471,8 @@ export function readSettings(doc, raw, onWarpLimit) {
   }
   const out = { groups, layers };
   if (obj.keyframes !== undefined) out.keyframes = readTracks(obj.keyframes);
+  if (obj.expressions !== undefined) out.expressions = readFaces(obj.expressions);
+  if (IDLE_STYLES.includes(obj.idle)) out.idle = obj.idle;
   if (obj.wind !== undefined) out.wind = readWind(obj.wind);
   if (obj.layerOrder !== undefined) {
     const baseIds = doc.parts.filter((p) => !p.mask).map((p) => p.id);

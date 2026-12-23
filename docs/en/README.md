@@ -45,7 +45,8 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Your own characters.** Import a layered PSD as a new character. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration).
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
-- **12 expressions and a 24-second demo.** Scrub through the demo and stop anywhere to check a movement.
+- **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
+- **24-second demo.** Scrub through it and stop anywhere to check a movement.
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 24 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
@@ -108,9 +109,28 @@ Aiko's back hair already has an 8 px correction to the left in its base position
 
 ## Make the character move
 
+- **Idle.** Left alone, the character breathes, blinks and sways a little. The menu next to the modes makes it calm, lively, curious or sleepy, or plays the motion from your timeline. Each character remembers its own choice.
 - **Demo, Mouse and Manual.** Play the 24-second demo, have the character follow your cursor, or pose it with the sliders and XY pad.
 - **Camera.** Face forward with your eyes open and mouth closed for about one second to calibrate. Select **Zero** to calibrate again later. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load.
 - **Microphone.** Turn it on from the camera panel and the mouth follows your voice.
+
+### Make your own expressions
+
+1. Set **Motion** to **Manual** and shape the expression with the sliders in the **Pose** tab.
+2. Select **＋ Add** to save it, then type a name.
+3. Press the button of an expression to show it. In the Idle, Mouse and Cam modes it goes on top of the movement, and pressing it again takes it off.
+
+With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running, and your head angle and gaze are left out.
+
+To change an expression, choose it and select **Adjust**, move the sliders, then select **Update**.
+
+Each character can have 50 expressions. They are saved with the character and included in settings JSON files and project backups. An expression made with the sliders includes the head angle. Eyebrows, mouth and gaze that you did not touch keep following the camera.
+
+### Set hotkeys
+
+Open **Hotkeys** in the **Live** tab, click a box and press a letter or a digit. Expressions, motions and the view of the output can all have a key. For custom expressions you can also set it in the **Pose** tab.
+
+The keys are stored in this browser and only work while you use the editor. To switch while you use other programs, set up the [hotkeys in OBS](./OBS.md#hotkeys).
 
 ## Make a motion
 
@@ -122,7 +142,7 @@ Use the timeline in the **Keys** tab to make a 10-second looping motion. You can
 2. Recording starts after a 3-second countdown and ends by itself after 10 seconds. To stop earlier and keep the take, press Space or click the character. Press Esc to discard it. On a touch screen, **Mouse** follows your finger, so select **Stop** instead.
 3. Select **▶ Play** to check the motion. The take is already made of keys, so you can edit it like any other motion. Undo removes the whole take in one step.
 
-The camera records every track and replaces the keys that were there. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse.
+The camera records every track and replaces the keys that were there. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
 
 Expressions you select during a take are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
 
@@ -155,7 +175,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Goal | In **Characters & Files** |
 | --- | --- |
 | Continue on another computer | **Back up project** exports a `.mochi.json` with all 46 images, your keyframes and every adjustment. Load it with **Restore as new**. |
-| Try other settings on the same artwork | **Save Settings JSON** saves the settings and keyframes without the images. |
+| Try other settings on the same artwork | **Save Settings JSON** saves the settings, expressions and keyframes without the images. |
 | Redraw a part | **Export Layered PSD**, edit it, then load it with **Update PSD**. Position and opacity are written to the PSD layers. Scale and rotation stay in the project only. |
 | Get a still image | **Export PNG** saves a full-size image with a transparent background. The button is also at the top right of the editor. |
 

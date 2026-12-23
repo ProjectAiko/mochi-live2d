@@ -175,6 +175,7 @@
             <button data-expr="tsun" data-i18n="expr.tsun">ツン</button>
             <button data-expr="sleepy" data-i18n="expr.sleepy">眠い</button>
           </div>
+          <button id="faceAdd" data-i18n-title="face.addTitle" data-i18n-aria="face.addTitle" title="今の表情を保存" aria-label="今の表情を保存">＋</button>
         </div>
       </div>
 
@@ -182,12 +183,13 @@
         <div class="mode-group">
           <span class="dock-label" data-i18n="dock.mode">動作モード</span>
           <div id="modeBar" class="pill-group">
-            <button id="modeIdle" class="on" data-mode="idle" data-i18n="mode.idle" data-i18n-title="mode.idleTitle" title="自然な呼吸のデフォルト待機">待機</button>
+            <button id="modeIdle" class="on" data-mode="idle" data-i18n="mode.idle" data-i18n-title="mode.idleTitle" title="操作していないときの動き">待機</button>
             <button id="modeAuto" data-mode="play" data-i18n="mode.play" data-i18n-title="mode.playTitle" title="フルデモ再生">デモ</button>
             <button id="modeMouse" data-mode="mouse" data-i18n="mode.mouse" data-i18n-title="mode.mouseTitle" title="マウス追従">マウス</button>
             <button id="modeCamera" data-mode="camera" data-i18n="mode.camera" data-i18n-title="mode.cameraTitle" title="Webカメラ顔トラッキング">カメラ</button>
             <button id="modeManual" data-mode="manual" data-i18n="mode.manual" data-i18n-title="mode.manualTitle" title="手動操作">手動</button>
           </div>
+          <select id="idleStyle" data-i18n-title="idle.title" data-i18n-aria="idle.title" title="待機中の動き" aria-label="待機中の動き"></select>
         </div>
 
         <div class="mode-group">
@@ -311,10 +313,21 @@
         </div>
 
         <div class="card-box">
+          <div class="line"><h2 data-i18n="face.title">カスタム表情</h2><button id="faceNew" data-i18n="face.add">＋ 追加</button></div>
+          <p id="faceEmpty" data-i18n="face.empty">下のスライダーで表情を作り、「＋ 追加」で保存します。カメラモードでは、今している表情を保存します。</p>
+          <div id="faceList" class="face-grid" hidden></div>
+          <div id="faceEditor" class="live-form" hidden>
+            <label class="live-field"><span data-i18n="face.name">名前</span><input id="faceName" type="text" autocomplete="off" spellcheck="false" maxlength="24"></label>
+            <label class="live-field"><span data-i18n="face.key">ホットキー</span><button id="faceKey" class="key-box"></button></label>
+            <div class="loops"><button id="faceApply"></button><button id="faceDelete" data-i18n="face.delete">削除</button></div>
+          </div>
+        </div>
+
+        <div class="card-box">
           <div class="line"><h2 data-i18n="pose.paramsTitle">頭部・表情パラメーター</h2></div>
           <div id="poses"></div>
         </div>
-        <p data-i18n="pose.hint">XYパッドやスライダーを動かすと手動モードになります。「待機」で自然呼吸、「デモ」で一連の動作を再生します。</p>
+        <p data-i18n="pose.hint">XYパッドやスライダーを動かすと手動モードになります。「待機」で自動の動きに戻り、「デモ」で一連の動作を再生します。</p>
       </section>
 
       <section id="physics" hidden>
@@ -514,7 +527,7 @@
             <button data-name="happy" data-i18n="clip.happy">笑顔</button>
             <button data-name="timeline" class="is-wide" data-i18n="live.timeline">タイムライン</button>
           </div>
-          <p data-i18n="live.reactHint">カメラやマウスの動きに重ねます。表情はもう一度押すと戻ります。</p>
+          <p data-i18n="live.reactHint">待機・カメラ・マウスの動きに重ねます。表情はもう一度押すと戻ります。</p>
         </div>
 
         <div class="card-box">
@@ -532,7 +545,11 @@
 
         <details class="card-box">
           <summary data-i18n="live.keys">ホットキー</summary>
-          <p data-i18n="live.keysHint">ほかのソフトの操作中も使えます。OBS の「ツール」→「スクリプト」にこのファイルを追加し、「設定」→「ホットキー」で「Mochi」を検索してキーを割り当てます。</p>
+          <h3 data-i18n="keys.page">このページ</h3>
+          <p data-i18n="keys.pageHint">枠をクリックして、使う英字か数字のキーを押します。Delete で解除します。このページを操作しているときに使えます。</p>
+          <div id="keyList"></div>
+          <h3>OBS</h3>
+          <p data-i18n="live.keysHint">ほかのソフトの操作中も使えます。OBS の「ツール」→「スクリプト」にこのファイルを追加し、「設定」→「ホットキー」で「Mochi」を検索してキーを割り当てます。カスタム表情を追加したら、もう一度保存してください。</p>
           <button id="liveKeys" data-i18n="live.keysDownload">OBS 用スクリプトを保存</button>
         </details>
 

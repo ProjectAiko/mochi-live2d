@@ -1,3 +1,4 @@
+import { FACE_TEXT } from './face-text.js';
 import { LIVE_TEXT } from './live-text.js';
 
 export const LANGS = [
@@ -38,6 +39,7 @@ export const ACCENTS = {
 export const DICT = {
   'ja': {
     ...LIVE_TEXT.ja,
+    ...FACE_TEXT.ja,
     'top.toggleLeft': '左のレイヤーパネルを開閉',
     'top.toggleRight': '右のパラメーターパネルを開閉',
     'top.mesh': 'メッシュ',
@@ -196,7 +198,7 @@ export const DICT = {
     'dock.mode': '動作モード',
 
     'mode.idle': '待機',
-    'mode.idleTitle': '自然な呼吸のデフォルト待機',
+    'mode.idleTitle': '操作していないときの動き',
     'mode.play': 'デモ',
     'mode.playTitle': 'フルデモ再生',
     'mode.mouse': 'マウス',
@@ -263,7 +265,7 @@ export const DICT = {
     'pose.xyUp': '+30° 上向き',
     'pose.xyDown': '-30° 下向き',
     'pose.paramsTitle': '頭部・表情パラメーター',
-    'pose.hint': 'XYパッドやスライダーを動かすと手動モードになります。「待機」で自然呼吸、「デモ」で一連の動作を再生します。',
+    'pose.hint': 'XYパッドやスライダーを動かすと手動モードになります。「待機」で自動の動きに戻り、「デモ」で一連の動作を再生します。',
 
     'ctrl.yaw': '左右回転',
     'ctrl.pitch': '上下回転',
@@ -437,7 +439,7 @@ export const DICT = {
     'preview.nod': '上向き確認',
     'preview.sweep': '左右確認',
 
-    'status.idle': '待機中（自然呼吸）',
+    'status.idle': '待機中（{style}）',
     'status.paused': '一時停止',
     'status.manual': '手動操作',
     'status.mouse': 'マウス追従',
@@ -505,6 +507,7 @@ export const DICT = {
 
   'en': {
     ...LIVE_TEXT.en,
+    ...FACE_TEXT.en,
     'top.toggleLeft': 'Toggle Left Layers Panel',
     'top.toggleRight': 'Toggle Right Inspector Panel',
     'top.mesh': 'Mesh',
@@ -663,7 +666,7 @@ export const DICT = {
     'dock.mode': 'Motion',
 
     'mode.idle': 'Idle',
-    'mode.idleTitle': 'Natural breathing idle',
+    'mode.idleTitle': 'What the character does by itself',
     'mode.play': 'Demo',
     'mode.playTitle': 'Full demo showcase',
     'mode.mouse': 'Mouse',
@@ -730,7 +733,7 @@ export const DICT = {
     'pose.xyUp': '+30° Up',
     'pose.xyDown': '-30° Down',
     'pose.paramsTitle': 'Head & Expression',
-    'pose.hint': 'Dragging XY pad or sliders switches to Manual. Click Idle for natural breathing or Demo for showcase.',
+    'pose.hint': 'Dragging the XY pad or a slider switches to Manual. Click Idle to let the character move by itself, or Demo for the showcase.',
 
     'ctrl.yaw': 'Head Yaw',
     'ctrl.pitch': 'Head Pitch',
@@ -904,7 +907,7 @@ export const DICT = {
     'preview.nod': 'Upward Sweep',
     'preview.sweep': 'Yaw Sweep',
 
-    'status.idle': 'Idle (Breathing)',
+    'status.idle': 'Idle ({style})',
     'status.paused': 'Paused',
     'status.manual': 'Manual Control',
     'status.mouse': 'Mouse Follow',
@@ -972,6 +975,7 @@ export const DICT = {
 
   'zh-TW': {
     ...LIVE_TEXT['zh-TW'],
+    ...FACE_TEXT['zh-TW'],
     'top.toggleLeft': '收合 / 展開左側圖層面板',
     'top.toggleRight': '收合 / 展開右側參數面板',
     'top.mesh': '網格',
@@ -1129,8 +1133,8 @@ export const DICT = {
 
     'dock.mode': '擺動方式',
 
-    'mode.idle': '預設',
-    'mode.idleTitle': '自然呼吸預設待機',
+    'mode.idle': '待機',
+    'mode.idleTitle': '沒有操作時的動作',
     'mode.play': '展演',
     'mode.playTitle': '完整示範展演',
     'mode.mouse': '滑鼠',
@@ -1197,7 +1201,7 @@ export const DICT = {
     'pose.xyUp': '+30° 抬頭',
     'pose.xyDown': '-30° 低頭',
     'pose.paramsTitle': '頭部與表情參數',
-    'pose.hint': '拖動 XY 面板或滑桿會切換到手動控制；按「預設」回到自然呼吸，或按播放／「展演」檢視示範動作。',
+    'pose.hint': '拖動 XY 面板或滑桿會切換到手動控制；按「待機」讓角色自己動，或按播放／「展演」檢視示範動作。',
 
     'ctrl.yaw': '左右轉頭',
     'ctrl.pitch': '抬頭低頭',
@@ -1371,7 +1375,7 @@ export const DICT = {
     'preview.nod': '仰頭試轉',
     'preview.sweep': '左右試轉',
 
-    'status.idle': '預設待機（自然呼吸）',
+    'status.idle': '待機中（{style}）',
     'status.paused': '已暫停',
     'status.manual': '手動控制',
     'status.mouse': '滑鼠跟隨',
@@ -1439,6 +1443,7 @@ export const DICT = {
 
   'zh-CN': {
     ...LIVE_TEXT['zh-CN'],
+    ...FACE_TEXT['zh-CN'],
     'top.toggleLeft': '收起 / 展开左侧图层面板',
     'top.toggleRight': '收起 / 展开右侧参数面板',
     'top.mesh': '网格',
@@ -1596,8 +1601,8 @@ export const DICT = {
 
     'dock.mode': '摆动方式',
 
-    'mode.idle': '默认',
-    'mode.idleTitle': '自然呼吸默认待机',
+    'mode.idle': '待机',
+    'mode.idleTitle': '没有操作时的动作',
     'mode.play': '展演',
     'mode.playTitle': '完整示范展演',
     'mode.mouse': '鼠标',
@@ -1664,7 +1669,7 @@ export const DICT = {
     'pose.xyUp': '+30° 抬头',
     'pose.xyDown': '-30° 低头',
     'pose.paramsTitle': '头部与表情参数',
-    'pose.hint': '拖动 XY 面板或滑块会切换到手动控制；按「默认」回到自然呼吸，或按播放／「展演」查看示范动作。',
+    'pose.hint': '拖动 XY 面板或滑块会切换到手动控制；按“待机”让角色自己动，或按播放／“展演”查看示范动作。',
 
     'ctrl.yaw': '左右转头',
     'ctrl.pitch': '抬头低头',
@@ -1838,7 +1843,7 @@ export const DICT = {
     'preview.nod': '仰头试转',
     'preview.sweep': '左右试转',
 
-    'status.idle': '默认待机（自然呼吸）',
+    'status.idle': '待机中（{style}）',
     'status.paused': '已暂停',
     'status.manual': '手动控制',
     'status.mouse': '鼠标跟随',

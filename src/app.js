@@ -9,14 +9,17 @@ import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
 import { DICT, ACCENTS } from './i18n.js';
-import { EXPR_BASE, EXPRESSIONS } from './expressions.js';
+import { faceOf, findFace, poseWith } from './faces.js';
+import { createFacePanel } from './face-panel.js';
+import { hotkeys } from './hotkey-script.js';
+import { IDLE_STYLES, blinkAt, createIdler, idlePose } from './idle.js';
+import { createShortcuts } from './shortcuts.js';
 import { turns, tourAngles, tourDuration } from './turns.js';
 import {
   Dynamics,
   groupNames,
   limits,
   neutral,
-  idlePose,
   performancePose,
   readSettings,
   clamp,
@@ -56,8 +59,11 @@ import {
 const LOW_PREVIEW_GAP = 100;
 const COVERED_GAP = 33;
 const FRAMES_MISSING = 100;
-// In these modes the pose comes from the streamer, and faces go on top of it.
+// In these modes the pose comes from the streamer.
 const TRACKING = ['camera', 'mouse'];
+// While something moves the pose, a face goes on top of it. Otherwise it goes on
+// the sliders.
+const OVERLAID = ['idle', ...TRACKING];
 // Faces that the calibration takes, with the model and without a network.
 const CALIBRATION = { ready: 10, fallback: 12 };
 
@@ -158,9 +164,13 @@ async function main() {
   const dyn = new Dynamics();
   const timeline = new PreviewMotion();
   const still = dyn.positions();
+  const ownFaces = () => state.expressions ?? [];
   // Live expressions and actions lie over the pose without changing it.
-  const performer = new Performer();
+  const performer = new Performer({ own: ownFaces });
+  const idler = createIdler();
   let overlaid = null;
+  // The face that was put on the sliders.
+  let handFace = null;
   const stagePose = () => overlaid ?? pose;
   let timelinePose = false;
   let looped = false;
@@ -295,9 +305,13 @@ async function main() {
     state.keyframes = points;
     commitEdit();
     refreshPhysics();
+    syncIdle();
   }
   function report(key, err) {
     $('status').textContent = tr(key) + (err ? explain(err) : '');
+  }
+  function say(key, values) {
+    $('status').textContent = tr(key, values);
   }
   const editor = createTimelineEditor({
     tr, read: () => state.keyframes,
@@ -328,7 +342,7 @@ async function main() {
     },
     prepare: prepareTake,
     turnOn: (source) => (source === 'camera' ? startCamera() : changeMode(source)),
-    isReady: (source) => mode === source && (source !== 'camera' || camCalib.count >= CALIBRATION[mpState]),
+    isReady: (source) => mode === source && (source !== 'camera' || isCalibrated()),
     onChange: updateModeStatus,
     report,
   });
@@ -434,6 +448,7 @@ async function main() {
     }
     for (const [key, set] of sliders)
       set(key === 'wind' && state.wind ? state.wind.strength : pose[key]);
+    if (mode === 'manual') faces.follow();
     syncXYUI();
     const duration = preview.duration;
     $('seek').max = duration;
@@ -492,7 +507,7 @@ async function main() {
     }
     $('status').textContent =
       {
-        idle: tr('status.idle'),
+        idle: tr('status.idle', { style: tr('idle.' + idleStyle()) }),
         play: tr(preview.key),
         paused: tr('status.paused'),
         manual: tr('status.manual'),
@@ -506,12 +521,39 @@ async function main() {
 
   const movedByMouse = () => Object.fromEntries(MOVED.mouse.map((key) => [key, pose[key]]));
 
-  function changeMode(value) {
+  // An empty timeline has nothing to play.
+  const idleStyle = () =>
+    state.idle === 'timeline' && !hasKeys(state.keyframes) ? 'natural' : (state.idle ?? 'natural');
+  function syncIdle() {
+    $('idleStyle').value = idleStyle();
+    $('idleStyle').hidden = mode !== 'idle';
+    const [timelineStyle] = [...$('idleStyle').children].slice(-1);
+    timelineStyle.disabled = !hasKeys(state.keyframes);
+  }
+
+  // Idle motion leaves the head turned and the eyes half shut. What is made by
+  // hand starts from a calm face, or from the one that is on.
+  function startByHand() {
+    const face = findFace(performer.expressionName, ownFaces());
+    pose = poseWith(neutral, face?.values);
+    handFace = face?.id ?? null;
+  }
+
+  function changeMode(value, { isFresh = value === 'manual' && mode === 'idle' } = {}) {
     recorder.leave(value);
     setAuditioning(false);
     if (aligning) setAlignment(false);
+    if (isFresh) startByHand();
+    else if (value !== 'manual') handFace = null;
     // An overlay would hide what is chosen by hand.
-    if (!TRACKING.includes(value) && performer.covers) live?.perform({ type: 'stop' });
+    const isUncovered = !OVERLAID.includes(value) && performer.covers;
+    // The pose comes from somewhere else now. Nobody should see it jump there,
+    // and what moves from the overlay into the pose must not count twice.
+    if (isFresh || isUncovered || (TRACKING.includes(value) && value !== mode)) {
+      performer.cut();
+      live?.cut();
+    }
+    if (isUncovered) live?.perform({ type: 'stop' });
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
     if (value !== 'play' && value !== 'paused') {
@@ -524,14 +566,14 @@ async function main() {
       if (value === 'mouse' && ['idle', 'play'].includes(mode)) pose = { ...neutral, ...movedByMouse() };
       pose.wind = value === 'idle' ? 0 : manualWind;
     }
+    if (value === 'idle') idler.cut();
     mode = value;
-    if (TRACKING.includes(value)) {
-      // Over tracking, the lit button is the one that takes its face away again.
-      showExpression(performer.expressionName);
-      recorder.choose(value);
-    }
+    if (TRACKING.includes(value)) recorder.choose(value);
     updateModeStatus();
     syncModeBar();
+    syncIdle();
+    showFace();
+    if (isFresh) syncPose();
     invalidate();
   }
 
@@ -918,12 +960,15 @@ async function main() {
     }
     camIdleActive = true;
     if ($('camLabel')) $('camLabel').textContent = tr('cam.lostIdle');
-    const p = idlePose(now * 0.001);
+    const p = idlePose(now * 0.001, state.idle, state.keyframes);
     for (const k of Object.keys(camTarget)) {
       camTarget[k] = p[k] ?? 0;
     }
   }
 
+  function isCalibrated() {
+    return camCalib.count >= CALIBRATION[mpState];
+  }
   function resetCamCalibration() {
     camMouthOpen = false;
     camIdleActive = false;
@@ -1849,25 +1894,82 @@ async function main() {
     });
   }
 
-  const exprBar = $('exprBar');
-  function showExpression(name) {
-    for (const button of exprBar.children) button.classList.toggle('on', button.dataset.expr === name);
+  // Over a moving pose, the lit button is the one that takes its face away again.
+  function showFace() {
+    faces.show(OVERLAID.includes(mode) ? performer.expressionName : handFace);
   }
-  if (exprBar?.children) {
-    for (const btn of exprBar.children) {
-      btn.onclick = () => {
-        const name = btn.dataset?.expr;
-        const preset = EXPRESSIONS[name];
-        if (!preset) return;
-        // A face must not switch the camera off.
-        if (live && TRACKING.includes(mode))
-          return live.perform({ type: 'expression', name, toggle: true });
-        changeMode('manual');
-        pose = { ...pose, ...EXPR_BASE, ...preset };
-        showExpression(name);
-        syncPose();
-      };
-    }
+  function pressFace(name, { isByHand = false } = {}) {
+    // A face must not switch the camera off.
+    if (live && !isByHand && OVERLAID.includes(mode))
+      return live.perform({ type: 'expression', name, toggle: true });
+    const { id, values } = findFace(name, ownFaces());
+    changeMode('manual');
+    pose = poseWith(pose, values);
+    handFace = id;
+    showFace();
+    syncPose();
+  }
+  // With nobody in front of the camera the character moves by itself, and that
+  // is nobody's face.
+  const trackedFace = () =>
+    isCalibrated() && !camIdleActive ? faceOf(performer.goal(pose), { isTracked: true }) : {};
+  // What lies over the sliders is part of the face, so it moves onto them.
+  function faceByHand() {
+    const shown = performer.goal(pose);
+    changeMode('manual');
+    pose = { ...shown, wind: pose.wind };
+    syncPose();
+    return faceOf(pose);
+  }
+  // What a new face is made of. Where the pose is neither tracked nor made by
+  // hand, the sliders come first.
+  function takeFace() {
+    if (recorder.isBusy) return null;
+    const isTracked = mode === 'camera';
+    let values = {};
+    if (isTracked) values = trackedFace();
+    else if (OVERLAID.includes(mode)) changeMode('manual', { isFresh: true });
+    else values = faceByHand();
+    openTab('pose');
+    return { values, hint: isTracked ? 'face.toCamera' : 'face.toSliders' };
+  }
+  // A browser that blocks storage throws as soon as somebody touches it, so
+  // nobody does before it is needed.
+  const storage = {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, text) => localStorage.setItem(key, text),
+  };
+  const keys = createShortcuts({
+    storage,
+    items: () => hotkeys(tr, ownFaces()),
+    run: ({ press }) => live?.perform(press),
+    isBlocked: (e) => isCovered() || holdsText(e.target),
+    onChange: syncFaces,
+    report: say,
+  });
+  const faces = createFacePanel({
+    $, tr, keys,
+    editor: {
+      faces: ownFaces,
+      save(next) {
+        state.expressions = next;
+        commitEdit();
+        live?.syncFaces();
+      },
+      press: pressFace,
+      take: takeFace,
+      // Only by hand the new face is the one that shows.
+      hold(id) {
+        if (mode === 'manual') handFace = id;
+        showFace();
+      },
+      onSliders: (id) => (mode === 'manual' && id === handFace ? faceOf(pose) : null),
+      report: say,
+    },
+  });
+  function syncFaces() {
+    faces.sync();
+    live?.syncFaces();
   }
 
   // The outputs stay in step even when this window is covered. Nobody sees the
@@ -1879,32 +1981,39 @@ async function main() {
   const live =
     typeof window !== 'undefined' && window.location
       ? createLivePanel({
-          $, tr, window, makeCanvas, performer,
+          $, tr, window, storage, makeCanvas, performer, keys,
           editor: {
             read: {
               character: () =>
                 isBuiltInCharacter(activeCharId) ? null : projectFile(doc, 'character', initialEdits(doc)),
               settings: () => settingsFile(doc, state),
               tracks: () => state.keyframes,
+              faces: ownFaces,
             },
             lang: resolveLang,
             isBuiltIn: () => isBuiltInCharacter(activeCharId),
             calibrate: resetCamCalibration,
             download,
-            showExpression(name) {
-              if (TRACKING.includes(mode)) showExpression(name);
-            },
+            onExpression: showFace,
             setActive: (isActive) => ticker.run(isActive ? COVERED_GAP : 0),
           },
         })
       : null;
-  if ($('liveBtn')) {
-    $('liveBtn').onclick = () => {
-      setFilesPageOpen(false);
-      if ($('rightPanel').classList.contains('collapsed')) $('toggleRight').onclick();
-      [...$('tabs').children].at(-1).onclick();
-    };
+  // Shows a tab wherever the user is.
+  function openTab(name) {
+    setFilesPageOpen(false);
+    if ($('rightPanel').classList.contains('collapsed')) $('toggleRight').onclick();
+    [...$('tabs').children].find(({ dataset }) => dataset.tab === name).onclick();
   }
+  if ($('liveBtn')) $('liveBtn').onclick = () => openTab('live');
+
+  for (const style of IDLE_STYLES) $('idleStyle').add(new Option(tr('idle.' + style), style));
+  $('idleStyle').onchange = () => {
+    state.idle = $('idleStyle').value;
+    idler.cut();
+    commitEdit();
+    updateModeStatus();
+  };
 
   const group = $('group'),
     part = $('part');
@@ -2499,9 +2608,18 @@ async function main() {
     syncWarpButtons();
     syncGroup();
     syncHistory();
+    syncCharacter();
     dyn.reset();
     motion = still;
     refreshPhysics();
+  }
+
+  // The faces and the idle motion can be others now.
+  function syncCharacter() {
+    syncFaces();
+    syncIdle();
+    idler.cut();
+    updateModeStatus();
   }
 
   function moveHistory(direction) {
@@ -2549,10 +2667,12 @@ async function main() {
   $('layerGuides').onchange = invalidate;
   $('layerOriginal').onchange = invalidate;
 
+  const isCovered = () => !$('filesPage').hidden || !$('settingsModal').hidden;
   if (typeof window !== 'undefined') {
-    const isCovered = () => !$('filesPage').hidden || !$('settingsModal').hidden;
     const isTyping = (e) => e.key !== 'Escape' && holdsText(e.target);
-    // Comes before the buttons and panels that know the same keys.
+    // These come before the buttons and panels that know the same keys. The first
+    // one may be waiting for a key, whichever it is.
+    window.addEventListener?.('keydown', keys.onKey, true);
     window.addEventListener?.('keydown', (e) => isCovered() || isTyping(e) || recorder.onKey(e), true);
     window.addEventListener?.('keydown', (e) => {
       if (holdsText(e.target) || isCovered()) return;
@@ -2747,6 +2867,7 @@ async function main() {
       dyn.reset();
       syncGroup();
       syncLayer();
+      syncCharacter();
       refreshPhysics();
       $('status').textContent = limited
         ? tr('status.loadedLimited')
@@ -3396,12 +3517,7 @@ async function main() {
   function movePose(now, realDt) {
     const dt = realDt * speed;
     if (mode === 'idle') {
-      const target = idlePose(idleTime);
-      const blend = Math.min(1, dt * 6);
-      for (const k of Object.keys(neutral)) {
-        if (k === 'blink' || k === 'breath') pose[k] = target[k];
-        else pose[k] = (pose[k] ?? 0) + (target[k] - (pose[k] ?? 0)) * blend;
-      }
+      pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes);
     } else if (mode === 'play') {
       t += dt;
       if (t >= preview.duration) {
@@ -3431,7 +3547,7 @@ async function main() {
       for (const k of Object.keys(camFilters)) pose[k] = step(k);
       pose.happyEye = camTarget.happyEye;
       pose.breath = camIdleActive
-        ? idlePose(tSec).breath
+        ? idlePose(tSec, state.idle, state.keyframes).breath
         : (Math.sin(now * 0.002) + 1) * 0.5;
     }
     if (micActive) speak(realDt);
@@ -3495,15 +3611,26 @@ async function main() {
     recorder.advance(realDt);
     if (recorder.isBusy) t = recorder.seconds;
     const hasMoved = movePose(now, realDt);
-    const covered = performer.step(realDt, pose);
+    const base = needsBlinks() ? withBlinks() : pose;
+    const covered = performer.step(realDt, base);
+    const shown = performer.active ? covered : base;
     // One more picture without the overlay follows its last one.
-    if (overlaid && !performer.active) invalidate();
-    overlaid = performer.active ? covered : null;
+    if (overlaid && shown === pose) invalidate();
+    overlaid = shown === pose ? null : shown;
     recorder.add(stagePose());
     live?.follow();
-    live?.pose(pose, now);
+    // The outputs run the overlays themselves.
+    live?.pose(base, now);
     return hasMoved;
   }
+
+  // The mouse has no eyelids. Blinks lie over its pose, so that the slider for
+  // them stays still, and those of a timeline count more.
+  const needsBlinks = () => mode === 'mouse' && !(recorder.isBusy && state.keyframes?.blink?.length);
+  const withBlinks = () => ({
+    ...pose,
+    blink: Math.max(pose.blink, blinkAt(recorder.isRunning ? recorder.seconds : idleTime)),
+  });
 
   function applyLanguage() {
     document.documentElement?.setAttribute?.('lang', resolveLang());
@@ -3538,6 +3665,7 @@ async function main() {
     if (warpTarget.options) {
       for (const opt of warpTarget.options) opt.textContent = tr('warp.' + opt.value);
     }
+    for (const opt of $('idleStyle').children) opt.textContent = tr('idle.' + opt.value);
     if ($('langSelect')) $('langSelect').value = uiPrefs.lang;
     syncCamPrivacy();
     syncMicUI();
@@ -3547,6 +3675,7 @@ async function main() {
     syncPose();
     updateModeStatus();
     renderCharacterGrid();
+    faces.sync();
     live?.translate();
   }
   if ($('langSelect')) {

@@ -1,18 +1,25 @@
-import { ACTIONS, EXPRESSION_NAMES, LIVE_EVENT, NO_EXPRESSION, OUTPUT_MARK, VIEWS } from './live-protocol.js';
+import { NO_EXPRESSION } from './expressions.js';
+import { ACTIONS, EXPRESSION_NAMES, LIVE_EVENT, OUTPUT_MARK, VIEWS } from './live-protocol.js';
 
 const ACTION_LABELS = { demo: 'preview.demo', timeline: 'kf.title' };
 const VIEW_LABELS = { full: 'view.0', bust: 'view.1', face: 'view.2' };
 
+export const idOfExpression = (name) => 'expression.' + name;
+
 // A press sends `press`. With the option to hold the key, an expression sends
 // `hold` instead and goes away with the key.
-export function hotkeys(tr) {
+const expressionKey = (name, label) => ({
+  id: idOfExpression(name),
+  label,
+  press: { type: 'expression', name, toggle: true },
+  hold: { type: 'expression', name },
+});
+
+// `own` are the faces that belong to the character.
+export function hotkeys(tr, own = []) {
   return [
-    ...EXPRESSION_NAMES.map((name) => ({
-      id: 'expression.' + name,
-      label: tr('expr.' + name),
-      press: { type: 'expression', name, toggle: true },
-      hold: { type: 'expression', name },
-    })),
+    ...EXPRESSION_NAMES.map((name) => expressionKey(name, tr('expr.' + name))),
+    ...own.map(({ id, name }) => expressionKey(id, name)),
     ...ACTIONS.map((name) => ({
       id: 'action.' + name,
       label: tr(ACTION_LABELS[name] ?? 'clip.' + name),
@@ -42,11 +49,11 @@ function entry({ id, label, press, hold }) {
 // A script for OBS, which has hotkeys that work in every program. The names of
 // the hotkeys stay the same in every language, so that a new script keeps the
 // keys of the old one.
-export const hotkeyScript = (tr) => `-- Mochi Live2D: ${tr('live.keys')}
+export const hotkeyScript = (tr, own) => `-- Mochi Live2D: ${tr('live.keys')}
 obs = obslua
 
 local items = {
-${hotkeys(tr).map(entry).join('\n')}
+${hotkeys(tr, own).map(entry).join('\n')}
 }
 local release = ${quote(JSON.stringify({ type: 'expression', name: NO_EXPRESSION }))}
 local hold = false

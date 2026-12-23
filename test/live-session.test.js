@@ -415,6 +415,9 @@ test('Commands act here and in the outputs, and toggles cannot get out of step',
   session.perform({ type: 'stop' });
   assert.equal(performer.actionName, null);
   assert.equal(of('stop').length, 1);
+  // The next pose will come from somewhere else.
+  session.cut();
+  assert.deepEqual(received.at(-1), { type: 'cut' });
 });
 
 test('Other programs reach the editor through the broadcasts of OBS', async () => {
@@ -435,9 +438,9 @@ test('Other programs reach the editor through the broadcasts of OBS', async () =
   assert.equal(of('params').length, 1);
 
   // The editor is the one that sends options, poses and characters.
-  const count = () => ['options', 'pose', 'part', 'clear'].flatMap(of).length;
+  const count = () => ['options', 'pose', 'cut', 'part', 'clear'].flatMap(of).length;
   const before = count();
-  for (const wrong of [{ type: 'clear' }, { type: 'options', low: true }, { type: 'pose', pose: { yaw: 1 } }, { type: 'part', id: 'a', index: 0, count: 1, data: 'x' }, 'x', null, { type: 'expression', name: 'nope' }])
+  for (const wrong of [{ type: 'clear' }, { type: 'cut' }, { type: 'options', low: true }, { type: 'pose', pose: { yaw: 1 } }, { type: 'part', id: 'a', index: 0, count: 1, data: 'x' }, 'x', null, { type: 'expression', name: 'nope' }])
     say(wrong);
   client.event('CustomEvent', {});
   client.event('Unknown', {});
