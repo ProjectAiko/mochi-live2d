@@ -98,8 +98,13 @@
             <span><i style="background:#2dd4bf"></i><em data-i18n="cam.legendFace">顔</em></span>
             <span><i style="background:#f4b860"></i><em data-i18n="cam.legendEye">目</em></span>
             <span><i style="background:#ff6b9d"></i><em data-i18n="cam.legendMouth">口</em></span>
+            <span id="camLegendBody" hidden><i style="background:#60a5fa"></i><em data-i18n="cam.legendBody">体</em></span>
           </div>
           <div id="camSettings" class="cam-settings" hidden>
+            <div class="cam-body-opt">
+              <label><input id="camOptBody" type="checkbox" aria-describedby="camBodyNote"> <span data-i18n="cam.optBody">体と腕</span></label>
+              <p id="camBodyNote" role="status"></p>
+            </div>
             <div class="cam-opt-grid">
               <label><input id="camOptPrivacy" type="checkbox" checked> <span data-i18n="cam.optPrivacy">映像を隠す</span></label>
               <label><input id="camOptMic" type="checkbox"> <span data-i18n="cam.optMic">音声リップシンク</span></label>
@@ -109,7 +114,6 @@
               <label><input id="camOptBlush" type="checkbox" checked> <span data-i18n="cam.optBlush">自動赤面</span></label>
               <label><input id="camOptWink" type="checkbox" checked> <span data-i18n="cam.optWink">ウインク</span></label>
               <label><input id="camOptIdle" type="checkbox" checked> <span data-i18n="cam.optIdle">自動待機</span></label>
-              <label><input id="camOptSmooth" type="checkbox" checked> <span data-i18n="cam.optSmooth">スムージング</span></label>
             </div>
             <label class="cam-opt-slider">
               <span data-i18n="cam.headGain">頭の感度</span>
@@ -130,6 +134,11 @@
               <span data-i18n="cam.mouthSens">口の感度</span>
               <input id="camMouthSens" type="range" min="0.5" max="1.8" step="0.05" value="1">
               <output id="camMouthSensOut" class="mono">1.00</output>
+            </label>
+            <label class="cam-opt-slider" data-i18n-title="cam.smoothTitle" title="大きいほど揺れが減り、反応は遅くなります">
+              <span data-i18n="cam.smooth">なめらかさ</span>
+              <input id="camSmooth" type="range" min="0" max="2" step="0.1" value="1">
+              <output id="camSmoothOut" class="mono">1.00</output>
             </label>
             <label class="cam-opt-slider">
               <span data-i18n="cam.micSens">マイク感度</span>

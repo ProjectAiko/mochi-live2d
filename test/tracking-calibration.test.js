@@ -100,6 +100,46 @@ test('One blink does not spoil a calibration', () => {
   assert.equal(calibration.normal.lidLeft, CALM.lidLeft);
 });
 
+test('In a picture of another size the same face is somewhere else', () => {
+  for (const profile of [null, looking({ lids: { Left: 0.2, Right: 0.2 } })]) {
+    const calibration = createCalibration(profile);
+    show(calibration, CALM, 0.4);
+    const old = calibration.normal,
+      // Somebody leans over to a button below the picture, and talks.
+      button = { turn: 20, mouth: { gap: 0.2 }, lids: { Left: SHUT, Right: SHUT } };
+    show(calibration, looking({ ...button, side: 3 }), 0.1);
+    calibration.resize();
+    assert.equal(calibration.normal, null, 'nobody knows yet where the head is');
+    // Another change of the size comes before that is known.
+    show(calibration, looking({ ...button, side: 30 }), 0.1);
+    calibration.resize();
+    show(calibration, looking({ ...button, side: 9 }), 0.5);
+    assert.deepEqual(calibration.normal, { ...old, x: 6 });
+  }
+});
+
+test('A picture of another size takes nothing away from a calibration on request', () => {
+  const calibration = createCalibration();
+  show(calibration, CALM, 0.4);
+  calibration.ask();
+  show(calibration, CALM, 1.2);
+  assert.ok(calibration.progress > 0.5);
+  calibration.resize();
+  assert.deepEqual([calibration.isAsking, calibration.progress], [true, 0]);
+  const relaxed = looking({ lids: { Left: 0.22, Right: 0.24 }, side: 4 });
+  assert.equal(show(calibration, relaxed, 2), 'taken');
+  assert.deepEqual(calibration.normal, relaxed);
+});
+
+test('A camera that has just started finds its normal face, whatever size the picture gets', () => {
+  const calibration = createCalibration();
+  calibration.resize();
+  show(calibration, looking({ side: 5 }), 0.1);
+  calibration.resize();
+  show(calibration, looking({ side: 2 }), 0.4);
+  assert.deepEqual(calibration.normal, looking({ side: 2 }));
+});
+
 test('Starting over looks for a normal face again', () => {
   const calibration = createCalibration();
   show(calibration, CALM, 0.4);

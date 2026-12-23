@@ -72,15 +72,19 @@ test('Messages travel as an event for the browser sources', async () => {
 });
 
 test('A new source stands in the middle of the lower edge of any canvas', async () => {
-  for (const [canvas, size, scale] of [
-    [[1920, 1080], 1080, 1],
-    [[1080, 1920], 1080, 1],
-    [[3840, 2160], 1440, 1.5],
-    [[1280, 720], 720, 1],
+  // As wide as the canvas, because raised arms would be cut off otherwise.
+  for (const [canvas, width, height, scale] of [
+    [[1920, 1080], 1920, 1080, 1],
+    [[1080, 1920], 1080, 1080, 1],
+    [[3840, 2160], 2560, 1440, 1.5],
+    [[1280, 720], 1280, 720, 1],
+    [[1366, 768], 1365, 768, 1],
+    [[1440, 1080], 1440, 1080, 1],
+    [[3440, 1440], 2560, 1440, 1],
   ]) {
     const { output, sources, of } = fakeObs({ canvas });
     assert.equal(await output.addToScene(), 'Mochi Live2D');
-    assert.deepEqual(sources['Mochi Live2D'], { url: OURS, width: size, height: size, css: '' });
+    assert.deepEqual(sources['Mochi Live2D'], { url: OURS, width, height, css: '' });
     const [{ sceneItemTransform: place }] = of('SetSceneItemTransform');
     assert.deepEqual(place, {
       alignment: 8, positionX: canvas[0] / 2, positionY: canvas[1], scaleX: scale, scaleY: scale,

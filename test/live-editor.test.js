@@ -289,6 +289,33 @@ test('The character on air does not jump when somebody takes over', async () => 
   for (const { brow } of await air(0.6)) assert.ok(Math.abs(brow - 0.95) < 0.03, `the brows go to ${brow}`);
 });
 
+test('What plays along with a take does not jump at its start and at its end', async () => {
+  const { elements: e, air } = await openLive();
+  const chosen = (bar, key, value) => bar.children.find(({ dataset }) => dataset[key] === value);
+  chosen(e.tabs, 'tab', 'animation').onclick();
+  e.keySeek.oninput({ target: { value: 100 } });
+  e.keyTrack.value = 'armR';
+  e.keyTrack.onchange();
+  e.keyValue.value = 80;
+  e.keyValue.oninput();
+  e.keySet.onclick();
+  for (const source of ['mouse', 'camera']) {
+    e.rest.onclick();
+    await e[source === 'mouse' ? 'modeMouse' : 'modeCamera'].onclick();
+    await air(1);
+    chosen(e.tabs, 'tab', 'animation').onclick();
+    const arms = valuesOf(await air(0.1), 'armR');
+    assert.ok(Math.abs(arms.at(-1)) < 0.01, `${source}: the arm hangs down, not at ${arms.at(-1)}`);
+    e.recordStart.onclick();
+    arms.push(...valuesOf(await air(1), 'armR'));
+    assert.ok(Math.abs(arms.at(-1) - 80) < 0.01, `${source}: the arm plays along, and is at ${arms.at(-1)}`);
+    e.recordStart.onclick();
+    arms.push(...valuesOf(await air(1), 'armR'));
+    assert.ok(Math.abs(arms.at(-1)) < 0.01, `${source}: the arm ends at ${arms.at(-1)}`);
+    assert.ok(farthestStep(arms) < 12, `${source}: the arm jumps by ${farthestStep(arms)}`);
+  }
+});
+
 test('Saving a face leaves the character where it stands', async () => {
   const { elements: e, downloads, air } = await openLive();
   e.save.onclick();

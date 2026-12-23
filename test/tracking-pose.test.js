@@ -235,3 +235,20 @@ test('The head and the body follow as far as the settings say', () => {
   assert.ok(strong.yaw < pose.yaw - 3);
   assert.deepEqual([still.bodyX, still.bodyY, still.bodyZ].map(Math.abs), [0, 0, 0]);
 });
+
+test('A lean already takes the head to the side, and only what goes beyond it is a step', () => {
+  // With the hips in place ten degrees move the head by twelve centimetres.
+  const lean = 70 * Math.sin(Math.PI / 18);
+  const step = (side, leaning) => watch({ leaning })({ side: -side }).bodyX;
+  for (const [side, leaning, wanted] of [
+    [lean, 10, 0],
+    [-lean, -10, 0],
+    [lean + 7, 10, 0.5],
+    // The head stays behind, or the chair rolls to the other side.
+    [3, 10, 0],
+    [-7, 10, -0.5],
+    [7, 0, 0.5],
+  ])
+    assert.ok(Math.abs(step(side, leaning) - wanted) < 1e-6, `${side} cm at ${leaning}: ${step(side, leaning)}`);
+  assert.ok(Math.abs(watch()({ side: -7 }).bodyX - 0.5) < 1e-6);
+});

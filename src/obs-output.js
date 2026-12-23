@@ -6,9 +6,12 @@ const MAC = 'macos';
 // Enlarging this in the scene looks the same as drawing a page for 4K, and
 // costs far less.
 const LARGEST = 1440;
+// Raised arms need room at both sides. This width, by the height, is enough and
+// costs no more than a square.
+const WIDEST = 16 / 9;
 // OBS adds up flags for the edges. This one alone means bottom centre.
 const BOTTOM = 8;
-const SCREENSHOT_WIDTH = 168;
+const SCREENSHOT_HEIGHT = 168;
 const PICTURE = 'data:image/png;base64,';
 // Milliseconds that a page gets to take its picture away.
 const CLEAR_TIME = 200;
@@ -101,14 +104,15 @@ export function createObsOutput({ request, page, isBlank, wait }) {
       return known.inputName;
     }
     const side = Math.min(video.baseWidth, video.baseHeight),
-      size = Math.min(side, LARGEST);
+      height = Math.min(side, LARGEST),
+      scale = side / height;
     const { inputName, sceneItemId } = await create(sceneName, {
       url: outputUrl(page),
-      width: size,
-      height: size,
+      width: Math.round(Math.min(video.baseWidth / scale, height * WIDEST)),
+      height,
       css: '',
     });
-    await place(sceneName, sceneItemId, video, side / size);
+    await place(sceneName, sceneItemId, video, scale);
     return inputName;
   }
 
@@ -117,7 +121,7 @@ export function createObsOutput({ request, page, isBlank, wait }) {
       const { imageData } = await request('GetSourceScreenshot', {
         sourceName,
         imageFormat: 'png',
-        imageWidth: SCREENSHOT_WIDTH,
+        imageHeight: SCREENSHOT_HEIGHT,
       });
       // The picture ends up in the page, so it must not be an address.
       return !imageData.startsWith(PICTURE) || (await isBlank(imageData)) ? null : imageData;

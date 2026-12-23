@@ -1,7 +1,7 @@
 import { clipFor } from './clips.js';
 import { NO_EXPRESSION } from './expressions.js';
 import { findFace, isSameFace } from './faces.js';
-import { places } from './keyframes.js';
+import { places, upperBody } from './keyframes.js';
 import { clampPose } from './live-protocol.js';
 import { neutral } from './motion.js';
 
@@ -14,13 +14,14 @@ const SPEECH_FADE = 0.12;
 // Hides the steps between values that arrive less often than frames.
 const OUTSIDE_FOLLOW = 0.03;
 
-const HEAD = ['yaw', 'pitch', 'roll'];
+const TURNS = ['yaw', 'pitch', 'roll', 'lean'];
 const GAZE = ['gaze', 'gazeY'];
-const PLACE = places.map(([key]) => key);
+const ARMS = ['armR', 'armL'];
+const BODY = [...places.map(([key]) => key), ...upperBody];
 const MOUTH = ['open', 'round', 'mouthForm', 'mouthW', 'mouthX'];
 const BROWS = ['brow', 'browR', 'browL'];
 // Natural blinks go on under these, so the larger value wins.
-const ADDED = ['blink', 'wink', 'winkL', 'eyeWide', 'cheekPuff', 'blush'];
+const ADDED = ['blink', 'wink', 'winkL', 'eyeWide', 'cheekPuff', 'blush', 'shrugR', 'shrugL'];
 // This picks one of two drawings and has no values in between.
 const SWITCHED = 'happyEye';
 const EASED = Object.keys(neutral).filter((key) => key !== SWITCHED);
@@ -171,8 +172,8 @@ export class Performer {
     if (this.clip) {
       const { sample, duration, start, moves } = this.clip;
       Object.assign(pose, sample((this.time - start) % duration));
-      // The place on the screen is the streamer's, unless the timeline moves it.
-      for (const key of PLACE) if (!moves?.(key)) pose[key] = base[key];
+      // The body goes on doing what the streamer does, unless the timeline moves it.
+      for (const key of BODY) if (!moves?.(key)) pose[key] = base[key];
     }
     if (this.face) this.applyFace(pose, this.face.values);
     if (this.face || this.clip)
@@ -186,12 +187,12 @@ export class Performer {
   }
 
   applyFace(pose, face) {
-    for (const key of HEAD) pose[key] += face[key] ?? 0;
+    for (const key of TURNS) pose[key] += face[key] ?? 0;
     for (const key of ADDED) pose[key] = Math.max(pose[key], face[key] ?? 0);
     // These only make sense together. A face without any of them leaves them alone.
     for (const group of [BROWS, MOUTH])
       if (group.some((key) => Object.hasOwn(face, key)))
         for (const key of group) pose[key] = face[key] ?? 0;
-    for (const key of [...GAZE, SWITCHED]) pose[key] = face[key] ?? pose[key];
+    for (const key of [...GAZE, ...ARMS, SWITCHED]) pose[key] = face[key] ?? pose[key];
   }
 }

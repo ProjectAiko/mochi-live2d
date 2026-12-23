@@ -991,13 +991,28 @@ canvas#screen {
   gap: 4px 6px;
 }
 
-.cam-opt-grid label {
+.cam-opt-grid label,
+.cam-body-opt label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 10px;
   color: var(--mochi-text);
   cursor: pointer;
+}
+
+.cam-body-opt {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--mochi-border);
+}
+
+.cam-body-opt p {
+  margin: 3px 0 0 17px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--mochi-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .cam-opt-slider {
@@ -1030,13 +1045,16 @@ canvas#screen {
   flex-shrink: 0;
 }
 
+/* Both have the same box, so that the marks stay on a picture of any shape. */
 #camVideo,
 #camOverlay {
   position: absolute;
   inset: 0;
-  width: 100%;
+  margin: auto;
   height: 100%;
-  object-fit: cover;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
 }
 
 #camVideo {

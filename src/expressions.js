@@ -20,6 +20,11 @@ export const EXPR_BASE = {
   brow: 0,
   browR: 0,
   browL: 0,
+  lean: 0,
+  armR: 0,
+  armL: 0,
+  shrugR: 0,
+  shrugL: 0,
 };
 
 // Takes the expression away again. OBS drops null from what it passes on.

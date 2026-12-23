@@ -6,6 +6,9 @@ import { readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
 // Simulation time is independent of the display refresh rate. Angles in the UI are degrees.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const mix = (a, b, share) => a + (b - a) * share;
+// How far a value is on its way between two limits, from 0 to 1.
+export const ramp = (value, from, to) => clamp((value - from) / (to - from), 0, 1);
 export const groupNames = {
   back: '後ろ髪',
   bangs: '前髪',
@@ -48,6 +51,11 @@ export const neutral = {
   brow: 0,
   browR: 0,
   browL: 0,
+  lean: 0,
+  armR: 0,
+  armL: 0,
+  shrugR: 0,
+  shrugL: 0,
   breath: 0,
   wind: 0,
 };
@@ -267,7 +275,7 @@ function integrate(chain, input, stiffness, damping, h, profile) {
   }
 }
 const PHYSICS_STEP = 1 / 180;
-const inputs = ['yaw', 'pitch', 'roll', 'bodyX', 'bodyY', 'breath', 'wind'];
+const inputs = ['yaw', 'pitch', 'roll', 'bodyX', 'bodyY', 'lean', 'breath', 'wind'];
 
 // Each group integrates a chain of three damped joints. A fixed anchor keeps the roots at rest.
 export class Dynamics {
@@ -318,8 +326,9 @@ export class Dynamics {
     const dt = PHYSICS_STEP;
     // Carry unconsumed degrees across frames. Clipping just the velocity
     // would make the impulse of an instant pose change proportional to dt.
+    // A lean and a step to the side count by how far they move the head.
     this.turnLag += p.yaw - old.yaw + 1.65 * (p.roll - old.roll) +
-      28 * ((p.bodyX ?? 0) - (old.bodyX ?? 0));
+      28 * ((p.bodyX ?? 0) - (old.bodyX ?? 0)) + 1.5 * ((p.lean ?? 0) - (old.lean ?? 0));
     this.nodLag += p.pitch - old.pitch + 24 * ((p.bodyY ?? 0) - (old.bodyY ?? 0));
     const turn = clamp(this.turnLag, -270 * dt, 270 * dt);
     const tilt = clamp(this.nodLag, -270 * dt, 270 * dt);

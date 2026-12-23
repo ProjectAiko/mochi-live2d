@@ -28,9 +28,10 @@ export class OneEuroFilter {
   /**
    * @param {number} v
    * @param {number} tSec when the value was seen
+   * @param {number} pace how many times as quick as usual, which lets more of the shake through
    * @returns {number}
    */
-  filter(v, tSec) {
+  filter(v, tSec, pace = 1) {
     if (this.x === null) {
       this.x = v;
       this.dx = 0;
@@ -42,7 +43,7 @@ export class OneEuroFilter {
     const ad = this.alpha(this.dCutoff, dt);
     const rawDx = (v - this.x) / dt;
     this.dx = ad * rawDx + (1 - ad) * this.dx;
-    const a = this.alpha(this.minCutoff + this.beta * Math.abs(this.dx), dt);
+    const a = this.alpha(pace * (this.minCutoff + this.beta * Math.abs(this.dx)), dt);
     this.x = a * v + (1 - a) * this.x;
     return this.x;
   }

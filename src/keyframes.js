@@ -1,3 +1,13 @@
+// What the body does above the waist. The camera only moves it when it also
+// watches the body.
+const TORSO = [
+  ['lean', -10, 10],
+  ['armR', -10, 90],
+  ['armL', -10, 90],
+  ['shrugR', 0, 1],
+  ['shrugL', 0, 1],
+];
+export const upperBody = TORSO.map(([name]) => name);
 export const controls = [
   ['yaw', -30, 30],
   ['pitch', -30, 30],
@@ -19,6 +29,7 @@ export const controls = [
   ['brow', -1, 1],
   ['browR', -1, 1],
   ['browL', -1, 1],
+  ...TORSO,
   ['breath', 0, 1],
   ['wind', 0, 2],
 ];

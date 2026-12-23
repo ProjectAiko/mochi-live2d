@@ -81,25 +81,33 @@ export function earMotion(motion, side, joint) {
   const spread = motion.earSpread?.[joint] ?? 0;
   return motion.ears[joint] + (side === 'R' ? -spread : spread);
 }
+// How many pixels a full shrug lifts a shoulder.
+const SHRUG = 28;
+// An arm that only turned would leave the outline of the shoulder. Its joint
+// makes up for it by this many pixels per degree.
+const RAISED = { armR: 0.3, armL: 0.35 };
 export function poseBones(doc, p, motion, rig = defaults) {
   const yaw = Math.sin(p.yaw * rad),
     pitch = Math.sin(p.pitch * rad),
-    roll = p.roll * rad;
+    roll = p.roll * rad,
+    lean = (p.lean ?? 0) * rad;
   const spineAngle = 0.03 * yaw,
     neckAngle = roll * 0.24 * rig.follow;
   const [crownX, crownY] = crownOffset(p, rig);
   const key = blendTurn(p.yaw, p.pitch);
   const channels = {
+    waist: [lean],
     chest: [spineAngle, 0, -17 * p.breath],
     neck: [neckAngle, yaw * 4 * rig.follow, 0],
-    head: [roll - spineAngle - neckAngle, 4 * yaw, 14 * pitch],
+    // People keep their head level when they lean.
+    head: [roll - spineAngle - neckAngle - lean, 4 * yaw, 14 * pitch],
   };
 
   for (const side of ['L', 'R']) {
     const d = side === 'R' ? -1 : 1;
     channels['arm' + side] = [
       rig['arm' + side] * rad -
-        d * (p.breath * 0.024 + motion.skirt[3] * 0.0005) -
+        d * (p.breath * 0.024 + motion.skirt[3] * 0.0005 + (p['arm' + side] ?? 0) * rad) -
         spineAngle * 0.7,
       0,
       0,
@@ -131,9 +139,10 @@ export function poseBones(doc, p, motion, rig = defaults) {
     const [x, y] = doc.pivots[id];
     const arm = matrices[id];
     const [u, v] = point(arm, x, y);
-    const [tx, ty] = skinTorso(matrices, x, y, p, rig, key);
-    arm[4] += tx - u;
-    arm[5] += ty - v;
+    const [tx, ty] = skinTorso(matrices, x, y, p, rig, key),
+      up = RAISED[id] * (p[id] ?? 0);
+    arm[4] += tx - u - matrices.chest[2] * up;
+    arm[5] += ty - v - matrices.chest[3] * up;
   }
   return matrices;
 }
@@ -142,6 +151,13 @@ export function weights(y) {
   const top = smooth((568 - y) / 66),
     shoulders = smooth((925 - y) / 228);
   return [1 - shoulders, shoulders - top, top];
+}
+// How far a shrug lifts a place on the torso: most on the shoulders, and nothing
+// below the armpits or on the neck.
+function shrugAt(x, y, p) {
+  const share = (x < 875 ? p.shrugR : p.shrugL) ?? 0;
+  if (!share) return 0;
+  return share * SHRUG * smooth((Math.abs(x - 875) - 45) / 85) * smooth((700 - y) / 110);
 }
 // Looking down tucks the chin in front of the neck, so the neck follows
 // only part of a downward chin shift.
@@ -181,7 +197,7 @@ export function skinTorso(
         shoulder *
         (1 - 0.6 * Math.min(1, Math.abs(x - 875) / 150)) +
       bustDx,
-    y + (x - 875) * turn * 0.018 * shoulder + bustDy,
+    y + (x - 875) * turn * 0.018 * shoulder + bustDy - shrugAt(x, y, p),
   );
   // Blend the nape into the collar over the whole neck, keeping its
   // upper sides parallel under the jaw instead of tapering to a point.

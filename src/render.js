@@ -579,6 +579,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         id: 'belt',
         fn: () => {
           c.save();
+          if (p.lean) c.transform(...matrices.waist);
           c.translate(yaw * 3, -p.breath * 3);
           // Keep the blossom and gold ring fixed, bending only the fringe.
           if (motion.belt?.some(Boolean)) flow(c, 'belt', motion.belt, layers, 946, 1046);

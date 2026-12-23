@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { idlePose } from '../src/idle.js';
+import { upperBody } from '../src/keyframes.js';
 import { neutral } from '../src/motion.js';
 import { EXPRESSIONS } from '../src/expressions.js';
 import { Performer } from '../src/performer.js';
@@ -69,6 +70,18 @@ test('What a face of the character leaves out goes on following the tracking', (
   assert.deepEqual(show('my-pout'), { ...base, mouthForm: -0.5, mouthW: 0, roll: base.roll + 3, gazeY: -0.4 });
   // The faces of Mochi are complete.
   assert.deepEqual([show('smile').brow, show('smile').mouthW], [0, 0]);
+});
+
+const upperBodyOf = (pose) => Object.fromEntries(upperBody.map((key) => [key, pose[key]]));
+const waving = { ...tracked, lean: -2, armR: 10, armL: 30, shrugR: 0.2, shrugL: 0.1 };
+
+test('A face can raise an arm, and leaves the body to the camera otherwise', () => {
+  const values = { armR: 80, lean: 4, shrugL: 0.6 };
+  const performer = new Performer({ own: () => [{ id: 'my-wave', name: 'Wave', values }] });
+  performer.expression('smile');
+  assert.deepEqual(upperBodyOf(settle(performer, waving)), upperBodyOf(waving));
+  performer.expression('Wave');
+  assert.deepEqual(upperBodyOf(settle(performer, waving)), { lean: 2, armR: 80, armL: 30, shrugR: 0.2, shrugL: 0.6 });
 });
 
 test('A face answers to its id and to its name', () => {
@@ -246,6 +259,15 @@ test('A timeline with keys for the body moves it, and only where it has them', (
   assert.equal(pose.bodyY, 0.8);
   assert.equal(pose.bodyX, tracked.bodyX);
   assert.equal(pose.bodyZ, tracked.bodyZ);
+});
+
+test('Arms go on following the camera during an action, unless the timeline moves them', () => {
+  const performer = new Performer();
+  performer.action('sway');
+  for (const pose of play(performer, waving, 3)) assert.deepEqual(upperBodyOf(pose), upperBodyOf(waving));
+  performer.tracks = { armR: [[0, 0], [100, 60]] };
+  performer.action('timeline', { loop: true });
+  assert.deepEqual(upperBodyOf(play(performer, waving, 2).at(-1)), { ...upperBodyOf(waving), armR: 60 });
 });
 
 test('Outside values win, stay in range and are released on time', () => {

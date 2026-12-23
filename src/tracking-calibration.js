@@ -29,6 +29,13 @@ function placed(saved, now) {
   return { ...saved, ...(isSame ? {} : { yaw, pitch, roll }), x, y, z };
 }
 
+// The normal face in a picture of another size. While the camera changed that, the
+// head stayed as far away from its usual place as it was.
+function shifted({ normal, last }, now) {
+  const at = (key) => normal[key] + now[key] - last[key];
+  return { ...normal, x: at('x'), y: at('y'), z: at('z') };
+}
+
 /**
  * Finds out what a face looks like when it does nothing. Everything that the
  * character does is a difference to that.
@@ -38,26 +45,33 @@ function placed(saved, now) {
 export function createCalibration(saved = null) {
   let known = saved,
     normal = null,
+    last = null,
+    before = null,
     found = [],
     skipped = 0,
     asked = null;
 
   function restart() {
-    normal = asked = null;
+    normal = before = asked = null;
     found = [];
     skipped = 0;
   }
 
-  // The start of a camera. With a saved face only the place of the head is missing.
+  function ask() {
+    asked = { passed: 0, missing: 0, taken: [] };
+  }
+
+  // The start of a camera. With a face from before only the place of the head is missing.
   function find(face) {
-    if (!known && !isRelaxed(face) && skipped < MOST_SKIPPED) {
+    if (!known && !before && !isRelaxed(face) && skipped < MOST_SKIPPED) {
       skipped++;
       return;
     }
     found.push(face);
     if (found.length < PICTURES) return;
     const middle = middleOf(found);
-    normal = known ? placed(known, middle) : middle;
+    if (before) normal = shifted(before, middle);
+    else normal = known ? placed(known, middle) : middle;
     found = [];
   }
 
@@ -85,10 +99,16 @@ export function createCalibration(saved = null) {
       return asked ? Math.min(1, asked.passed / (READY + TAKE)) : 0;
     },
     restart,
-    /** Takes the face that comes next as the normal one. */
-    ask() {
-      asked = { passed: 0, missing: 0, taken: [] };
+    /** The camera goes on with a picture of another size, where the same face is somewhere else. */
+    resize() {
+      const face = normal ? { normal, last } : before,
+        isAsked = !!asked;
+      restart();
+      before = face;
+      if (isAsked) ask();
     },
+    /** Takes the face that comes next as the normal one. */
+    ask,
     forget() {
       known = null;
       restart();
@@ -101,6 +121,7 @@ export function createCalibration(saved = null) {
     see(face, seconds) {
       const news = asked ? take(face, seconds) : null;
       if (!normal) find(face);
+      last = face;
       return news;
     },
     /** The same for a picture with nobody in it. */

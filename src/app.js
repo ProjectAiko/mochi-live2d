@@ -1,6 +1,6 @@
 import { controls, sampleTracks, duration, hasKeys } from './keyframes.js';
 import { createTimelineEditor } from './timeline-editor.js';
-import { MOVED, createRecorder } from './recorder.js';
+import { createRecorder, movedBy } from './recorder.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
 import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
@@ -8,13 +8,14 @@ import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, r
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
-import { OneEuroFilter } from './one-euro.js';
+import { createBodyCamera } from './tracking-body-camera.js';
 import { createCalibration } from './tracking-calibration.js';
 import { measureFace } from './tracking-measure.js';
 import { createOfflineTracker } from './tracking-offline.js';
-import { drawFace, drawOffline } from './tracking-overlay.js';
+import { drawBody, drawFace, drawOffline } from './tracking-overlay.js';
 import { createPoseTracker } from './tracking-pose.js';
 import { forgetProfile, hasProfile, readProfile, saveProfile } from './tracking-profile.js';
+import { createSmoother, smoothed } from './tracking-smooth.js';
 import { DICT, ACCENTS } from './i18n.js';
 import { faceOf, findFace, poseWith } from './faces.js';
 import { createFacePanel } from './face-panel.js';
@@ -179,6 +180,11 @@ async function main() {
   const ownFaces = () => state.expressions ?? [];
   // Live expressions and actions lie over the pose without changing it.
   const performer = new Performer({ own: ownFaces });
+  // The pose comes from somewhere else now, and nobody should see it jump there.
+  function cut() {
+    performer.cut();
+    live?.cut();
+  }
   const idler = createIdler();
   let overlaid = null;
   // The face that was put on the sliders.
@@ -353,8 +359,10 @@ async function main() {
       syncTimeline();
     },
     prepare: prepareTake,
+    seesBody: () => !!bodyCam.pose,
     turnOn: (source) => (source === 'camera' ? startCamera() : changeMode(source)),
-    isReady: (source) => mode === source && (source !== 'camera' || isCalibrated()),
+    isReady: (source) =>
+      mode === source && (source !== 'camera' || (isCalibrated() && bodyCam.state !== 'loading')),
     onChange: updateModeStatus,
     report,
   });
@@ -369,10 +377,14 @@ async function main() {
   function prepareTake(source) {
     const isOn = mode === source,
       before = { ...pose };
-    const rewind = () => (isOn ? showTimeline : seekCustom)(0);
+    // What plays along comes and goes with the take.
+    const rewind = () => {
+      (isOn ? showTimeline : seekCustom)(0);
+      cut();
+    };
     rewind();
     return () => {
-      if (isOn && source === 'mouse') pose = { ...before, ...movedByMouse() };
+      if (isOn && source === 'mouse') pose = { ...before, ...movedNow(source) };
       rewind();
     };
   }
@@ -531,7 +543,9 @@ async function main() {
       tr('status.parts');
   }
 
-  const movedByMouse = () => Object.fromEntries(MOVED.mouse.map((key) => [key, pose[key]]));
+  // The controls that the mouse or the camera moves, and where they are.
+  const moved = (source) => movedBy(source, { hasBody: recorder.hasBody });
+  const movedNow = (source) => Object.fromEntries(moved(source).map((key) => [key, pose[key]]));
 
   // An empty timeline has nothing to play.
   const idleStyle = () =>
@@ -559,12 +573,8 @@ async function main() {
     else if (value !== 'manual') handFace = null;
     // An overlay would hide what is chosen by hand.
     const isUncovered = !OVERLAID.includes(value) && performer.covers;
-    // The pose comes from somewhere else now. Nobody should see it jump there,
-    // and what moves from the overlay into the pose must not count twice.
-    if (isFresh || isUncovered || (TRACKING.includes(value) && value !== mode)) {
-      performer.cut();
-      live?.cut();
-    }
+    // What moves from the overlay into the pose must not count twice.
+    if (isFresh || isUncovered || (TRACKING.includes(value) && value !== mode)) cut();
     if (isUncovered) live?.perform({ type: 'stop' });
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
@@ -574,8 +584,8 @@ async function main() {
         motion = still;
       }
       timelinePose = false;
-      // The mouse leaves the face alone, so half a blink would stay for good.
-      if (value === 'mouse' && ['idle', 'play'].includes(mode)) pose = { ...neutral, ...movedByMouse() };
+      // The mouse only moves the head, so half a blink or a raised arm would stay for good.
+      if (value === 'mouse' && ['idle', 'play', 'camera'].includes(mode)) pose = { ...neutral, ...movedNow(value) };
       pose.wind = value === 'idle' ? 0 : manualWind;
     }
     if (value === 'idle') idler.cut();
@@ -806,32 +816,7 @@ async function main() {
     };
   }
 
-  // The lips and the lids are quick, or words and blinks would get lost. The head
-  // may take its time.
-  const camFilters = {
-    yaw: new OneEuroFilter(1.3, 0.07),
-    pitch: new OneEuroFilter(1.3, 0.07),
-    roll: new OneEuroFilter(1.2, 0.06),
-    bodyX: new OneEuroFilter(1.1, 0.08),
-    bodyY: new OneEuroFilter(1.1, 0.08),
-    bodyZ: new OneEuroFilter(0.9, 0.06),
-    gaze: new OneEuroFilter(2.4, 0.22),
-    gazeY: new OneEuroFilter(2.4, 0.22),
-    blink: new OneEuroFilter(5, 0.8),
-    wink: new OneEuroFilter(5, 0.8),
-    winkL: new OneEuroFilter(5, 0.8),
-    eyeWide: new OneEuroFilter(2.2, 0.18),
-    open: new OneEuroFilter(5, 0.8),
-    round: new OneEuroFilter(4, 0.5),
-    mouthForm: new OneEuroFilter(2.4, 0.2),
-    mouthW: new OneEuroFilter(3, 0.3),
-    mouthX: new OneEuroFilter(1.8, 0.15),
-    cheekPuff: new OneEuroFilter(1.6, 0.14),
-    brow: new OneEuroFilter(2.5, 0.25),
-    browR: new OneEuroFilter(2.5, 0.25),
-    browL: new OneEuroFilter(2.5, 0.25),
-    blush: new OneEuroFilter(0.7, 0.03),
-  };
+  const smoother = createSmoother();
   let camStream = null;
   let camOpening = null;
   let camLastSample = 0;
@@ -848,8 +833,9 @@ async function main() {
   };
   const calibration = createCalibration(readProfile(storage));
   const offline = createOfflineTracker(makeCanvas);
+  const bodyCam = createBodyCamera(makeCanvas);
   let trackPose = createPoseTracker();
-  const calmPose = Object.fromEntries([...Object.keys(camFilters), 'happyEye'].map((key) => [key, 0]));
+  const calmPose = Object.fromEntries([...smoothed, 'happyEye'].map((key) => [key, 0]));
   let camTarget = { ...calmPose };
   // Seconds that the line in the picture stays.
   let camHintLeft = 0;
@@ -863,7 +849,8 @@ async function main() {
     blush: true,
     wink: true,
     idle: true,
-    smooth: true,
+    body: false,
+    smooth: 1,
     headGain: 1,
     bodyGain: 1,
     blinkSens: 1,
@@ -874,6 +861,8 @@ async function main() {
     const saved = JSON.parse(localStorage.getItem('mochi-cam-opts-v1') || 'null');
     if (saved && typeof saved === 'object') Object.assign(camOpts, saved);
   } catch {}
+  // This was a checkbox before.
+  camOpts.smooth = Number(camOpts.smooth);
   function saveCamOpts() {
     try {
       localStorage.setItem('mochi-cam-opts-v1', JSON.stringify(camOpts));
@@ -924,10 +913,11 @@ async function main() {
   function restartTracking() {
     calibration.restart();
     offline.restart();
+    bodyCam.restart();
     trackPose = createPoseTracker();
     camIdleActive = false;
     camLastFaceSeen = performance.now();
-    for (const f of Object.values(camFilters)) f.reset();
+    smoother.reset();
     showCamHint(null);
   }
   // The normal face, on request. What the offline tracker knows about it is only
@@ -936,6 +926,7 @@ async function main() {
     if (!camStream) return;
     if (mpState === 'fallback') {
       offline.restart();
+      bodyCam.restart();
       return showCamHint('cam.calibForNow');
     }
     calibration.ask();
@@ -950,6 +941,7 @@ async function main() {
   }
   function finishCalibration(news) {
     if (news === 'missed') return showCamHint('cam.calibMissed');
+    bodyCam.calibrate();
     showCamHint(saveProfile(storage, calibration.normal) ? 'cam.calibDone' : 'cam.calibUnsaved');
     syncProfile();
   }
@@ -999,6 +991,13 @@ async function main() {
     if (ov) ov.getContext('2d')?.clearRect(0, 0, ov.width, ov.height);
   }
 
+  // Raised arms need a wide picture, and a face that is further away a sharp one.
+  // A small picture is enough for the face alone, and quicker.
+  function cameraShape() {
+    const [width, height] = camOpts.body ? [1280, 720] : [320, 240];
+    return { width: { ideal: width }, height: { ideal: height }, facingMode: 'user' };
+  }
+
   async function startCamera() {
     if (camOpening || camStream) return;
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -1011,7 +1010,7 @@ async function main() {
     try {
       $('status').textContent = tr('status.openingCam');
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
+        video: cameraShape(),
         audio: false,
       });
       if (camOpening !== request) {
@@ -1030,6 +1029,7 @@ async function main() {
       if ($('camBox')) $('camBox').hidden = false;
       changeMode('camera');
       loadMediaPipe();
+      if (camOpts.body) bodyCam.start();
       if (camOpts.mic) startMic();
     } catch (err) {
       if (camOpening !== request) return;
@@ -1043,9 +1043,10 @@ async function main() {
 
   // What the model sees in a picture, or null without a face.
   function detectFace(video, now) {
+    const closeUp = bodyCam.enlarge(video);
     let result;
     try {
-      result = mpLandmarker.detectForVideo(video, now);
+      result = mpLandmarker.detectForVideo(closeUp?.picture ?? video, now);
     } catch {
       changeTracker('fallback');
       return null;
@@ -1053,12 +1054,15 @@ async function main() {
     const points = result.faceLandmarks?.[0];
     if (!points) return null;
     const scores = result.faceBlendshapes?.[0]?.categories ?? [];
-    return {
+    const seen = {
       points,
       scores: Object.fromEntries(scores.map(({ categoryName, score }) => [categoryName, score])),
       matrix: result.facialTransformationMatrixes?.[0]?.data,
     };
+    return closeUp ? closeUp.toWhole(seen) : seen;
   }
+
+  const shapeOf = ({ videoWidth, videoHeight }) => videoHeight / videoWidth || 0.75;
 
   // These two follow a face with and without the model. They return how to mark
   // it in the picture, or null without a face.
@@ -1068,17 +1072,18 @@ async function main() {
       if (calibration.miss(seconds)) finishCalibration('missed');
       return null;
     }
-    const face = measureFace(seen, video.videoHeight / video.videoWidth || undefined),
+    const face = measureFace(seen, shapeOf(video)),
       news = calibration.see(face, seconds);
     if (news) finishCalibration(news);
-    if (calibration.normal) camTarget = trackPose(face, calibration.normal, camOpts, seconds);
-    return (ctx) => drawFace(ctx, seen.points, camTarget, tr);
+    const options = { ...camOpts, leaning: bodyCam.leaning };
+    if (calibration.normal) camTarget = { ...calmPose, ...trackPose(face, calibration.normal, options, seconds) };
+    return (ctx) => drawFace(ctx, seen.points, camTarget, tr, shapeOf(video));
   }
   function followOffline(video) {
     const seen = offline.look(video);
     if (!seen) return null;
     camTarget = { ...calmPose, ...offline.step(seen, camOpts) };
-    return (ctx) => drawOffline(ctx, seen, camTarget, tr);
+    return (ctx) => drawOffline(ctx, seen, camTarget, tr, shapeOf(video));
   }
 
   function updateCameraTracking(now) {
@@ -1086,6 +1091,8 @@ async function main() {
     if (!camStream || !video || video.readyState < 2 || now - camLastSample < CAMERA_GAP) return;
     const seconds = Math.min(LONGEST_GAP, (now - camLastSample) / 1000);
     camLastSample = now;
+    const news = camOpts.body && bodyCam.watch(video, now, camOpts);
+    if (news && !calibration.isAsking) showCamHint('cam.body.' + news);
     const mark = mpState === 'ready' ? followModel(video, now, seconds) : followOffline(video);
     if (mark) {
       camLastFaceSeen = now;
@@ -1094,11 +1101,35 @@ async function main() {
       applyCamIdle(now);
     }
     showCamStatus(!!mark);
+    showBody();
     updateCamHint(seconds);
     const ctx = $('camOverlay')?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (bodyCam.points) drawBody(ctx, bodyCam.points, shapeOf(video));
     mark?.(ctx);
+  }
+
+  function showBody() {
+    const { state, reason } = bodyCam,
+      lines = [tr('cam.body.' + state), ...(state === 'failed' ? [tr('cam.body.retry', { reason })] : [])],
+      text = lines.join('\n');
+    if ($('camBodyNote').textContent !== text) $('camBodyNote').textContent = text;
+    $('camLegendBody').hidden = state === 'off';
+  }
+  // Follows the body as well, or only the face again.
+  async function changeBody(isWanted) {
+    camOpts.body = isWanted;
+    saveCamOpts();
+    if (!isWanted) bodyCam.stop();
+    else if (camStream) bodyCam.start();
+    showBody();
+    const [track] = camStream?.getVideoTracks() ?? [];
+    try {
+      await track?.applyConstraints(cameraShape());
+    } catch {
+      // The picture stays as it is, and that is good enough.
+    }
   }
 
   if ($('modeIdle')) $('modeIdle').onclick = () => changeMode('idle');
@@ -1124,6 +1155,16 @@ async function main() {
     $('camCalib').focus();
   };
   syncProfile();
+  $('camOptBody').checked = !!camOpts.body;
+  $('camOptBody').onchange = () => changeBody($('camOptBody').checked);
+  showBody();
+  // Whoever has just ticked the box above looks at it, and not into the camera.
+  $('camVideo').onresize = () => {
+    if (!camStream) return;
+    calibration.resize();
+    offline.restart();
+    bodyCam.restart();
+  };
   if ($('camClose')) $('camClose').onclick = () => changeMode('manual');
   function syncCamPrivacy() {
     const on = !!camOpts.privacy;
@@ -1158,13 +1199,12 @@ async function main() {
     };
   }
   const camCheckMap = [
-    ['camOptZoom', 'zoom', () => { camTarget.bodyZ = 0; pose.bodyZ = 0; camFilters.bodyZ.reset(); }],
-    ['camOptMove', 'move', () => { camTarget.bodyX = 0; camTarget.bodyY = 0; pose.bodyX = 0; pose.bodyY = 0; camFilters.bodyX.reset(); camFilters.bodyY.reset(); }],
+    ['camOptZoom', 'zoom', () => { camTarget.bodyZ = 0; pose.bodyZ = 0; smoother.reset(['bodyZ']); }],
+    ['camOptMove', 'move', () => { camTarget.bodyX = 0; camTarget.bodyY = 0; pose.bodyX = 0; pose.bodyY = 0; smoother.reset(['bodyX', 'bodyY']); }],
     ['camOptExpr', 'expr', () => { camTarget.cheekPuff = 0; camTarget.eyeWide = 0; pose.cheekPuff = 0; pose.eyeWide = 0; }],
     ['camOptBlush', 'blush', () => { camTarget.blush = 0; pose.blush = 0; }],
     ['camOptWink', 'wink', null],
     ['camOptIdle', 'idle', null],
-    ['camOptSmooth', 'smooth', () => { for (const f of Object.values(camFilters)) f.reset(); }],
   ];
   for (const [elId, key, onOff] of camCheckMap) {
     const el = $(elId);
@@ -1182,6 +1222,7 @@ async function main() {
     ['camBodyGain', 'camBodyGainOut', 'bodyGain'],
     ['camBlinkSens', 'camBlinkSensOut', 'blinkSens'],
     ['camMouthSens', 'camMouthSensOut', 'mouthSens'],
+    ['camSmooth', 'camSmoothOut', 'smooth'],
     ['camMicSens', 'camMicSensOut', 'micSens'],
   ]) {
     const el = $(elId), out = $(outId);
@@ -3022,6 +3063,8 @@ async function main() {
   // Moves the pose by the mode that is on. Returns whether anything moved it.
   function movePose(now, realDt) {
     const dt = realDt * speed;
+    if (recorder.isBusy && TRACKING.includes(mode))
+      pose = { ...custom.sample(t), wind: manualWind, ...movedNow(mode) };
     if (mode === 'idle') {
       pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes);
     } else if (mode === 'play') {
@@ -3032,7 +3075,6 @@ async function main() {
       }
       pose = preview.sample(t);
     } else if (mode === 'mouse') {
-      if (recorder.isBusy) pose = { ...custom.sample(t), wind: manualWind, ...movedByMouse() };
       const mx = mouseIn ? mouseX : 0;
       const my = mouseIn ? mouseY : 0;
       const lerp = Math.min(1, dt * 8);
@@ -3044,13 +3086,15 @@ async function main() {
       pose.breath = (Math.sin(idleTime * 2) + 1) * 0.5;
     } else if (mode === 'camera') {
       updateCameraTracking(now);
-      const tSec = now * 0.001;
-      const fast = Math.min(1, realDt * 18);
-      const step = (k) =>
-        camOpts.smooth
-          ? camFilters[k].filter(camTarget[k], tSec)
-          : (pose[k] ?? 0) + (camTarget[k] - (pose[k] ?? 0)) * fast;
-      for (const k of Object.keys(camFilters)) pose[k] = step(k);
+      const tSec = now * 0.001,
+        target = { ...camTarget, ...bodyCam.pose };
+      // Arms that nobody watches hang down, unless they play along with a take.
+      const isAlong = (key) => recorder.isBusy && !moved(mode).includes(key);
+      for (const key of smoothed) {
+        // `cut` is enough to get from there to what the camera sees.
+        if (isAlong(key)) smoother.reset([key]);
+        else pose[key] = smoother.follow(key, target[key], tSec, camOpts.smooth);
+      }
       pose.happyEye = camTarget.happyEye;
       pose.breath = camIdleActive
         ? idlePose(tSec, state.idle, state.keyframes).breath
@@ -3113,9 +3157,14 @@ async function main() {
     last = last === null ? now : Math.max(last, now);
     if (aligning && !live?.isActive) return false;
     if (!aligning) skipped += elapsed;
-    const realDt = Math.min(elapsed, 0.1);
+    const realDt = Math.min(elapsed, 0.1),
+      { hasBody } = recorder;
     recorder.advance(realDt);
-    if (recorder.isBusy) t = recorder.seconds;
+    if (recorder.isBusy) {
+      t = recorder.seconds;
+      // The arms of the timeline and those of the camera take turns.
+      if (recorder.hasBody !== hasBody) cut();
+    }
     const hasMoved = movePose(now, realDt);
     const base = needsBlinks() ? withBlinks() : pose;
     const covered = performer.step(realDt, base);

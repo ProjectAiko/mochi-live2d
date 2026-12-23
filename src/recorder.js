@@ -1,25 +1,31 @@
-import { duration, tracks } from './keyframes.js';
+import { duration, tracks, upperBody } from './keyframes.js';
 import { Take, toTracks } from './take.js';
 
 const $ = (id) => document.getElementById(id);
 // Seconds to get into position.
 const COUNTDOWN = 3;
 
-// What each source moves. The other tracks play along and keep their keys.
-export const MOVED = {
-  camera: tracks.map(([name]) => name),
-  mouse: ['yaw', 'pitch', 'roll', 'gaze', 'gazeY', 'breath'],
-};
+const BY_MOUSE = ['yaw', 'pitch', 'roll', 'gaze', 'gazeY', 'breath'];
+const BY_CAMERA = tracks.map(([name]) => name);
+const BY_FACE = BY_CAMERA.filter((name) => !upperBody.includes(name));
+
+// What a source moves. The other tracks play along and keep their keys.
+export function movedBy(source, { hasBody = false } = {}) {
+  if (source === 'mouse') return BY_MOUSE;
+  return hasBody ? BY_CAMERA : BY_FACE;
+}
 
 // Records what the camera or the mouse does and puts it on the timeline.
-// `prepare` makes room for a take and returns the way back.
-export function createRecorder({ tr, read, save, prepare, turnOn, isReady, onChange, report }) {
+// `prepare` makes room for a take and returns the way back, and `seesBody` tells
+// whether the camera shows somebody down to the shoulders.
+export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isReady, onChange, report }) {
   const button = $('recordStart'),
     sources = [...$('recordSources').children];
   let phase = 'off',
     source = 'camera',
     goBack = null,
     take = null,
+    hasBody = false,
     seconds = 0,
     left = 0;
 
@@ -53,6 +59,7 @@ export function createRecorder({ tr, read, save, prepare, turnOn, isReady, onCha
 
   function start() {
     goBack = prepare(source);
+    hasBody = false;
     seconds = 0;
     enter('waiting');
     turnOn(source);
@@ -63,7 +70,7 @@ export function createRecorder({ tr, read, save, prepare, turnOn, isReady, onCha
     const poses = isKept && phase === 'recording' ? take.poses : null;
     take = null;
     if (phase !== 'off') enter('off');
-    if (poses) save(toTracks(poses, MOVED[source], read()));
+    if (poses) save(toTracks(poses, movedBy(source, { hasBody }), read()));
     return !!poses;
   }
 
@@ -93,6 +100,11 @@ export function createRecorder({ tr, read, save, prepare, turnOn, isReady, onCha
     get seconds() {
       return seconds;
     },
+    // Until the camera has seen a body, that of the timeline plays along. From
+    // then on the take has it, also when it is out of view again.
+    get hasBody() {
+      return hasBody;
+    },
     get status() {
       return tr('rec.' + phase);
     },
@@ -105,11 +117,14 @@ export function createRecorder({ tr, read, save, prepare, turnOn, isReady, onCha
     },
     // Goes before the pose moves, because the other tracks play along with it.
     advance(dt) {
+      hasBody ||= seesBody();
       if (phase === 'recording') seconds = Math.min(duration, seconds + dt);
       else if (phase === 'counting') {
         left -= dt;
         if (left > 0) return showCount();
         take = new Take();
+        // Whatever was in view before does not count.
+        hasBody = seesBody();
         enter('recording');
       } else if (phase === 'waiting' && isReady(source)) {
         left = COUNTDOWN;

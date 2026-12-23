@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { controls } from '../src/keyframes.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { TextUrl, createWindow, openEditor } from './open-editor.js';
 
@@ -53,6 +54,8 @@ async function openTimeline(camera) {
   };
 }
 
+const [BLINK, BLUSH, BROW, ARM, WIND] = ['blink', 'blush', 'brow', 'armR', 'wind'].map((name) =>
+  controls.findIndex(([key]) => key === name));
 const sliderOf = (e, index) => +e.poses.children[index].children[1].value;
 const yawOf = (e) => sliderOf(e, 0);
 
@@ -182,8 +185,6 @@ test('Escape drops a take, and stopping early starts none', async () => {
 
 test('The mouse leaves the other tracks alone, and they play along', async () => {
   const { e, run, point, set, keyframes } = await openTimeline();
-  const blink = 5,
-    blush = 16;
   set(0, 'blink', 0);
   set(200, 'blink', 1);
   set(300, 'yaw', 30);
@@ -193,9 +194,9 @@ test('The mouse leaves the other tracks alone, and they play along', async () =>
   e.recordStart.onclick();
   point(-0.5);
   run(3 + STEP);
-  assert.equal(sliderOf(e, blink), 0);
+  assert.equal(sliderOf(e, BLINK), 0);
   run(1);
-  assert.ok(Math.abs(sliderOf(e, blink) - 0.5) < 0.03, 'the eyes are at ' + sliderOf(e, blink));
+  assert.ok(Math.abs(sliderOf(e, BLINK) - 0.5) < 0.03, 'the eyes are at ' + sliderOf(e, BLINK));
   assert.ok(Math.abs(yawOf(e) + 13) < 0.5, 'the head is at ' + yawOf(e));
   run(1);
   e.recordStart.onclick();
@@ -203,17 +204,14 @@ test('The mouse leaves the other tracks alone, and they play along', async () =>
   assert.deepEqual(after.blink, before.blink);
   assert.deepEqual(after.blush, before.blush);
   assert.ok(after.yaw.every(([, value]) => value < 0));
-  assert.equal(sliderOf(e, blush), 0.8);
+  assert.equal(sliderOf(e, BLUSH), 0.8);
 });
 
 test('Mouse mode goes on after a take with the face and the wind from before', async () => {
   const { e, run, point, press, set } = await openTimeline();
-  const blink = 5,
-    blush = 16,
-    wind = 21;
   set(0, 'blink', 1);
   openTab(e, 'pose');
-  for (const [index, value] of [[blink, 0], [blush, 0.6], [wind, 1.5]]) {
+  for (const [index, value] of [[BLINK, 0], [BLUSH, 0.6], [WIND, 1.5]]) {
     const slider = e.poses.children[index].children[1];
     slider.value = value;
     slider.oninput();
@@ -223,10 +221,10 @@ test('Mouse mode goes on after a take with the face and the wind from before', a
   for (const stop of [() => e.recordStart.onclick(), () => press('Escape')]) {
     e.recordStart.onclick();
     run(5, () => point(0.5));
-    assert.deepEqual([blink, wind].map((index) => sliderOf(e, index)), [1, 1.5]);
+    assert.deepEqual([BLINK, WIND].map((index) => sliderOf(e, index)), [1, 1.5]);
     stop();
     run(1);
-    assert.deepEqual([blink, blush, wind].map((index) => sliderOf(e, index)), [0, 0.6, 1.5]);
+    assert.deepEqual([BLINK, BLUSH, WIND].map((index) => sliderOf(e, index)), [0, 0.6, 1.5]);
     assert.ok(yawOf(e) > 10, 'the mouse no longer moves the head');
   }
 });
@@ -242,7 +240,7 @@ test('A face that is put on during a take is recorded with it', async () => {
   e.recordStart.onclick();
   const { brow } = await keyframes();
   assert.ok(brow.some(([at, value]) => at > 100 && value === -1), JSON.stringify(brow));
-  assert.equal(sliderOf(e, 17), 0);
+  assert.equal(sliderOf(e, BROW), 0);
 });
 
 test('Changing the mode or the tab keeps the take, and another character does not get it', async () => {
@@ -328,6 +326,26 @@ test('A take with the camera waits for a calibrated face and records all of it',
   // It was only on for the take.
   assert.equal(cameras[0].stopped, true);
   assert.equal(+e.seek.value, 0);
+});
+
+test('A camera that only watches the face leaves the arms to the timeline', async () => {
+  const seen = { face: {} };
+  const { e, run, set, keyframes } = await openTimeline(createCamera(seen));
+  set(0, 'armR', 0);
+  set(200, 'armR', 80);
+  set(400, 'yaw', 20);
+  const before = await keyframes();
+  e.recordStart.onclick();
+  await settle();
+  run(4);
+  assert.equal(e.stage.classList.contains('is-recording'), true);
+  const began = +e.seek.value;
+  run(1);
+  assert.ok(Math.abs(sliderOf(e, ARM) - 40 * (began + 1)) < 2, 'the arm is at ' + sliderOf(e, ARM));
+  e.recordStart.onclick();
+  const after = await keyframes();
+  assert.deepEqual(after.armR, before.armR);
+  assert.equal(after.yaw, undefined);
 });
 
 test('A camera that is on already stays on and keeps its calibration', async () => {

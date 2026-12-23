@@ -78,7 +78,9 @@ html.is-output,
 }
 #obsPicture {
   flex: none;
-  object-fit: contain;
+  /* A wide source has the character in its middle, and a high one at the top. */
+  object-fit: cover;
+  object-position: top;
   border: 1px solid var(--mochi-border);
   border-radius: 8px;
   background: repeating-conic-gradient(var(--mochi-thumb-check) 0 25%, var(--mochi-thumb-bg) 0 50%) 0 0 / 14px 14px;

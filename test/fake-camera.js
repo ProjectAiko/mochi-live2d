@@ -108,7 +108,8 @@ export function paintFace({ x = 0, y = 0, shut = {}, mouth = 0, frown = false } 
 // Every camera that was opened ends up in `cameras`.
 export function createCamera(seen, cameras = []) {
   const landmarker = {
-    detectForVideo: () => {
+    detectForVideo: (picture) => {
+      seen.picture = picture;
       if (!seen.face) return { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] };
       const { points, scores, matrix } = seenOf(seen.face);
       return {
@@ -120,10 +121,15 @@ export function createCamera(seen, cameras = []) {
       };
     },
   };
-  async function getUserMedia() {
-    const camera = { stopped: false, stop: () => (camera.stopped = true) };
+  async function getUserMedia({ video }) {
+    const camera = {
+      stopped: false,
+      stop: () => (camera.stopped = true),
+      asked: [video],
+      applyConstraints: async (next) => void camera.asked.push(next),
+    };
     cameras.push(camera);
-    return { getTracks: () => [camera] };
+    return { getTracks: () => [camera], getVideoTracks: () => [camera] };
   }
   return {
     performance,

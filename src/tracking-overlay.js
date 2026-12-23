@@ -15,7 +15,16 @@ const EYES = {
   Left: { outline: [362, 385, 387, 263, 373, 380], tagAt: -24, color: '#f4b860', tag: 'cam.tagEyeL', meter: 'cam.meterEyeL' },
   Right: { outline: [33, 160, 158, 133, 153, 144], tagAt: 2, color: '#fbbf24', tag: 'cam.tagEyeR', meter: 'cam.meterEyeR' },
 };
+// Shoulder, elbow and wrist of both arms among the landmarks of the body. Those
+// that are less certain than this are not there.
+const SHOULDERS = [11, 12];
+const ARMS = [[11, 13, 15], [12, 14, 16]];
+const LEAST = 0.5;
+// A face that is narrower than this on the canvas would hide behind the names of
+// its eyes. The meters have them as well.
+const ROOMY = 70;
 const FACE = '#2dd4bf',
+  BODY = '#60a5fa',
   MOUTH = '#ff6b9d',
   TEETH = 'rgba(255, 230, 240, 0.85)',
   BROW = '#a78bfa',
@@ -29,6 +38,19 @@ const OFFLINE = { width: 80, height: 60 };
 
 const lidsOf = ({ blink, wink, winkL }) => ({ Left: blink + wink, Right: blink + winkL });
 const angerOf = ({ brow }) => Math.max(0, -brow);
+
+// The part of the canvas that the picture covers. One of another shape leaves bars.
+function frameOf({ width, height }, aspect) {
+  const across = Math.min(width, height / aspect),
+    down = across * aspect;
+  return { left: (width - across) / 2, top: (height - down) / 2, across, down };
+}
+
+// From a place in the picture to the one in its mirror on the canvas.
+function mirrorOn(canvas, aspect) {
+  const { left, top, across, down } = frameOf(canvas, aspect);
+  return ({ x, y }) => [left + (1 - x) * across, top + y * down];
+}
 
 function drawTag(ctx, text, x, y, color) {
   ctx.font = 'bold 10px -apple-system, sans-serif';
@@ -108,14 +130,16 @@ function mouthTag(pose) {
  * @param {{ x: number, y: number }[]} landmarks
  * @param {Record<string, number>} pose
  * @param {(key: string) => string} tr
+ * @param {number} aspect the height of the picture by its width
  */
-export function drawFace(ctx, landmarks, pose, tr) {
-  const { width, height } = ctx.canvas,
-    at = (id) => [(1 - landmarks[id].x) * width, landmarks[id].y * height];
+export function drawFace(ctx, landmarks, pose, tr, aspect) {
+  const place = mirrorOn(ctx.canvas, aspect),
+    at = (id) => place(landmarks[id]);
   const oval = OVAL.map(at),
     [xs, ys] = [0, 1].map((axis) => oval.map((point) => point[axis])),
-    [left, top] = [Math.min(...xs), Math.min(...ys)];
-  drawBox(ctx, [left, top, Math.max(...xs) - left, Math.max(...ys) - top], 'rgba(45, 212, 191, 0.55)', 1.2);
+    [left, top] = [Math.min(...xs), Math.min(...ys)],
+    [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  drawBox(ctx, [left, top, width, height], 'rgba(45, 212, 191, 0.55)', 1.2);
   drawLine(ctx, oval, FACE, 1.4);
   drawTag(ctx, tr(faceTag(pose)), left, top - 2, FACE);
 
@@ -127,7 +151,7 @@ export function drawFace(ctx, landmarks, pose, tr) {
     drawLine(ctx, [[x, y], [x + pose.gaze * 11, y - pose.gazeY * 8]], GAZE, 1.6, false);
     drawDot(ctx, x, y, 2.6, PUPIL);
   }
-  for (const { outline, tagAt, color, tag } of Object.values(EYES))
+  for (const { outline, tagAt, color, tag } of width < ROOMY ? [] : Object.values(EYES))
     drawTag(ctx, tr(tag), at(outline[0])[0] + tagAt, at(outline[1])[1] - 5, color);
 
   const lips = LIPS.map(at);
@@ -144,17 +168,19 @@ export function drawFace(ctx, landmarks, pose, tr) {
  * @param {ReturnType<ReturnType<typeof import('./tracking-offline.js').createOfflineTracker>['look']>} seen
  * @param {Record<string, number>} pose
  * @param {(key: string) => string} tr
+ * @param {number} aspect the height of the picture by its width
  */
-export function drawOffline(ctx, seen, pose, tr) {
-  const across = ctx.canvas.width / OFFLINE.width,
-    down = ctx.canvas.height / OFFLINE.height,
+export function drawOffline(ctx, seen, pose, tr, aspect) {
+  const frame = frameOf(ctx.canvas, aspect),
+    across = frame.across / OFFLINE.width,
+    down = frame.down / OFFLINE.height,
     width = seen.bw * across,
     height = seen.bh * down,
-    left = (seen.cx - seen.bw * 0.5) * across,
-    top = (seen.cy - seen.bh * 0.5) * down;
+    left = frame.left + (seen.cx - seen.bw * 0.5) * across,
+    top = frame.top + (seen.cy - seen.bh * 0.5) * down;
   // A box around a place in the face, with its middle.
   const around = (place, w, h) => {
-    const [x, y] = [place.x * across, place.y * down];
+    const [x, y] = [frame.left + place.x * across, frame.top + place.y * down];
     return { x, y, box: [x - w / 2, y - h / 2, w, h] };
   };
   drawBox(ctx, [left, top, width, height], FACE, 1.8);
@@ -173,4 +199,21 @@ export function drawOffline(ctx, seen, pose, tr) {
   drawBox(ctx, mouth.box, MOUTH, 1.8);
   drawTag(ctx, tr('cam.tagMouth'), mouth.box[0] + mouth.box[2] + 3, mouth.y + 4, MOUTH);
   drawMeters(ctx, pose, tr);
+}
+
+/**
+ * The shoulders and the arms, as far as they can be seen.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number, visibility: number }[]} points
+ * @param {number} aspect the height of the picture by its width
+ */
+export function drawBody(ctx, points, aspect) {
+  const place = mirrorOn(ctx.canvas, aspect);
+  for (const joints of [SHOULDERS, ...ARMS]) {
+    const hidden = joints.findIndex((id) => points[id].visibility < LEAST),
+      seen = (hidden < 0 ? joints : joints.slice(0, hidden)).map((id) => place(points[id]));
+    drawLine(ctx, seen, BODY, 2.4, false);
+    for (const [x, y] of seen) drawDot(ctx, x, y, 3, BODY);
+  }
 }

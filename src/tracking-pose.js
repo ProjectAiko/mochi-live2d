@@ -1,8 +1,5 @@
-import { clamp } from './motion.js';
+import { clamp, mix, ramp } from './motion.js';
 
-// How far a value is on its way between two limits, from 0 to 1.
-const ramp = (value, from, to) => clamp((value - from) / (to - from), 0, 1);
-const mix = (a, b, share) => a + (b - a) * share;
 const mean = (a, b) => (a + b) / 2;
 
 // Lids that touch are still this share of the usual distance apart, and this
@@ -206,13 +203,23 @@ function extrasOf(face, normal, { expr }) {
   };
 }
 
-function headOf(face, normal, { headGain, bodyGain, move, zoom }) {
+// The head is about this many centimetres above the hips.
+const TO_HIPS = 70;
+
+// How far somebody has stepped to the side. A lean takes the head there as well,
+// and the character shows that by leaning.
+function stepOf(moved, leaning) {
+  const leant = TO_HIPS * Math.sin((leaning * Math.PI) / 180);
+  return moved * leant > 0 ? moved - clamp(leant, -Math.abs(moved), Math.abs(moved)) : moved;
+}
+
+function headOf(face, normal, { headGain, bodyGain, move, zoom, leaning = 0 }) {
   const from = (key) => face[key] - normal[key];
   return {
     yaw: clamp(-from('yaw') * 1.15 * headGain, -30, 30),
     pitch: clamp(from('pitch') * 1.25 * headGain, -30, 30),
     roll: clamp(-from('roll') * 0.7 * headGain, -12, 12),
-    bodyX: move ? clamp((-from('x') / 14) * bodyGain, -1, 1) : 0,
+    bodyX: move ? clamp((stepOf(-from('x'), leaning) / 14) * bodyGain, -1, 1) : 0,
     bodyY: move ? clamp((from('y') / 10) * bodyGain, -1, 1) : 0,
     bodyZ: zoom ? clamp((from('z') / 18) * bodyGain, -1, 1) : 0,
   };

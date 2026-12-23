@@ -39,8 +39,17 @@ test('Tracking leaves small values everywhere, which are not part of a face', ()
   });
 });
 
+test('A raised arm belongs to a face that is made by hand, and not to one from the camera', () => {
+  const pose = { ...neutral, armR: 80, armL: 0.6, lean: -3, shrugL: 0.5, blush: 0.4 };
+  assert.deepEqual(faceOf(pose), { armR: 80, lean: -3, shrugL: 0.5, blush: 0.4 });
+  assert.deepEqual(faceOf(pose, { isTracked: true }), { blush: 0.4 });
+});
+
 test('Putting on a face leaves nothing of the last one', () => {
-  const before = { ...neutral, yaw: 20, blink: 1, happyEye: 1, blush: 1, breath: 0.4, wind: 0.5, bodyX: 0.3 };
+  const before = {
+    ...neutral, yaw: 20, blink: 1, happyEye: 1, blush: 1, breath: 0.4, wind: 0.5, bodyX: 0.3,
+    lean: 4, armR: 80, armL: -5, shrugR: 1, shrugL: 0.5,
+  };
   assert.deepEqual(poseWith(before, crying.values), {
     ...neutral, breath: 0.4, wind: 0.5, brow: 0.9, blink: 0.3, roll: -4,
   });

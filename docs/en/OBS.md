@@ -26,6 +26,7 @@ You are done when you see the small picture and “The character is showing in O
 - **Leave the editor in the background.** The character keeps following you when other windows cover the editor or you switch to another tab. If you close the editor, the character goes on with the idle motion you chose. After OBS restarts, it shows the last character again.
 - **Add expressions and motions.** In the **Live** tab they go on top of the idle motion, the camera or the mouse. **Clear** removes them all. You can also [make your own expressions](./README.md#make-your-own-expressions).
 - **Change the view.** Choose Full, Bust or Face under **Output picture**.
+- **Raise your arms.** Turn on [Body & Arms](./README.md#move-the-body-and-arms-too) in the camera options, and the character in OBS raises its arms too. A source that was added with v0.7 is square and cuts them off. Open its **Properties** in OBS and make it wider, for example 1920 for a height of 1080. On a portrait canvas, choose Full under **Output picture** to keep the hands in the picture.
 - **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a warp handle, or using the timeline in the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
 - **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.
 
@@ -118,6 +119,9 @@ Send `CallVendorRequest` with the message in `event_data`:
 | `open`, `round`, `cheekPuff` | 0 to 1 | Opens the mouth, rounds it, puffs the cheeks |
 | `mouthForm`, `mouthW`, `mouthX` | -1 to 1 | Corners of the mouth up or down, mouth width, mouth to the side |
 | `brow`, `browR`, `browL` | -1 to 1 | Mood of the eyebrows, height of the right one, height of the left one |
+| `lean` | -10 to 10 | Leans the upper body. Positive is toward the right of the picture |
+| `armR`, `armL` | -10 to 90 | Raises the right and the left arm to the side, in degrees. 0 is down and about 70 is level |
+| `shrugR`, `shrugL` | 0 to 1 | Shrugs the right and the left shoulder |
 | `blush`, `breath` | 0 to 1 | Blush, breathing in |
 | `bodyX`, `bodyY`, `bodyZ` | -1 to 1 | Moves the whole character. Positive is toward the right of the picture, up, and closer |
 
@@ -129,7 +133,7 @@ To change the preview in the editor, OBS and the separate window together, send 
 { "eventData": { "mochi": { "type": "expression", "name": "smile" } } }
 ```
 
-This way also accepts `{ "type": "calibrate" }`, which calibrates the camera. Like **Zero** in the editor, it saves the face you make at that moment as your usual one.
+This way also accepts `{ "type": "calibrate" }`, which calibrates the camera. Like **Zero** in the editor, it saves the face you make at that moment as your usual one. With **Body & Arms** on, the way you sit at that moment becomes the resting pose.
 
 ### Command line example
 

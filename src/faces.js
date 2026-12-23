@@ -1,5 +1,5 @@
 import { EXPRESSIONS, EXPR_BASE, NO_EXPRESSION } from './expressions.js';
-import { controls } from './keyframes.js';
+import { controls, upperBody } from './keyframes.js';
 import { clamp } from './motion.js';
 
 // Faces that belong to a character, next to the ones that every character has.
@@ -13,8 +13,9 @@ const ID = /^my-[\da-z]{1,16}$/;
 // Breath and wind go on under a face, so they are no part of it.
 const FACE = controls.filter(([key]) => !['breath', 'wind'].includes(key));
 const HEAD = { yaw: 0, pitch: 0, roll: 0 };
-// Where somebody looks while pressing a button says nothing about the face.
-const LOOKING = [...Object.keys(HEAD), 'gaze', 'gazeY'];
+// Where somebody looks while pressing a button, and with which hand, says nothing
+// about the face.
+const PRESSING = [...Object.keys(HEAD), 'gaze', 'gazeY', ...upperBody];
 // Nobody sees less than this share of a range. The camera is never quite still,
 // so more of it is noise.
 const UNSEEN = 0.01;
@@ -25,7 +26,7 @@ export function faceOf(pose, { isTracked = false } = {}) {
   const values = {};
   for (const [key, min, max] of FACE) {
     const value = Math.round(clamp(pose[key], min, max) * 100) / 100;
-    if (isTracked && LOOKING.includes(key)) continue;
+    if (isTracked && PRESSING.includes(key)) continue;
     if (Math.abs(value) >= (max - min) * least) values[key] = value;
   }
   return values;

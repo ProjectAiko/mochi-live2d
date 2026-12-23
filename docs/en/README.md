@@ -47,8 +47,8 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
-- **Keyframe timeline.** Record the camera or the mouse, or add keys on 24 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
-- **Camera and microphone.** Track your face with a webcam and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
+- **Keyframe timeline.** Record the camera or the mouse, or add keys on 29 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
+- **Camera and microphone.** Track your face, body and arms with a webcam, and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
@@ -125,17 +125,27 @@ The calibration is kept in your current browser and used the next time you turn 
 
 Each eye is tracked on its own, so the character winks when you do. If you do not want that, turn off **Winks** under **Opts**. When you talk, the mouth takes one of five shapes, one for each Japanese vowel (A, I, U, E, O). The camera window shows which one it is.
 
+### Move the body and arms too
+
+1. Open **Opts** in the camera window and tick **Body & Arms**. The first time downloads about 9 MB.
+2. Move back until both of your shoulders are in the picture. To use your arms, keep your hands in the picture as well.
+3. Sit comfortably with your arms down. The character takes this as its resting pose. If you change how you sit, select **Zero** again.
+
+The character leans, shrugs and raises its arms with you. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Each arm is a single piece of artwork, so elbows, wrists and fingers do not move yet.
+
+Blue lines in the camera window show the shoulders and arms it has found. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body & Arms** off. Your face is still tracked.
+
 ### Make your own expressions
 
 1. Set **Motion** to **Manual** and shape the expression with the sliders in the **Pose** tab.
 2. Select **＋ Add** to save it, then type a name.
 3. Press the button of an expression to show it. In the Idle, Mouse and Cam modes it goes on top of the movement, and pressing it again takes it off.
 
-With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running, and your head angle and gaze are left out.
+With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running, and your head angle, gaze, body and arms are left out.
 
 To change an expression, choose it and select **Adjust**, move the sliders, then select **Update**.
 
-Each character can have 50 expressions. They are saved with the character and included in settings JSON files and project backups. An expression made with the sliders includes the head angle. Eyebrows, mouth and gaze that you did not touch keep following the camera.
+Each character can have 50 expressions. They are saved with the character and included in settings JSON files and project backups. An expression made with the sliders includes the head angle and can include the arms. Eyebrows, mouth, gaze and arms that you did not touch keep following the camera.
 
 ### Set hotkeys
 
@@ -145,7 +155,7 @@ The keys are stored in this browser and only work while you use the editor. To s
 
 ## Make a motion
 
-Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 24 tracks include head turns, gaze, eyes, mouth, eyebrows, blush, breathing and the position of the body.
+Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 29 tracks include head turns, gaze, eyes, mouth, eyebrows, lean, arms, blush, breathing and the position of the body.
 
 ### Record with the camera or the mouse
 
@@ -153,7 +163,7 @@ Use the timeline in the **Keys** tab to make a 10-second looping motion. You can
 2. Recording starts after a 3-second countdown and ends by itself after 10 seconds. To stop earlier and keep the take, press Space or click the character. Press Esc to discard it. On a touch screen, **Mouse** follows your finger, so select **Stop** instead.
 3. Select **▶ Play** to check the motion. The take is already made of keys, so you can edit it like any other motion. Undo removes the whole take in one step.
 
-The camera records every track and replaces the keys that were there. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
+The camera records every track and replaces the keys that were there. It records the five tracks for the lean, the arms and the shoulders only if **Body & Arms** is on and both of your shoulders show during the take. Otherwise their keys stay. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
 
 Expressions you select during a take are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
 
@@ -202,7 +212,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
 | Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
-When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. If you never turn it on, it contacts neither.
+When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body & Arms** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
 
 Separating layers with AI happens outside the editor. Your illustration is uploaded to the AI service you choose, so check its terms first.
 

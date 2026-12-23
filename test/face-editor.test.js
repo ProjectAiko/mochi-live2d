@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOST_FACES } from '../src/faces.js';
 import { IDLE_STYLES } from '../src/idle.js';
+import { controls } from '../src/keyframes.js';
 import { ACTIONS, EXPRESSION_NAMES, VIEWS } from '../src/live-protocol.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { TextUrl, createWindow, openEditor } from './open-editor.js';
 
 const STEP = 0.05;
-const [YAW, PITCH, BLINK, HAPPY_EYE, OPEN, BLUSH, BROW, BREATH] = [0, 1, 5, 6, 9, 16, 17, 20];
+// Where the sliders are.
+const [YAW, PITCH, BLINK, HAPPY_EYE, OPEN, BLUSH, BROW, BREATH] = [
+  'yaw', 'pitch', 'blink', 'happyEye', 'open', 'blush', 'brow', 'breath',
+].map((name) => controls.findIndex(([key]) => key === name));
 
 // The editor with everything around the faces of a character. Nothing moves
 // until a test lets time pass.
