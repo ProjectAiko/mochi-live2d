@@ -2,6 +2,20 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.7.1] - 2026-12-23
+
+### 日本語
+- v0.7.0 で、ブラウザが Cookie とサイトデータをブロックしていると、エディターが開かない問題を修正しました。この設定では、追加したキャラクターや編集した内容は、ページを閉じるか再読み込みすると消えます。残すには「プロジェクト保存」を使ってください。
+
+### English
+- Fixed the editor not opening in v0.7.0 when the browser blocks cookies and site data. With that setting, characters you add and edits you make are lost when the page is closed or reloaded. Use Back up project to keep them.
+
+### 繁體中文
+- 修正 v0.7.0 在瀏覽器封鎖 Cookie 和網站資料時，編輯器打不開的問題。這樣設定時，加入的角色和修改的內容在關閉或重新整理頁面後會消失，要保留請用「備份角色專案」。
+
+### 简体中文
+- 修正 v0.7.0 在浏览器阻止 Cookie 和网站数据时，编辑器打不开的问题。这样设置时，添加的角色和修改的内容在关闭或刷新页面后会丢失，要保留请用“备份角色项目”。
+
 ## [0.7.0] - 2026-12-23
 
 ### 日本語
