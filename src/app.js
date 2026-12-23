@@ -520,6 +520,8 @@ async function main() {
         motion = still;
       }
       timelinePose = false;
+      // The mouse leaves the face alone, so half a blink would stay for good.
+      if (value === 'mouse' && ['idle', 'play'].includes(mode)) pose = { ...neutral, ...movedByMouse() };
       pose.wind = value === 'idle' ? 0 : manualWind;
     }
     mode = value;

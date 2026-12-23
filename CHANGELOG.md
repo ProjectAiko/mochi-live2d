@@ -11,6 +11,7 @@
 - 選択中のトラックのキーをまとめて消す「全削除」ボタンを追加しました。
 - キーが多いモーションも滑らかに再生します。
 - 「動作」タブを開いても、カメラやマウスの追従は止まらなくなりました。タイムラインを操作すると止まります。
+- まばたきやデモの途中でマウスモードに切り替えると、目が半分閉じたまま、またはデモの表情のまま戻らない問題を修正しました。
 - タッチ画面では、指でドラッグした方向をキャラクターが向くようになりました。
 
 ### English
@@ -20,6 +21,7 @@
 - Added a Clear button that deletes every key on the selected track.
 - Motions with many keys now play smoothly.
 - Opening the Keys tab no longer ends camera or mouse tracking. It ends when you use the timeline.
+- Fixed the eyes staying half closed, or the face of the demo staying on, after switching to Mouse during a blink or a demo.
 - On a touch screen, the character now follows your finger in mouse mode.
 
 ### 繁體中文
@@ -29,6 +31,7 @@
 - 新增「清空」按鈕，一次刪除所選軌道的所有影格。
 - 影格很多的動作，現在也能順暢播放。
 - 打開「動作」分頁時，不會再中斷鏡頭或滑鼠追蹤；操作時間軸後才會停止。
+- 修正眨眼或展演到一半時切到滑鼠模式，眼睛停在半閉、臉停在展演表情的問題。
 - 在觸控螢幕使用滑鼠模式時，角色會看向手指拖曳的位置。
 
 ### 简体中文
@@ -38,6 +41,7 @@
 - 新增「清空」按钮，一次删除所选轨道的所有关键帧。
 - 关键帧很多的动作，现在也能流畅播放。
 - 打开「动作」标签页时，不会再中断镜头或鼠标追踪；操作时间轴后才会停止。
+- 修正眨眼或展演到一半时切换到鼠标模式，眼睛停在半闭、脸停在展演表情的问题。
 - 在触控屏幕使用鼠标模式时，角色会看向手指拖动的位置。
 
 ## [0.7.0] - 2026-12-23

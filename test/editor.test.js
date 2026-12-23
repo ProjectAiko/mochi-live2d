@@ -1154,6 +1154,33 @@ test('The undo shortcut works from sliders and menus but leaves text fields alon
   }
 });
 
+test('The mouse does not keep half a blink or the face of a demo', async () => {
+  const { elements: e, tick } = await openEditor();
+  e.screen.clientWidth = 0;
+  // The first five turn the head and the eyes, and the last one breathes.
+  const face = () => e.poses.children.slice(5, 20).map((row) => +row.children[1].value);
+  let now = 0;
+  tick(now);
+  for (const [button, isCaught] of [
+    [e.modeIdle, ([blink]) => blink > 0.4 && blink < 0.9],
+    [e.modeAuto, (values) => values.some((value) => value > 0.5)],
+  ]) {
+    button.onclick();
+    for (let i = 0; i < 600 && !isCaught(face()); i++) tick((now += 40));
+    assert.ok(isCaught(face()), 'nothing to leave behind');
+    e.modeMouse.onclick();
+    tick((now += 40));
+    assert.deepEqual(new Set(face()), new Set([0]));
+  }
+  // What was set by hand stays.
+  const happyEye = e.poses.children[6].children[1];
+  happyEye.value = 0.8;
+  happyEye.oninput();
+  e.modeMouse.onclick();
+  tick((now += 40));
+  assert.equal(+happyEye.value, 0.8);
+});
+
 test('Mouse follow returns to the front when the pointer leaves the window', async () => {
   const page = {};
   const { elements: e, root, tick } = await openEditor({ window: listeners(page) });
