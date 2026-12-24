@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.7.1](./README.md) · 2026-12-23
+Latest release [v0.8.0](./README.md) · 2026-12-25
 
 ## v0.4 Character Editor (Completed)
 
@@ -25,7 +25,7 @@ Latest release [v0.7.1](./README.md) · 2026-12-23
 - [x] OBS browser source with a transparent background, and a separate output window for chroma key
 - [x] Hotkeys that work in every program, low-load mode, and WebSocket control
 
-## v0.8 Motion Recording, Expressions & Tracking
+## v0.8 Motion Recording, Expressions & Tracking (Completed)
 
 - [x] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [x] Custom expression combinations, idle variations, and shortcut triggers
