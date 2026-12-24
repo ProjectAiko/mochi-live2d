@@ -11,6 +11,7 @@ import { createPoseLibrary, createWorkers } from './fake-watcher.js';
 import { createWindow, openEditor, sliderValues } from './open-editor.js';
 
 const OPTIONS = 'mochi-cam-opts-v1';
+const WITH_ARMS = { body: true, arms: true };
 const near = (value, wanted, slack, text = '') =>
   assert.ok(Math.abs(value - wanted) <= slack, `${text} ${value} is not near ${wanted}`);
 const LEVEL = { arms: { Left: { upper: 90 } } };
@@ -19,7 +20,8 @@ const HAND_UP = { arms: { Left: { upper: 90, fore: 180 } } };
 const AT_A_DESK = { size: 0.3, aspect: 9 / 16 };
 
 // The editor with a camera that shows somebody down to the hips. `look` shows a
-// pose for some seconds and returns the one of the character.
+// pose for some seconds and returns the one of the character. The model answers
+// at once, or `late` pictures after it was asked.
 async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
   if (options) saved[OPTIONS] = JSON.stringify(options);
   const seen = { face: {}, body: null, ...model },
@@ -36,12 +38,12 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
   // A stage without a size takes no time to draw.
   Object.defineProperty(e.screen, 'clientHeight', { value: 0 });
   let now = 0;
-  async function look(body = {}, { face = {}, seconds = 2 } = {}) {
+  async function look(body = {}, { face = {}, seconds = 2, late = 0 } = {}) {
     seen.face = face;
     seen.body = body && bodySeen({ ...AT_A_DESK, ...body });
     for (let i = 0; i < seconds * 10; i++) {
       tick((now += 100));
-      await browser.settle();
+      if (i % (late + 1) === late) await browser.settle();
     }
     return sliderValues(e);
   }
@@ -50,9 +52,13 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
     await settle();
     await browser.settle();
   }
-  async function choose(isOn) {
-    e.camOptBody.checked = isOn;
-    e.camOptBody.onchange();
+  async function choose({ body, arms }) {
+    for (const [box, isOn] of [[e.camOptBody, body], [e.camOptArms, arms]]) {
+      if (isOn === undefined) continue;
+      assert.ok(!box.disabled);
+      box.checked = isOn;
+      box.onchange();
+    }
     await browser.settle();
   }
   function keyframes() {
@@ -64,19 +70,56 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
 }
 const sizeOf = ({ width, height }) => [width.ideal, height.ideal];
 
-test('The arms follow once somebody asks for it, and the next visit still knows', async () => {
+// How far to the left the lines of the body go over the picture of the camera.
+function leftEnd({ camOverlay: { width, height }, camOverlay }) {
+  const { data } = camOverlay.getContext('2d').getImageData(0, 0, width, height),
+    isLine = (i) => Math.hypot(data[i] - 96, data[i + 1] - 165, data[i + 2] - 250) < 40 && data[i + 3] > 200;
+  return Array.from({ length: width * height }, (_, i) => (isLine(i * 4) ? i % width : width))
+    .reduce((least, x) => Math.min(least, x)) / width;
+}
+
+test('The body follows once somebody asks for it, and the next visit still knows', async () => {
   const first = await openEditorWithBody();
   await first.openCamera();
   first.says('cam.body.off');
-  near((await first.look(LEVEL)).armR, 0, 0.01);
+  near((await first.look({ lean: 5 })).lean, 0, 0.01);
   assert.equal(first.workers.length, 0, 'nothing is loaded that nobody needs');
   assert.equal(first.e.camLegendBody.hidden, true);
-  await first.choose(true);
+  await first.choose({ body: true });
   assert.equal(first.workers.length, 1);
   assert.equal(first.e.camLegendBody.hidden, false);
   await first.look();
   first.says('cam.body.ready');
+  near((await first.look({ lean: 5 })).lean, 5, 0.2);
+  assert.equal(JSON.parse(first.saved[OPTIONS]).body, true);
+
+  const next = await openEditorWithBody({ saved: first.saved });
+  assert.equal(next.e.camOptBody.checked, true);
+  assert.equal(next.workers.length, 0, 'there is no camera yet');
+  await next.openCamera();
+  await next.look();
+  near((await next.look({ lean: 5 })).lean, 5, 0.2);
+  await next.choose({ body: false });
+  near((await next.look({ lean: 5 })).lean, 0, 0.1);
+  assert.equal(next.workers[0].isStopped, true);
+  assert.equal(JSON.parse(next.saved[OPTIONS]).body, false);
+});
+
+test('The arms only follow if somebody asks for them as well, and the next visit still knows', async () => {
+  const first = await openEditorWithBody();
+  assert.deepEqual([first.e.camOptArms.checked, first.e.camOptArms.disabled], [false, true]);
+  await first.openCamera();
+  await first.choose({ body: true });
+  await first.look();
+  const without = await first.look({ lean: 5, ...HAND_UP });
+  near(without.lean, 5, 0.2);
+  assert.deepEqual([without.armR, without.armL, without.elbowR, without.elbowL], [0, 0, 0, 0]);
+  await first.look(LEVEL);
+  near(leftEnd(first.e), 0.35, 0.02, 'the line ends at the shoulder');
+  await first.choose({ arms: true });
+  assert.equal(first.workers.length, 1, 'the same model sees them');
   const pose = await first.look(LEVEL);
+  near(leftEnd(first.e), 0, 0.01, 'the line goes along the arm');
   near(pose.armR, 71, 1);
   near(pose.armL, 0, 1);
   near(pose.elbowR, 0, 1);
@@ -85,25 +128,35 @@ test('The arms follow once somebody asks for it, and the next visit still knows'
   // The forearm of Aiko is painted 35 degrees off the body, and points straight up now.
   near(bent.elbowR, 180 - 35 - 71, 1);
   near(bent.elbowL, 0, 1);
-  assert.equal(JSON.parse(first.saved[OPTIONS]).body, true);
 
   const next = await openEditorWithBody({ saved: first.saved });
-  assert.equal(next.e.camOptBody.checked, true);
-  assert.equal(next.workers.length, 0, 'there is no camera yet');
+  assert.deepEqual([next.e.camOptArms.checked, next.e.camOptArms.disabled], [true, false]);
   await next.openCamera();
   await next.look();
   near((await next.look(HAND_UP)).elbowR, 74, 1);
-  // Without it the arms hang down again.
-  await next.choose(false);
-  const without = await next.look(HAND_UP);
-  near(without.armR, 0, 0.5);
-  near(without.elbowR, 0, 0.5);
-  assert.equal(next.workers[0].isStopped, true);
-  assert.equal(JSON.parse(next.saved[OPTIONS]).body, false);
+  // Without them they hang down again.
+  await next.choose({ arms: false });
+  const [armR, elbowR] = [(await next.look(HAND_UP)).armR, (await next.look(HAND_UP)).elbowR];
+  near(armR, 0, 0.5);
+  near(elbowR, 0, 0.5);
+  assert.deepEqual(['body', 'arms'].map((key) => JSON.parse(next.saved[OPTIONS])[key]), [true, false]);
+});
+
+test('Trying the body once more keeps the choice for the arms', async () => {
+  const { e, saved, look, openCamera, choose } = await openEditorWithBody({ options: WITH_ARMS });
+  await openCamera();
+  await look();
+  await choose({ body: false });
+  assert.deepEqual([e.camOptArms.checked, e.camOptArms.disabled], [true, true]);
+  near((await look(LEVEL)).armR, 0, 0.5);
+  assert.equal(JSON.parse(saved[OPTIONS]).arms, true);
+  await choose({ body: true });
+  await look();
+  near((await look(LEVEL)).armR, 71, 1);
 });
 
 test('A raised forearm points where that of the person does, also if somebody has moved the hand of the character', async () => {
-  const { e, look, openCamera } = await openEditorWithBody({ options: { body: true } });
+  const { e, look, openCamera } = await openEditorWithBody({ options: WITH_ARMS });
   e.part.value = 'handR';
   e.part.onchange();
   const [{ children: [, x] }] = e.offsets.children;
@@ -118,18 +171,18 @@ test('A raised forearm points where that of the person does, also if somebody ha
 });
 
 test('Raised arms get a wide picture, and a camera that cannot give one is still used', async () => {
-  const { e, cameras, choose, look, openCamera } = await openEditorWithBody();
+  const { e, cameras, choose, look, openCamera } = await openEditorWithBody({ options: { arms: true } });
   await openCamera();
   const [camera] = cameras;
   assert.deepEqual(camera.asked.map(sizeOf), [[320, 240]]);
-  await choose(true);
-  await choose(false);
+  await choose({ body: true });
+  await choose({ body: false });
   assert.deepEqual(camera.asked.map(sizeOf), [[320, 240], [1280, 720], [320, 240]]);
   assert.ok(camera.asked.every(({ facingMode }) => facingMode === 'user'));
   camera.applyConstraints = async () => {
     throw new Error('cannot');
   };
-  await choose(true);
+  await choose({ body: true });
   await look();
   near((await look(LEVEL)).armR, 71, 1);
   // The next camera starts with it.
@@ -146,7 +199,7 @@ test('A larger picture does not take the face of somebody who looks at the box f
   const ticking = { turn: 20, lids: { Left: 0.1, Right: 0.1 } },
     { yaw, blink } = await look({}, { face: ticking });
   assert.ok(yaw < -15 && blink > 0.3, `${yaw}, ${blink}`);
-  await choose(true);
+  await choose({ body: true });
   // The same head is on another side of this picture.
   e.camVideo.onresize();
   const next = await look({}, { face: { ...ticking, side: 8 } });
@@ -181,8 +234,8 @@ test('The settings tell what is going on with the body', async () => {
   near((await look({}, { face: { turn: 20 } })).yaw, -23, 3, 'the face goes on');
   // Once more.
   seen.isOffline = false;
-  await choose(false);
-  await choose(true);
+  await choose({ body: false });
+  await choose({ body: true });
   says('cam.body.loading');
   await look(null, { seconds: 1 });
   says('cam.body.hidden');
@@ -193,7 +246,7 @@ test('The settings tell what is going on with the body', async () => {
 });
 
 test('The body goes on while the face cannot be seen', async () => {
-  const { look, openCamera } = await openEditorWithBody({ options: { body: true } });
+  const { look, openCamera } = await openEditorWithBody({ options: WITH_ARMS });
   await openCamera();
   await look();
   const { lean, armR } = await look({ lean: 5, ...LEVEL }, { face: null, seconds: 4 });
@@ -223,7 +276,7 @@ test('A face far away is looked at more closely', async () => {
 test('A take waits for the body, and then has the arms and a lean instead of a step', async () => {
   let finish;
   const model = { loading: new Promise((resolve) => (finish = resolve)) };
-  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true }, model });
+  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: WITH_ARMS, model });
   await openCamera();
   e.recordStart.onclick();
   await look({}, { seconds: 4 });
@@ -255,12 +308,13 @@ function setArm(e, keys, track = 'armR') {
   }
 }
 
-test('A body that nobody sees leaves the arms of a take to the timeline', async () => {
+test('A body that nobody sees is left to the timeline during a take', async () => {
   for (const isOffline of [true, false]) {
-    const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true }, model: { isOffline } });
+    const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: WITH_ARMS, model: { isOffline } });
     setArm(e, [[0, 0], [200, 80]]);
-    const { armR } = keyframes();
-    assert.equal(armR.length, 2);
+    setArm(e, [[0, 6]], 'lean');
+    const { armR, lean } = keyframes();
+    assert.deepEqual([armR.length, lean.length], [2, 1]);
     await openCamera();
     // Up to here the shoulders are in the picture, and then only the face is.
     await look();
@@ -269,12 +323,86 @@ test('A body that nobody sees leaves the arms of a take to the timeline', async 
     const began = +e.seek.value;
     near((await look(null, { seconds: 0.5 })).armR, 40 * (began + 0.5), 5, 'the arm plays along');
     e.recordStart.onclick();
-    assert.deepEqual(keyframes().armR, armR);
+    const take = keyframes();
+    assert.deepEqual([take.armR, take.lean], [armR, lean]);
   }
 });
 
-test('A take of the body has the sign that was chosen, and none that the timeline began with', async () => {
+test('A take of the body without its arms has the lean, and leaves the arms to the timeline', async () => {
   const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true } });
+  setArm(e, [[0, 0], [200, 80]]);
+  setArm(e, [[0, 20]], 'elbowR');
+  setArm(e, [[0, 3]], 'signR');
+  const { armR, elbowR, signR } = keyframes();
+  await openCamera();
+  await look();
+  e.recordStart.onclick();
+  await look({}, { seconds: 4 });
+  const began = +e.seek.value;
+  near((await look({ lean: 5, ...HAND_UP }, { seconds: 0.5 })).armR, 40 * (began + 0.5), 5, 'the arm plays along');
+  await look({ lean: 5, ...HAND_UP }, { seconds: 1 });
+  e.recordStart.onclick();
+  const take = keyframes();
+  assert.deepEqual([take.armR, take.elbowR, take.signR], [armR, elbowR, signR]);
+  near(sampleTracks(take, began + 1.4, neutral).lean, 5, 0.3);
+});
+
+test('Arms that somebody asks for during a take glide there from the timeline', async () => {
+  // They wait for the model, which may take its time.
+  for (const late of [0, 7]) {
+    const { e, look, openCamera, choose, keyframes } = await openEditorWithBody({ options: { body: true } });
+    setArm(e, [[0, 30]]);
+    await openCamera();
+    await look();
+    e.recordStart.onclick();
+    await look(LEVEL, { seconds: 5 });
+    await choose({ arms: true });
+    await look(LEVEL, { seconds: 3, late });
+    e.recordStart.onclick();
+    const take = keyframes(),
+      arms = Array.from({ length: 450 }, (_, i) => sampleTracks(take, i / 100, neutral).armR);
+    near(arms[100], 30, 0.5);
+    near(arms.at(-1), 71, 1.5);
+    assert.ok(Math.min(...arms) > 29, `the arm drops to ${Math.min(...arms)} on its way`);
+    // One picture of this test takes a tenth of a second.
+    const between = arms.filter((arm) => arm > 33 && arm < 68).length / 100;
+    assert.ok(between > 0.18 && between < 1, `${between} seconds`);
+  }
+});
+
+test('Arms that nobody asks for any more hang down in this take, and play along with the next one', async () => {
+  const { e, look, openCamera, choose, keyframes } = await openEditorWithBody({ options: WITH_ARMS });
+  await openCamera();
+  await look();
+  e.recordStart.onclick();
+  await look(LEVEL, { seconds: 5 });
+  await choose({ arms: false });
+  await look(LEVEL, { seconds: 1 });
+  e.recordStart.onclick();
+  const { armR } = keyframes();
+  near(sampleTracks({ armR }, 1, neutral).armR, 71, 1.5);
+  near(sampleTracks({ armR }, 2.7, neutral).armR, 0, 1);
+
+  e.recordStart.onclick();
+  near((await look(LEVEL, { seconds: 1 })).armR, 71, 1.5, 'the timeline begins with it');
+  await look(LEVEL, { seconds: 3 });
+  e.recordStart.onclick();
+  assert.deepEqual(keyframes().armR, armR);
+
+  // The model may still have them when the take begins.
+  await choose({ arms: true });
+  await look(LEVEL);
+  e.recordStart.onclick();
+  await look(LEVEL, { seconds: 2.8 });
+  assert.equal(e.recordNumber.textContent, '1');
+  await choose({ arms: false });
+  await look(LEVEL, { seconds: 2, late: 7 });
+  e.recordStart.onclick();
+  assert.deepEqual(keyframes().armR, armR);
+});
+
+test('A take of the body has the sign that was chosen, and none that the timeline began with', async () => {
+  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: WITH_ARMS });
   setArm(e, [[0, 2], [300, 0]], 'signR');
   const record = async () => {
     e.recordStart.onclick();
@@ -291,26 +419,31 @@ test('A take of the body has the sign that was chosen, and none that the timelin
   assert.deepEqual(await record(), [[0, 4]]);
 });
 
-test('Arms that come into the picture during a take glide there from the timeline', async () => {
-  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true } });
-  setArm(e, [[0, 60]]);
-  await openCamera();
-  await look(null);
-  e.recordStart.onclick();
-  await look(null, { seconds: 5 });
-  await look({}, { seconds: 3 });
-  e.recordStart.onclick();
-  const take = keyframes(),
-    arms = Array.from({ length: 450 }, (_, i) => sampleTracks(take, i / 100, neutral).armR);
-  near(arms[100], 60, 0.5);
-  near(arms.at(-1), 0, 1.5);
-  // One picture of this test takes a tenth of a second.
-  const between = arms.filter((arm) => arm > 3 && arm < 57).length / 100;
-  assert.ok(between > 0.18 && between < 1, `${between} seconds`);
+test('A body that comes into the picture during a take takes over from the timeline without a step', async () => {
+  for (const { options, track, from } of [
+    { options: WITH_ARMS, track: 'armR', from: 60 },
+    { options: { body: true }, track: 'lean', from: 8 },
+  ]) {
+    const { e, look, openCamera, keyframes } = await openEditorWithBody({ options });
+    setArm(e, [[0, from]], track);
+    await openCamera();
+    await look(null);
+    e.recordStart.onclick();
+    await look(null, { seconds: 5 });
+    await look({}, { seconds: 3 });
+    e.recordStart.onclick();
+    const take = keyframes(),
+      values = Array.from({ length: 450 }, (_, i) => sampleTracks(take, i / 100, neutral)[track]);
+    near(values[100], from, from / 100, track);
+    near(values.at(-1), 0, from / 40, track);
+    // One picture of this test takes a tenth of a second.
+    const between = values.filter((value) => value > from * 0.05 && value < from * 0.95).length / 100;
+    assert.ok(between > 0.18 && between < 1, `${between} seconds for ${track}`);
+  }
 });
 
 test('Arms that the camera finds where the timeline has them stay there', async () => {
-  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true } });
+  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: WITH_ARMS });
   setArm(e, [[0, 71]]);
   await openCamera();
   await look(null);
@@ -324,26 +457,31 @@ test('Arms that the camera finds where the timeline has them stay there', async 
 });
 
 test('A model that breaks during a take leaves in there what it saw', async () => {
-  const { e, seen, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true } });
-  setArm(e, [[0, 10], [900, 30]]);
-  await openCamera();
-  await look();
-  e.recordStart.onclick();
-  await look({}, { seconds: 3.5 });
-  await look(LEVEL, { seconds: 1.5 });
-  const raised = +e.seek.value;
-  seen.error = 'context lost';
-  await look(LEVEL, { seconds: 1.5 });
-  const lowered = +e.seek.value;
-  e.recordStart.onclick();
-  const armAt = (seconds) => sampleTracks(keyframes(), seconds, neutral).armR;
-  near(armAt(0.1), 0, 1);
-  near(armAt(raised), 71, 2);
-  near(armAt(lowered), 0, 2, 'an arm that nobody watches hangs down');
+  for (const { options, track, keys, pose, value, slack } of [
+    { options: WITH_ARMS, track: 'armR', keys: [[0, 10], [900, 30]], pose: LEVEL, value: 71, slack: 2 },
+    { options: { body: true }, track: 'lean', keys: [[0, 2], [900, 8]], pose: { lean: 5 }, value: 5, slack: 0.5 },
+  ]) {
+    const { e, seen, look, openCamera, keyframes } = await openEditorWithBody({ options });
+    setArm(e, keys, track);
+    await openCamera();
+    await look();
+    e.recordStart.onclick();
+    await look({}, { seconds: 3.5 });
+    await look(pose, { seconds: 1.5 });
+    const raised = +e.seek.value;
+    seen.error = 'context lost';
+    await look(pose, { seconds: 1.5 });
+    const lowered = +e.seek.value;
+    e.recordStart.onclick();
+    const valueAt = (seconds) => sampleTracks(keyframes(), seconds, neutral)[track];
+    near(valueAt(0.1), 0, slack / 2);
+    near(valueAt(raised), value, slack);
+    near(valueAt(lowered), 0, slack, 'an arm that nobody watches hangs down, and the body is upright');
+  }
 });
 
 test('The mouse finds the arms down and the body upright after the camera had them', async () => {
-  const { e, look, openCamera } = await openEditorWithBody({ options: { body: true } });
+  const { e, look, openCamera } = await openEditorWithBody({ options: WITH_ARMS });
   await openCamera();
   await look();
   const shown = await look({ lean: 5, ...HAND_UP }, { face: { mouth: { gap: 0.2 } } });

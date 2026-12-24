@@ -1,4 +1,4 @@
-import { duration, tracks, untracked, upperBody } from './keyframes.js';
+import { duration, limbs, tracks, untracked, upperBody } from './keyframes.js';
 import { Take, toTracks } from './take.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,25 +7,28 @@ const COUNTDOWN = 3;
 
 const BY_MOUSE = ['yaw', 'pitch', 'roll', 'gaze', 'gazeY', 'breath'];
 const BY_CAMERA = tracks.map(([name]) => name);
-const BY_FACE = BY_CAMERA.filter((name) => !upperBody.includes(name));
+const BY_BODY = BY_CAMERA.filter((name) => ![...limbs, ...untracked].includes(name));
+const BY_FACE = BY_BODY.filter((name) => !upperBody.includes(name));
 
 /**
  * What a source moves. The other tracks play along and keep their keys.
  * @param {'camera' | 'mouse'} source
- * @param {{ hasBody?: boolean, hands?: string[] }} take
- *   whether the camera has seen a body, and what stays as it was chosen by hand
+ * @param {{ hasBody?: boolean, hasArms?: boolean, hands?: string[] }} take
+ *   whether the camera has followed a body and its arms, and what stays as it was chosen by hand
  * @returns {string[]} the names of the tracks
  */
-export function movedBy(source, { hasBody = false, hands = [] } = {}) {
-  if (source === 'camera' && hasBody) return BY_CAMERA;
-  return [...(source === 'mouse' ? BY_MOUSE : BY_FACE), ...hands];
+export function movedBy(source, { hasBody = false, hasArms = false, hands = [] } = {}) {
+  if (source === 'mouse') return [...BY_MOUSE, ...hands];
+  if (hasArms) return BY_CAMERA;
+  return [...(hasBody ? BY_BODY : BY_FACE), ...hands];
 }
 
 // Records what the camera or the mouse does and puts it on the timeline.
 // `prepare` makes room for a take and returns the way back, which gets the names
 // of the tracks that the source has moved. `seesBody` tells whether the camera
-// shows somebody down to the shoulders.
-export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isReady, onChange, report }) {
+// shows somebody down to the shoulders, and `seesArms` whether it follows the arms
+// of that one as well.
+export function createRecorder({ tr, read, save, prepare, seesBody, seesArms, turnOn, isReady, onChange, report }) {
   const button = $('recordStart'),
     sources = [...$('recordSources').children];
   let phase = 'off',
@@ -33,6 +36,7 @@ export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isRe
     goBack = null,
     take = null,
     hasBody = false,
+    hasArms = false,
     seconds = 0,
     left = 0;
 
@@ -66,14 +70,13 @@ export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isRe
 
   function start() {
     goBack = prepare(source);
-    hasBody = false;
     seconds = 0;
     enter('waiting');
     turnOn(source);
   }
 
   // What does not play along. A hand stays as it was chosen, unless the timeline has keys for it.
-  const listMoved = () => movedBy(source, { hasBody, hands: untracked.filter((name) => !read()?.[name]?.length) });
+  const listMoved = () => movedBy(source, { hasBody, hasArms, hands: untracked.filter((name) => !read()?.[name]?.length) });
 
   // Returns whether there is a new take on the timeline.
   function finish(isKept) {
@@ -116,6 +119,10 @@ export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isRe
     get hasBody() {
       return hasBody;
     },
+    // The same goes for the arms.
+    get hasArms() {
+      return hasArms;
+    },
     get moved() {
       return listMoved();
     },
@@ -131,14 +138,15 @@ export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isRe
     },
     // Goes before the pose moves, because the other tracks play along with it.
     advance(dt) {
-      hasBody ||= seesBody();
-      if (phase === 'recording') seconds = Math.min(duration, seconds + dt);
+      // Whatever was in view before the take does not count.
+      const isTaking = phase === 'recording';
+      hasBody = seesBody() || (isTaking && hasBody);
+      hasArms = seesArms() || (isTaking && hasArms);
+      if (isTaking) seconds = Math.min(duration, seconds + dt);
       else if (phase === 'counting') {
         left -= dt;
         if (left > 0) return showCount();
         take = new Take();
-        // Whatever was in view before does not count.
-        hasBody = seesBody();
         enter('recording');
       } else if (phase === 'waiting' && isReady(source)) {
         left = COUNTDOWN;

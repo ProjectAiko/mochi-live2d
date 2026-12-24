@@ -139,7 +139,7 @@ export function createBodyTracker() {
 
   // The left side of the person is on the left of a mirror, where the character
   // has its right side.
-  function move(body, { bodyGain: gain, painted }, seconds) {
+  function move(body, { bodyGain: gain, arms: hasArms = true, painted }, seconds) {
     const see = (of) => (body ? of(body) : null),
       arm = (key, side) => parts[key](body ? armOf(body, side) : HIDDEN, rest['lift' + side], seconds, painted?.[key]),
       [left, right] = [arm('armR', 'Left'), arm('armL', 'Right')],
@@ -149,14 +149,15 @@ export function createBodyTracker() {
     const [[armR, elbowR], [armL, elbowL]] = [limbOf(left, lean), limbOf(right, -lean)];
     leaning = gain ? lean / gain : 0;
     pose = {
-      lean, armR, elbowR, armL, elbowL,
+      lean,
       shrugR: shrug(parts.shrugR, 'Left'),
       shrugL: shrug(parts.shrugL, 'Right'),
+      ...(hasArms && { armR, elbowR, armL, elbowL }),
     };
   }
 
   return {
-    /** What the character does, or null while nobody is there. */
+    /** What the character does, or null while nobody is there. The arms may be missing. */
     get pose() {
       return pose;
     },
@@ -175,8 +176,8 @@ export function createBodyTracker() {
     },
     /**
      * @param {ReturnType<typeof import('./tracking-body.js').measureBody>} body
-     * @param {{ bodyGain: number, painted?: { armR: number, armL: number } }} options in which
-     *   directions the forearms of the character are painted
+     * @param {{ bodyGain: number, arms?: boolean, painted?: { armR: number, armL: number } }} options
+     *   whether the arms follow as well, and in which directions the forearms of the character are painted
      * @param {number} seconds since the picture before
      */
     step(body, options, seconds) {

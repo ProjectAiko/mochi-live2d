@@ -6,12 +6,13 @@
 
 ### 日本語
 - 「動作」タブで、カメラやマウスの動きを記録できるようになりました。「記録」を押すと 3 秒のカウントダウンのあとに始まり、最長 10 秒間の動きがキーフレームになります。そのまま編集でき、元に戻すと記録全体を 1 回で取り消せます。
-- カメラはすべてのトラックを記録します。上体、腕、ひじ、手首、手のサイン、肩は「体と腕」がオンのときに記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。「両目閉じ」のトラックにキーがないときは、自然なまばたきも加わります。記録の前に選んだ手のサインと、記録中に押した表情も一緒に記録されます。
+- カメラはほとんどのトラックを記録します。上体の傾きと肩は「体」がオンのとき、腕、ひじ、手首、手のサインは「腕」もオンのときに記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。「両目閉じ」のトラックにキーがないときは、自然なまばたきも加わります。記録の前に選んだ手のサインと、記録中に押した表情も一緒に記録されます。
 - 表情を自分で作れるようになりました。スライダーで作るか、カメラに向かって表情を作り、「＋」を押すと保存されます。あとから名前の変更、更新、削除ができます。1 キャラクターにつき 50 個まで保存でき、「配信」タブと OBS のホットキーにも表示されます。
 - 待機中の動きに「落ち着き」「元気」「きょろきょろ」「眠そう」を追加しました。タイムラインのモーションも再生できます。OBS のキャラクターも同じように動きます。
 - エディターでもホットキーを使えるようになりました。英字か数字のキーで、表情、動作、出力画面を切り替えられます。
 - カメラが、いつもの表情を覚えるようになりました。「校正」を押し、表情をゆるめて口を閉じたまま約 2 秒待つと、次からはそのまま使えます。保存先はこのブラウザだけで、いつでも消せます。
-- カメラで体と腕も動かせるようになりました。カメラの設定で「体と腕」をオンにすると、キャラクターが上体を傾け、肩をすくめ、腕を上げ下げし、ひじを曲げます。手を振ると、キャラクターも頭の横で手を振ります。離れて座っていても顔を追跡できます。初回は約 9 MB をダウンロードします。手首と指は追跡しません。
+- カメラで体も動かせるようになりました。カメラの設定で「体」をオンにすると、キャラクターがあなたに合わせて上体を傾け、肩をすくめます。離れて座っていても顔を追跡できます。初回は約 9 MB をダウンロードします。
+- 実験的機能として、カメラで腕も動かせます。「腕」もオンにすると、キャラクターがあなたに合わせて腕を上げ下げし、ひじを曲げます。手を振ると、頭の横で手を振ります。まだ安定していないため、急に腕が下がったり上がったりすることがあります。手首と指は追跡しません。
 - 腕を上げると肩とわきが、手を上げるとひじが曲がり、腕は体につながったまま動きます。体に隠れていた腕の部分も描き足し、書き出す PSD に入れました。以前の PSD から作ったキャラクターも同じように曲がりますが、腕の下側に輪郭線は付きません。ひじを曲げて描いた腕は、絵の中のひじの位置で曲がります。手が胸の前にある腕と、長い物を上向きに持った腕は、全体が一緒に回ります。
 - 腕が曲がる位置は自動で決まります。ずれているときは、「レイヤー」タブの「正面で配置」でオレンジの点をドラッグして直せます。
 - 手のサインを出せるようになりました。「姿勢」タブの「手のサイン」で、左右の手をそれぞれ手のひら、握りこぶし、指さし、ピース、サムズアップに切り替えられます。「自動」では、腕の向きに合わせて手のひらと手の甲が入れ替わります。カメラやマウスで動かしている間も押せて、カスタム表情に保存するとホットキーでも出せます。
@@ -43,12 +44,13 @@
 
 ### English
 - You can now record a motion with the camera or the mouse in the Keys tab. Recording starts after a 3-second countdown and turns up to 10 seconds of movement into keyframes. Edit them like any other keys, or undo the whole take in one step.
-- The camera records every track. The lean, the arms, the elbows, the wrists, the hand signs and the shoulders are part of it while Body & Arms is on. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. If the Blink track has no keys, it adds natural blinks. Hand signs you chose before the take and expressions you select during it are recorded too.
+- The camera records most tracks. The lean and the shoulders are part of it while Body is on, and the arms, the elbows, the wrists and the hand signs while Arms is on too. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. If the Blink track has no keys, it adds natural blinks. Hand signs you chose before the take and expressions you select during it are recorded too.
 - You can now make your own expressions. Shape one with the sliders, or make a face at the camera, and press ＋ to save it. You can rename, update or delete it later. Each character can have 50, and they also appear in the Live tab and among the hotkeys for OBS.
 - Added four idle motions: Calm, Lively, Curious and Sleepy. The character can also play the motion from your timeline while idle. The character in OBS moves the same way.
 - The editor now has hotkeys of its own. Switch expressions, motions and the output picture with a letter or a digit.
 - The camera now remembers your usual face. Select Zero, relax your face and keep your mouth closed for about two seconds, and it is ready for your next visit. It stays in your browser, and you can delete it at any time.
-- The camera can now move the body and arms as well. Turn on Body & Arms in the camera options, and the character leans, shrugs, raises its arms and bends its elbows with you. Wave, and it waves next to its head. It also finds your face when you sit further away. The first time downloads about 9 MB. It does not track wrists and fingers.
+- The camera can now move the body as well. Turn on Body in the camera options, and the character leans and shrugs with you. It also finds your face when you sit further away. The first time downloads about 9 MB.
+- The camera can also move the arms, as an experimental feature. Turn on Arms as well, and the character raises its arms and bends its elbows with you. Wave, and it waves next to its head. This is not steady yet, so an arm may suddenly drop or go up. It does not track wrists and fingers.
 - Arms bend at the shoulder and at the elbow, and stay attached to the body. The parts of the arms that the body covered are painted in, and exported PSDs include them. Characters made from an older PSD bend too, but the underside of their arms has no outline. An arm that is painted bent keeps its elbow where it is in the picture. An arm turns in one piece if its hand is in front of the chest or holds something long that points up.
 - The editor finds the elbow of each arm by itself. If an arm bends in the wrong place, open Align layers in the Layer tab and drag the orange dot to its elbow.
 - Characters can now make hand signs. Under Hand Signs in the Pose tab, each hand can show an open palm, a fist, a pointing finger, a peace sign or thumbs up. Auto shows the palm or the back of the hand, depending on where the arm points. The buttons also work while the camera or the mouse moves the character, and a sign that you save as a custom expression can have a hotkey.
@@ -80,12 +82,13 @@
 
 ### 繁體中文
 - 「動作」分頁可以用鏡頭或滑鼠錄製動作了。按「錄製」後倒數 3 秒，最多錄 10 秒，動作會變成關鍵影格，可以接著修改，也可以一次復原整段錄製。
-- 鏡頭會錄下所有軌道，上身、手臂、手肘、手腕、手勢和肩膀要勾選「身體和手臂」才會錄。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留；「雙眼閉眼」軌道沒有影格時，會加上自然的眨眼。錄製前選好的手勢，和錄製時按下的表情，都會一起錄進去。
+- 鏡頭會錄下大部分軌道。上身傾斜和肩膀要勾選「身體」才會錄，手臂、手肘、手腕和手勢還要再勾選「手臂」。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留；「雙眼閉眼」軌道沒有影格時，會加上自然的眨眼。錄製前選好的手勢，和錄製時按下的表情，都會一起錄進去。
 - 可以自己做表情了。用滑桿調好，或對著鏡頭做出表情，再按「＋」就會存起來，之後可以改名、更新或刪除。每個角色最多 50 個，也會出現在「直播」分頁和 OBS 的快捷鍵裡。
 - 新增沉穩、活潑、東張西望、愛睏 4 種待機動作，也可以播放時間軸上的動作。OBS 裡的角色會做同樣的動作。
 - 編輯器裡也能用快捷鍵了。用英文字母或數字鍵切換表情、動作和輸出畫面。
 - 鏡頭會記住你平常的表情了。按「校正」，放鬆表情、閉上嘴巴約兩秒，下次開鏡頭就能直接使用。校正只存在這個瀏覽器，隨時可以刪除。
-- 鏡頭也能帶動身體和手臂了。在鏡頭設定勾選「身體和手臂」，角色會跟著你傾斜、聳肩、抬手、彎手肘。你揮手，角色也會在頭旁邊揮手。坐遠一點也追得到臉。第一次要下載約 9 MB。鏡頭不會追蹤手腕和手指。
+- 鏡頭也能帶動身體了。在鏡頭設定勾選「身體」，角色會跟著你傾斜、聳肩，坐遠一點也追得到臉。第一次要下載約 9 MB。
+- 鏡頭也能帶動手臂，這是實驗功能。再勾選「手臂」，角色會跟著你抬手、彎手肘。你揮手，角色也會在頭旁邊揮手。目前還不太穩定，手有時會突然放下或舉起。鏡頭不會追蹤手腕和手指。
 - 抬手時，肩膀和腋下會跟著彎曲，舉起手時手肘也會彎，手臂和身體連在一起。手臂被身體遮住的部分也補畫了，匯出的 PSD 會包含進去。用舊版 PSD 做的角色也會這樣彎曲，只是手臂下緣沒有描線。原圖手臂有彎的，會在圖上手肘的位置彎；手擺在胸前，或是拿著朝上的長東西，整隻手會一起轉。
 - 手肘的位置會自動找。手臂彎的地方不對時，在「圖層」分頁打開「正面對位」，把橘色圓點拖到手肘上就好。
 - 可以換手勢了。在「姿勢」分頁的「手勢」，左右手可以分別選手掌、握拳、食指、比 YA 或比讚。選「自動」時，會依手臂的方向換成手心或手背。用鏡頭或滑鼠操控時也能按，存成自訂表情後還能設定快捷鍵。
@@ -117,12 +120,13 @@
 
 ### 简体中文
 - “动作”标签页可以用镜头或鼠标录制动作了。点击“录制”后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
-- 镜头会录下所有轨道，上身、手臂、手肘、手腕、手势和肩膀要勾选“身体和手臂”才会录。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留；“双眼闭眼”轨道没有关键帧时，会加上自然的眨眼。录制前选好的手势，和录制时点击的表情，都会一起录进去。
+- 镜头会录下大部分轨道。上身倾斜和肩膀要勾选“身体”才会录，手臂、手肘、手腕和手势还要再勾选“手臂”。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留；“双眼闭眼”轨道没有关键帧时，会加上自然的眨眼。录制前选好的手势，和录制时点击的表情，都会一起录进去。
 - 可以自己做表情了。用滑杆调好，或对着镜头做出表情，再点击“＋”就会保存，之后可以改名、更新或删除。每个角色最多 50 个，也会出现在“直播”标签页和 OBS 的快捷键里。
 - 新增沉稳、活泼、东张西望、犯困 4 种待机动作，也可以播放时间轴上的动作。OBS 里的角色会做同样的动作。
 - 编辑器里也能用快捷键了。用英文字母或数字键切换表情、动作和输出画面。
 - 镜头会记住你平常的表情了。点击“校正”，放松表情、闭上嘴巴约两秒，下次开镜头就能直接使用。校正只存在这个浏览器，随时可以删除。
-- 镜头也能带动身体和手臂了。在镜头设置勾选“身体和手臂”，角色会跟着你倾斜、耸肩、抬手、弯手肘。你挥手，角色也会在头旁边挥手。坐远一点也追得到脸。第一次要下载约 9 MB。镜头不会追踪手腕和手指。
+- 镜头也能带动身体了。在镜头设置勾选“身体”，角色会跟着你倾斜、耸肩，坐远一点也追得到脸。第一次要下载约 9 MB。
+- 镜头也能带动手臂，这是实验功能。再勾选“手臂”，角色会跟着你抬手、弯手肘。你挥手，角色也会在头旁边挥手。目前还不太稳定，手有时会突然放下或举起。镜头不会追踪手腕和手指。
 - 抬手时，肩膀和腋下会跟着弯曲，举起手时手肘也会弯，手臂和身体连在一起。手臂被身体遮住的部分也补画了，导出的 PSD 会包含进去。用旧版 PSD 做的角色也会这样弯曲，只是手臂下缘没有描线。原图手臂有弯的，会在图上手肘的位置弯；手摆在胸前，或是拿着朝上的长东西，整只手会一起转。
 - 手肘的位置会自动查找。手臂弯的地方不对时，在“图层”标签页打开“正面对齐”，把橙色圆点拖到手肘上就好。
 - 可以换手势了。在“姿势”标签页的“手势”，左右手可以分别选手掌、握拳、食指、比耶或点赞。选“自动”时，会根据手臂的方向换成手心或手背。用镜头或鼠标操控时也能点，保存为自定义表情后还能设置快捷键。

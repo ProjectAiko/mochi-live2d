@@ -33,6 +33,14 @@ test('Whoever sits as usual leaves the character at rest', () => {
   }
 });
 
+test('Somebody who only wants the body to follow gets the same lean, and no arms', () => {
+  const doing = { lean: 5, ...arms(90, HANGING) },
+    [both, body] = [true, false].map((hasArms) => openTracker({ options: { bodyGain: 1, arms: hasArms } }).show(doing, 1));
+  assert.ok(both.armR > 60);
+  assert.deepEqual(Object.keys(body).sort(), ['lean', 'shrugL', 'shrugR']);
+  for (const [key, value] of Object.entries(body)) assert.equal(value, both[key], key);
+});
+
 test('Nothing moves before it is known how somebody sits', () => {
   const tracker = createBodyTracker();
   tracker.step(seen({ lean: 5 }), { bodyGain: 1 }, PICTURE);

@@ -49,7 +49,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Hand signs.** Switch each hand between an open palm, a fist, a pointing finger, a peace sign and thumbs up, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
-- **Camera and microphone.** Track your face, body and arms with a webcam, and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
+- **Camera and microphone.** Track your face and body with a webcam, and drive the mouth with your voice. Arm tracking is experimental. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
@@ -130,13 +130,16 @@ Each eye is tracked on its own, so the character winks when you do. If you do no
 
 ### Move the body and arms too
 
-1. Open **Opts** in the camera window and tick **Body & Arms**. The first time downloads about 9 MB.
-2. Move back until both of your shoulders are in the picture. To use your arms, keep your hands in the picture as well.
+1. Open **Opts** in the camera window and tick **Body**. The first time downloads about 9 MB.
+2. Move back until both of your shoulders are in the picture.
 3. Sit comfortably with your arms down. The character takes this as its resting pose. If you change how you sit, select **Zero** again.
+4. To use your arms, tick **Arms** below it as well, and keep your hands in the picture.
 
-The character leans, shrugs, raises its arms and bends its elbows with you. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. The camera does not track wrists and fingers, but the character shows its palm or the back of its hand to suit the arm, and you can [pick a hand sign](#make-a-hand-sign).
+The character leans and shrugs with you. With **Arms** on, it also raises its arms and bends its elbows. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. The camera does not track wrists and fingers, but the character shows its palm or the back of its hand to suit the arm, and you can [pick a hand sign](#make-a-hand-sign).
 
-Blue lines in the camera window show the shoulders and arms it has found. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body & Arms** off. Your face is still tracked.
+**Arms** is experimental. It is not steady yet: an arm may suddenly drop while your hand is up, or go up while your hand is down. In a dark room, or when you sit too close to the camera, the arms are harder to raise.
+
+Blue lines in the camera window show the shoulders and arms that it follows. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body** off. Your face is still tracked.
 
 ### Make a hand sign
 
@@ -178,7 +181,7 @@ Use the timeline in the **Keys** tab to make a 10-second looping motion. You can
 2. Recording starts after a 3-second countdown and ends by itself after 10 seconds. To stop earlier and keep the take, press Space or click the character. Press Esc to discard it. On a touch screen, **Mouse** follows your finger, so select **Stop** instead.
 3. Select **▶ Play** to check the motion. The take is already made of keys, so you can edit it like any other motion. Undo removes the whole take in one step.
 
-The camera records every track and replaces the keys that were there. It records the 11 tracks for the lean, the arms, the elbows, the wrists, the hand signs and the shoulders only if **Body & Arms** is on and both of your shoulders show during the take. Otherwise their keys stay. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
+The camera replaces the keys on every track that it records. It records the 3 tracks for the lean and the shoulders if **Body** is on, and the 8 tracks for the arms, the elbows, the wrists and the hand signs if **Arms** is on too. Both of your shoulders have to show during the take. It always records the other tracks. A track that it does not record keeps its keys. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
 
 Hand signs you chose before the take and expressions you select during it are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
 
@@ -227,7 +230,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
 | Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
-When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body & Arms** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
+When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
 
 Separating layers with AI happens outside the editor. Your illustration is uploaded to the AI service you choose, so check its terms first.
 

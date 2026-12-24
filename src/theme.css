@@ -991,6 +991,22 @@ canvas#screen {
   gap: 4px 6px;
 }
 
+.cam-body-opt label:has(:disabled) {
+  color: var(--mochi-muted);
+  cursor: default;
+}
+
+/* What still has to prove itself. */
+.cam-body-opt small {
+  padding: 0 5px;
+  border: 1px solid var(--mochi-gold-ink);
+  border-radius: 4px;
+  background: var(--mochi-gold-soft);
+  color: var(--mochi-gold-ink);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
 .cam-opt-grid label,
 .cam-body-opt label {
   display: inline-flex;
@@ -1013,6 +1029,15 @@ canvas#screen {
   color: var(--mochi-muted);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* The arms need the body, so they stand below it. */
+.cam-body-opt p + label {
+  margin: 6px 0 0 17px;
+}
+
+.cam-body-opt p + label + p {
+  margin-left: 34px;
 }
 
 .cam-opt-slider {

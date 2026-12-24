@@ -129,7 +129,7 @@ export function createBodyCamera(makeCanvas, browser = globalThis) {
     /**
      * @param {HTMLVideoElement} video
      * @param {number} now in milliseconds
-     * @param {{ bodyGain: number, painted?: { armR: number, armL: number } }} given for the tracker
+     * @param {{ bodyGain: number, arms?: boolean, painted?: { armR: number, armL: number } }} given for the tracker
      * @returns {'hidden' | 'failed' | null} what somebody should know, once
      */
     watch(video, now, given) {

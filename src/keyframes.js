@@ -21,6 +21,8 @@ export const upperBody = TORSO.map(([name]) => name);
 export const picked = ['signR', 'signL'];
 /** The camera sees where an arm is, but what its hand does is chosen by hand. */
 export const untracked = ['wristR', 'wristL', ...picked];
+/** The camera only moves these when it is asked for the arms as well. */
+export const limbs = ['armR', 'armL', 'elbowR', 'elbowL'];
 export const controls = [
   ['yaw', -30, 30],
   ['pitch', -30, 30],

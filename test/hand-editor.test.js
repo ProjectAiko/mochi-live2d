@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DICT, LANGS } from '../src/i18n.js';
-import { SIGNS } from '../src/hands.js';
+import { SIGNS, isOptional } from '../src/hands.js';
 import { partLabel } from '../src/part-labels.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
@@ -229,6 +229,25 @@ test('Signs that a character does not have cannot be picked, and the page says s
   await load({ ...settings, layers: hidden(SIGNS.flatMap((name) => [name, name + 'Back'])) });
   assert.deepEqual(enabled('L'), Array(6).fill(false));
   assert.equal(e.signHint.textContent, DICT.ja['hand.none']);
+});
+
+test('The status counts the layers that the list has, also for a character with fewer of them', async () => {
+  const { e, downloads } = await openHands(),
+    counts = () => {
+      e.partSearch.oninput();
+      e.modeIdle.onclick();
+      return [e.partsCount, e.status].map(({ textContent }) => +textContent.match(/(\d+)\D*$/)[1]);
+    };
+  e.partsList.replaceChildren = (...rows) => { e.partsList.children = rows; };
+  const [all, inStatus] = counts();
+  assert.equal(inStatus, all);
+  e.backupProject.onclick();
+  const backup = JSON.parse(await downloads.pop().text()),
+    text = JSON.stringify({ ...backup, name: 'Older', parts: backup.parts.filter(({ id }) => !isOptional(id)) });
+  await e.projectFile.onchange({ target: { files: [Object.assign(new Blob([text]), { name: 'Older.mochi.json' })] } });
+  const [fewer, now] = counts();
+  assert.ok(fewer < all, `${fewer} of ${all}`);
+  assert.equal(now, fewer);
 });
 
 test('A sign can still be taken back after its pictures are gone', async () => {

@@ -207,10 +207,11 @@ export function drawOffline(ctx, seen, pose, tr, aspect) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number, visibility: number }[]} points
  * @param {number} aspect the height of the picture by its width
+ * @param {boolean} hasArms whether the character follows the arms as well
  */
-export function drawBody(ctx, points, aspect) {
+export function drawBody(ctx, points, aspect, hasArms = true) {
   const place = mirrorOn(ctx.canvas, aspect);
-  for (const joints of [SHOULDERS, ...ARMS]) {
+  for (const joints of [SHOULDERS, ...(hasArms ? ARMS : [])]) {
     const hidden = joints.findIndex((id) => points[id].visibility < LEAST),
       seen = (hidden < 0 ? joints : joints.slice(0, hidden)).map((id) => place(points[id]));
     drawLine(ctx, seen, BODY, 2.4, false);

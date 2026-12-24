@@ -375,6 +375,8 @@ async function main() {
     },
     prepare: prepareTake,
     seesBody: () => !!bodyCam.pose,
+    // Not before the model has found them.
+    seesArms: () => camOpts.arms && bodyCam.pose?.armR !== undefined,
     turnOn: (source) => (source === 'camera' ? startCamera() : changeMode(source)),
     isReady: (source) =>
       mode === source && (source !== 'camera' || (isCalibrated() && bodyCam.state !== 'loading')),
@@ -555,7 +557,6 @@ async function main() {
     }
     return list;
   }
-  const groupedParts = buildGroupedParts();
 
   function updateModeStatus() {
     $('play').textContent = mode === 'play' && !aligning ? tr('dock.pause') : tr('dock.play');
@@ -578,7 +579,7 @@ async function main() {
         camera: tr('status.camera'),
       }[mode] +
       ' · ' +
-      groupedParts.length +
+      buildGroupedParts().length +
       tr('status.parts');
   }
 
@@ -890,6 +891,7 @@ async function main() {
     wink: true,
     idle: true,
     body: false,
+    arms: false,
     smooth: 1,
     headGain: 1,
     bodyGain: 1,
@@ -1150,7 +1152,7 @@ async function main() {
     const ctx = $('camOverlay')?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    if (bodyCam.points) drawBody(ctx, bodyCam.points, shapeOf(video));
+    if (bodyCam.points) drawBody(ctx, bodyCam.points, shapeOf(video), camOpts.arms);
     mark?.(ctx);
   }
 
@@ -1164,6 +1166,7 @@ async function main() {
   // Follows the body as well, or only the face again.
   async function changeBody(isWanted) {
     camOpts.body = isWanted;
+    $('camOptArms').disabled = !isWanted;
     saveCamOpts();
     if (!isWanted) bodyCam.stop();
     else if (camStream) bodyCam.start();
@@ -1201,6 +1204,13 @@ async function main() {
   syncProfile();
   $('camOptBody').checked = !!camOpts.body;
   $('camOptBody').onchange = () => changeBody($('camOptBody').checked);
+  // The same model finds the arms.
+  $('camOptArms').checked = !!camOpts.arms;
+  $('camOptArms').disabled = !camOpts.body;
+  $('camOptArms').onchange = () => {
+    camOpts.arms = $('camOptArms').checked;
+    saveCamOpts();
+  };
   showBody();
   // Whoever has just ticked the box above looks at it, and not into the camera.
   $('camVideo').onresize = () => {
@@ -3265,12 +3275,12 @@ async function main() {
     if (aligning && !live?.isActive) return false;
     if (!aligning) skipped += elapsed;
     const realDt = Math.min(elapsed, 0.1),
-      { hasBody } = recorder;
+      { hasBody, hasArms } = recorder;
     recorder.advance(realDt);
     if (recorder.isBusy) {
       t = recorder.seconds;
       // The arms of the timeline and those of the camera take turns.
-      if (recorder.hasBody !== hasBody) cut();
+      if (recorder.hasBody !== hasBody || recorder.hasArms !== hasArms) cut();
     }
     const hasMoved = movePose(now, realDt);
     const base = needsBlinks() ? withBlinks() : pose;

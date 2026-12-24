@@ -113,9 +113,9 @@ test('The marks stay on a picture that leaves bars at its sides', () => {
 const BLUE = [96, 165, 250];
 
 test('The arms of the body are marked where they are in the mirror, as far as they can be seen', () => {
-  const show = (body) => {
+  const show = (body, hasArms) => {
     const canvas = createCanvas(320, 240);
-    drawBody(canvas.getContext('2d'), bodySeen({ size: 0.2, y: 0.9, ...body }), 0.75);
+    drawBody(canvas.getContext('2d'), bodySeen({ size: 0.2, y: 0.9, ...body }), 0.75, hasArms);
     const { data } = canvas.getContext('2d').getImageData(0, 0, 320, 240);
     // How many dots of the line there are from one side to the other.
     return (x0, x1) => {
@@ -136,4 +136,7 @@ test('The arms of the body are marked where they are in the mirror, as far as th
   assert.equal(hidden(40, 75), 0, 'a hand that nobody sees');
   assert.ok(hidden(85, 110) > 20);
   assert.equal(show({ arms: { Left: { upper: 90 } }, unseen: ['Left elbow', 'Left wrist'] })(40, 110), 0);
+  const without = show({ arms: { Left: { upper: 90 } } }, false);
+  assert.equal(without(40, 110), 0, 'an arm that nobody asked for');
+  assert.ok(without(130, 190) > 50, 'the shoulders without it');
 });
