@@ -35,27 +35,11 @@ test('It is known where the head is and how large somebody is in the picture', (
   near(there.headY, (0.9 * 9) / 16 - 0.1 * (1.25 + 0.62), 0.01);
 });
 
-test('A bent arm is as high as its hand, but never lower than its elbow', () => {
+test('A raised hand is not a raised arm, and an arm beyond upright counts on', () => {
   const lift = (upper, fore) => measured({ arms: { Left: { upper, fore } } }).liftLeft;
-  // Waving, with the elbow at the side and the hand next to the head.
-  const waving = lift(35, 175);
-  assert.ok(waving > 90 && waving < 130, `waving is ${waving}`);
-  near(lift(90, 180), 130, 5, 'a hand above a level elbow');
-  // Hands on the hips, folded in front of the body, and at the chin.
+  near(lift(35, 175), 35, 1e-6, 'waving, with the elbow at the side');
   near(lift(50, -40), 50, 1e-6, 'on the hip');
-  near(lift(20, -90), 20, 1e-6, 'in front of the body');
-  near(lift(25, -160), 25, 12, 'at the chin');
-  near(lift(HANGING, HANGING), HANGING, 1e-6, 'hanging');
-  // Over the head an arm goes on counting instead of falling to the other side.
   near(lift(185, 185), 185, 1e-6, 'beyond upright');
-});
-
-test('An arm that waves in front of the neck does not swing between up and down', () => {
-  const lifts = [];
-  for (let fore = 150; fore <= 215; fore += 2)
-    lifts.push(measured({ arms: { Right: { upper: 40, fore } } }).liftRight);
-  const steps = lifts.slice(1).map((lift, i) => Math.abs(lift - lifts[i]));
-  assert.ok(Math.max(...steps) < 8, `a step of ${Math.max(...steps)} degrees`);
 });
 
 test('It is known whether a hand is up next to the head', () => {
@@ -68,10 +52,10 @@ test('It is known whether a hand is up next to the head', () => {
 test('Joints that cannot be seen are left out', () => {
   const without = (...unseen) => measured({ arms: { Left: { upper: 80 } }, unseen });
   near(without('Left wrist').liftLeft, 80, 1e-6, 'without a hand');
-  // The elbow is outside of the picture, and the hand comes back into it.
-  near(without('Left elbow').liftLeft, 80, 3, 'without an elbow');
+  // Below the picture an elbow hangs at the side.
+  near(without('Left elbow').liftLeft, HANGING, 1e-6, 'without an elbow');
   const none = without('Left wrist', 'Left elbow');
-  assert.deepEqual([none.liftLeft, none.handLeft], [null, 0]);
+  assert.deepEqual([none.liftLeft, none.bendLeft, none.trustLeft, none.handLeft], [null, null, 0, null]);
   near(none.liftRight, HANGING, 1e-6, 'the other arm');
   // Most people sit at a desk.
   const seated = measured({ lean: 5, hasHips: false });

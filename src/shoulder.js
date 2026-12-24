@@ -1,7 +1,6 @@
-import { createArmpit } from './armpit.js';
-import { createPainter, grid } from './mesh.js';
+import { grid } from './mesh.js';
 import { clamp, mix, ramp } from './motion.js';
-import { layerMatrix, point, rad } from './skeleton.js';
+import { point, rad } from './skeleton.js';
 
 // The torso was cut off along the arms, so an arm that only turned would tear away from it. As in Live2D, the skin around the
 // joint is glued to the torso on one side and to the sleeve on the other, and bends in between.
@@ -21,21 +20,17 @@ const CLOSE = 16;
 // Skin that is glued to the torso is held at most this many pixels above the joint, as the torso moves with the neck further up.
 const COLLAR = 40;
 // The skin around the joint of an arm that hangs down is closer to it than this. If anything further away stays behind when the
-// arm turns, it is the hand of an arm that waves, for example, or that is stretched out. Such an arm turns in one piece.
+// arm turns, it is the hand of an arm that waves, for example, or that is stretched out. The shoulder lets go of such an arm.
 const SHOULDER = [120, 160];
-// To find that out, an arm is looked at every few pixels, wherever its alpha is at least this high. A small share of these places
-// may be anywhere, as there is often some dirt around a part that was cut out of a picture.
-const SAMPLE = 6;
-const VISIBLE = 16;
+// A small share of the places of an arm may be anywhere, as there is often some dirt around a part that was cut out of a picture.
 const DIRT = 0.01;
 // The two pieces of an arm overlap by so many rows, or their edges would show when the picture is made smaller or larger.
 const OVERLAP = 12;
-// The sine of the angle at which a raised arm begins to uncover the armpit, and of the one at which it has done so.
-const UNCOVERED = [0.03, 0.08];
-// The size of the cells of a mesh, and how many of them it may have along a side.
+// The size of the cells of a mesh, and how many of them it may have along a side. Those of stiff rows may be higher, but long
+// slivers would take much longer to draw without a graphics card.
 const STEP = 5;
+const STIFF_STEP = 15;
 const MOST_CELLS = 48;
-const PAD = 2;
 
 // Goes from 0 to 1 at an even pace, with a soft start and a soft end.
 const SOFT = 0.35;
@@ -62,35 +57,33 @@ function bendAt([jx, jy], side, [x, y]) {
   };
 }
 
-// The first and the last column of a row that has something in it.
-function inkOf({ data, width }, row) {
-  const isClear = (i) => !data[(row * width + i) * 4 + 3];
-  let first = 0,
-    last = width;
-  while (first < width && isClear(first)) first++;
-  if (first === width) return null;
-  while (isClear(last - 1)) last--;
-  return [first, last];
+// How every place of a picture follows the arm once the settings of its layer have put it somewhere. Any part of the picture may
+// be at the joint there.
+const createBend = (placed, joint, side) => (x, y) => {
+  const place = point(placed, x, y);
+  return { place, ...bendAt(joint, side, place) };
+};
+
+/**
+ * How much a shoulder holds on to an arm, from 0 to 1. It lets go of one that has anything far away that would stay behind when
+ * the arm turns, apart from dirt. A place counts in full if it misses a quarter of the turn or more, and less if it misses less.
+ * If nothing at all would stay behind, no part of the arm is at the shoulder.
+ * @param {ReturnType<import('./arm-picture.js').readPicture>} picture
+ * @param {number[]} placed where the settings of its layer put that picture
+ */
+export function holdOf({ left, top, ink, samples }, placed, joint, side) {
+  const bendOf = createBend(placed, joint, side),
+    staysBehind = (row, v) => !!row && row.some((u) => bendOf(left + u, top + v).share < 1);
+  if (!ink.some(staysBehind)) return 0;
+  const reaches = Float64Array.from(samples, (sample) => {
+    const { place: [x, y], share } = bendOf(...sample);
+    return Math.hypot(x - joint[0], y - joint[1]) * Math.min(1, 4 * (1 - share));
+  });
+  return 1 - ramp(reaches.sort().at(-1 - Math.floor(DIRT * reaches.length)) ?? Infinity, ...SHOULDER);
 }
 
-function samplesOf({ data, width, height }) {
-  const samples = [];
-  for (let y = 0; y < height; y += SAMPLE)
-    for (let x = 0; x < width; x += SAMPLE) if (data[(y * width + x) * 4 + 3] >= VISIBLE) samples.push([x, y]);
-  return samples;
-}
-
-function readPicture(part, texture, makeCanvas) {
-  const sheet = makeCanvas(part.width + 2 * PAD, part.height + 2 * PAD),
-    ctx = sheet.getContext('2d');
-  ctx.drawImage(texture, PAD, PAD);
-  const source = ctx.getImageData(0, 0, sheet.width, sheet.height),
-    ink = Array.from({ length: source.height }, (_, row) => inkOf(source, row));
-  return { left: part.x - PAD, top: part.y - PAD, source, ink, samples: samplesOf(source) };
-}
-
-function lines(from, to) {
-  const count = clamp(Math.ceil((to - from) / STEP), 1, MOST_CELLS);
+function lines(from, to, step = STEP) {
+  const count = clamp(Math.ceil((to - from) / step), 1, MOST_CELLS);
   return Array.from({ length: count + 1 }, (_, i) => from + (i * (to - from)) / count);
 }
 
@@ -111,51 +104,105 @@ function cut({ width, height, data }, seam, opacity) {
   return { upper: { width, height: end, data: upper }, lower: { width, height: end - seam, data: lower } };
 }
 
-// How far away from the joint anything is that stays behind when the arm turns, apart from dirt. A place counts in full if it
-// misses a quarter of the turn or more, and less if it misses less. Without anything to see, there is no shoulder either.
-function reachOf(places, [jx, jy]) {
-  const reach = ({ place: [x, y], share }) => Math.hypot(x - jx, y - jy) * Math.min(1, 4 * (1 - share)),
-    reaches = Float64Array.from(places, reach);
-  return reaches.sort().at(-1 - Math.floor(DIRT * reaches.length)) ?? Infinity;
-}
-
-// Prepares an arm for the place where the settings of its layer put it. Any part of the picture may be at the joint there.
-function layOut({ left, top, source, ink, samples }, placed, [jx, jy], side, opacity) {
-  const bendOf = (x, y) => {
-    const place = point(placed, x, y);
-    return { place, ...bendAt([jx, jy], side, place) };
-  };
-  const rows = ink.map((row, v) => (row ?? []).map((u) => bendOf(left + u, top + v))),
-    held = 1 - ramp(reachOf(samples.map(([u, v]) => bendOf(left + u, top + v)), [jx, jy]), ...SHOULDER);
-  let seam = held ? rows.length : 0;
-  while (seam > 0 && rows[seam - 1].every(({ share }) => share === 1)) seam--;
-  if (!seam) return { seam };
-  const { upper, lower } = cut(source, seam, opacity),
-    columns = ink.slice(0, upper.height).flatMap((row) => row ?? []),
-    xs = lines(left + Math.min(...columns) - 1, left + Math.max(...columns) + 1),
-    mesh = grid({ xs, ys: [...lines(top + 1, top + seam), top + upper.height] }),
-    // Where the stiff part lies below the seam, the empty corners of its cells have to be stiff as well.
-    end = ink.slice(seam).some(Boolean) ? top + seam : Infinity;
-  const skin = mesh.uv.map(([u, v]) => {
+// How the corners of a mesh follow the arm. holdAt tells how much the shoulder holds on to a row, and shareAt how much of the
+// turn of the forearm a place takes part in.
+function skinOf({ uv }, bendOf, [jx, jy], side, holdAt, shareAt = () => 0) {
+  return uv.map(([u, v]) => {
     const { place, share, swell } = bendOf(u, v),
       [x, y] = place,
-      bends = v < end ? held : 0,
+      held = holdAt(v),
       // the nearest place of the torso that holds on to the arm
       glued = [side < 0 ? Math.max(x, jx) : Math.min(x, jx), Math.max(y, jy - COLLAR)];
-    return { place, glued, share: 1 - (1 - share) * bends, swell: swell * bends };
+    return { place, glued, share: 1 - (1 - share) * held, swell: swell * held, fore: shareAt(u, v) };
   });
-  return { seam, upper, lower, mesh, skin };
 }
 
-// How an arm is turned against the chest.
-function turnOf(arm, chest, side) {
+const spanOf = (ink) => {
+  const columns = ink.flatMap((row) => row ?? []);
+  return [Math.min(...columns) - 1, Math.max(...columns) + 1];
+};
+
+/**
+ * Prepares an arm that is straight. The skin around its shoulder bends, and all rows below the seam move in one piece.
+ * @returns nothing if there is no such skin
+ */
+export function layOutArm({ left, top, source, ink }, held, placed, joint, side, opacity) {
+  const bendOf = createBend(placed, joint, side),
+    isStiff = (v) => (ink[v] ?? []).every((u) => bendOf(left + u, top + v).share === 1);
+  let seam = held ? ink.length : 0;
+  while (seam > 0 && isStiff(seam - 1)) seam--;
+  if (!seam) return null;
+  const { upper, lower } = cut(source, seam, opacity),
+    [from, to] = spanOf(ink.slice(0, upper.height)),
+    mesh = grid({ xs: lines(left + from, left + to), ys: [...lines(top + 1, top + seam), top + upper.height] }),
+    // Where the stiff part lies below the seam, the empty corners of its cells have to be stiff as well.
+    end = ink.slice(seam).some(Boolean) ? top + seam : Infinity;
+  return { seam, upper, lower, mesh, skin: skinOf(mesh, bendOf, joint, side, (v) => (v < end ? held : 0)) };
+}
+
+// The rows of a mesh between two others. They are close to each other wherever the arm bends.
+function rowsBetween(first, last, isStiff) {
+  const rows = [first];
+  for (let from = first, to; from < last; from = to) {
+    to = from + 1;
+    while (to < last && isStiff(to) === isStiff(from)) to++;
+    rows.push(...lines(from, to, isStiff(from) ? STIFF_STEP : STEP).slice(1));
+  }
+  return rows;
+}
+
+// The part of a mesh that has something to show. An arm stands off, so there is much space around it.
+function withInk({ uv, triangles }, ink, [left, top]) {
+  const isInked = (corners) => {
+    const [us, vs] = [0, 1].map((n) => corners.map((i) => uv[i][n])),
+      // A soft edge reaches a little further than its pixels.
+      [from, to] = [Math.min(...us) - left - 1, Math.max(...us) - left + 1];
+    return ink
+      .slice(Math.max(0, Math.floor(Math.min(...vs) - top) - 1), Math.ceil(Math.max(...vs) - top) + 1)
+      .some((row) => row && row[0] < to && row[1] > from);
+  };
+  const inked = triangles.filter(isInked),
+    used = [...new Set(inked.flat())].sort((a, b) => a - b),
+    place = new Map(used.map((i, n) => [i, n]));
+  return { uv: used.map((i) => uv[i]), triangles: inked.map((corners) => corners.map((i) => place.get(i))) };
+}
+
+/**
+ * Prepares the upper arm of an arm that bends, from the shoulder to the skin that opens at the elbow. In between, it is stiff.
+ * @param {(x: number, y: number) => number} shareAt how much of the turn of the forearm a place takes part in
+ * @returns nothing if there is no upper arm in the picture
+ */
+export function layOutUpperArm({ left, top, ink }, held, placed, joint, side, shareAt) {
+  const last = ink.findLastIndex(Boolean) + 1;
+  if (!last) return null;
+  const bendOf = createBend(placed, joint, side),
+    stiff = ink.map((row, v) => !!row && row.every((u) => bendOf(left + u, top + v).share === 1 && !shareAt(left + u, top + v))),
+    [from, to] = spanOf(ink),
+    ys = rowsBetween(1, last + 1, (v) => !!stiff[v]).map((v) => top + v),
+    mesh = withInk(grid({ xs: lines(left + from, left + to), ys }), ink, [left, top]);
+  return { mesh, skin: skinOf(mesh, bendOf, joint, side, () => held, shareAt) };
+}
+
+/** How an arm is turned against the chest. */
+export function turnOf(arm, chest, side) {
   const lean = Math.atan2(chest[1], chest[0]),
     turn = Math.atan2(arm[1], arm[0]) - lean;
   // The arms get a little narrower when the body turns.
   return { lean, turn, width: Math.hypot(arm[0], arm[1]), raised: Math.max(0, Math.sin(-side * turn)) };
 }
 
-function bendPiece({ mesh, skin }, joint, arm, { lean, turn, width, raised }, onTorso) {
+// Where a place goes when it turns about another one.
+function turnAbout([cx, cy], [x, y], degrees) {
+  const cos = Math.cos(degrees * rad),
+    sin = Math.sin(degrees * rad);
+  return [cx + cos * (x - cx) - sin * (y - cy), cy + sin * (x - cx) + cos * (y - cy)];
+}
+
+/**
+ * Moves the mesh of an arm with its bone and with the torso.
+ * @param {{ at: [number, number], degrees: number }} [elbow] where on the stage its forearm turns, and how far
+ */
+export function bendSkin({ mesh, skin }, joint, arm, { lean, turn, width, raised }, onTorso, elbow) {
   const [u, v] = point(arm, ...joint);
   // Where a place would be if all of the arm took part in the turn as much as it does.
   const turned = ([x, y], share, grown = 1) => {
@@ -165,7 +212,8 @@ function bendPiece({ mesh, skin }, joint, arm, { lean, turn, width, raised }, on
       down = (y - joint[1]) * grown;
     return [u + cos * across - sin * down, v + sin * across + cos * down];
   };
-  const vertices = skin.map(({ place, glued, share, swell }) => {
+  const vertices = skin.map(({ place: rest, glued, share, swell, fore }) => {
+    const place = fore ? turnAbout(elbow.at, rest, fore * elbow.degrees) : rest;
     if (share === 1) return point(arm, ...place);
     const own = turned(place, share, 1 + swell * raised),
       still = turned(glued, 0),
@@ -174,62 +222,4 @@ function bendPiece({ mesh, skin }, joint, arm, { lean, turn, width, raised }, on
     return [0, 1].map((n) => own[n] + (1 - share) * (torso[n] - still[n]));
   });
   return { ...mesh, vertices };
-}
-
-/**
- * Creates the painters of both arms. Each of them draws its arm and returns the mesh around the shoulder, if there is one.
- * @param {object} doc
- * @param {Record<string, CanvasImageSource>} textures
- * @param {(width: number, height: number) => HTMLCanvasElement} makeCanvas
- * @param {{ width: number, height: number, data: Uint8ClampedArray }} torso the picture of the torso
- */
-export function createArms({ parts, pivots, armpits }, textures, makeCanvas, torso) {
-  const partOf = (id) => parts.find((part) => part.id === id);
-  const create = (id, side) => {
-    const part = partOf(id),
-      joint = pivots[id],
-      picture = readPicture(part, textures[id], makeCanvas),
-      armpit = createArmpit(armpits[id], side, partOf('body'), torso, makeCanvas),
-      paint = createPainter(makeCanvas);
-    const stiff = makeCanvas(part.width, part.height);
-    const cutStiff = ({ seam, lower }) => {
-      const g = stiff.getContext('2d'),
-        strip = g.createImageData(lower.width, lower.height);
-      strip.data.set(lower.data);
-      g.clearRect(0, 0, part.width, part.height);
-      g.drawImage(textures[id], 0, 0);
-      g.clearRect(0, 0, part.width, seam - PAD);
-      g.putImageData(strip, -PAD, seam - PAD);
-    };
-    let last = {};
-    const layOutOnce = (placed, opacity) => {
-      const settings = `${opacity} ${placed}`;
-      if (last.settings === settings) return last;
-      last = { settings, ...layOut(picture, placed, joint, side, opacity) };
-      if (last.seam) cutStiff(last);
-      return last;
-    };
-    // onTorso and onBody tell where a place of the torso is, without and with the settings of its layer. drawStiff draws a
-    // picture in place of the arm, moved by nothing but its bone.
-    return (c, { bones, layers, onTorso, onBody, drawStiff }) => {
-      const patch = layers[id],
-        opacity = patch?.opacity ?? 1;
-      if (patch?.visible === false || opacity <= 0) return null;
-      const piece = layOutOnce(layerMatrix(part, patch), opacity);
-      if (!piece.seam) {
-        drawStiff(textures[id]);
-        return null;
-      }
-      const turn = turnOf(bones[id], bones.chest, side),
-        mesh = bendPiece(piece, joint, bones[id], turn, onTorso);
-      armpit?.(c, layers.body, opacity * ramp(turn.raised, ...UNCOVERED), onBody);
-      drawStiff(stiff);
-      c.save();
-      c.globalAlpha *= opacity;
-      paint(c, mesh, piece.upper, picture.left, picture.top);
-      c.restore();
-      return mesh;
-    };
-  };
-  return { armR: create('armR', -1), armL: create('armL', 1) };
 }

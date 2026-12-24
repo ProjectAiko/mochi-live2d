@@ -28,7 +28,7 @@ const arms = (Left, Right = Left) => ({ arms: { Left: { upper: Left }, Right: { 
 test('Whoever sits as usual leaves the character at rest', () => {
   for (const rest of [{}, { lean: 4 }, arms(30, 18), { size: 0.1, hasHips: false }, { nod: 0.05 }]) {
     const pose = openTracker({ rest }).show(rest);
-    assert.deepEqual(Object.keys(pose).sort(), ['armL', 'armR', 'lean', 'shrugL', 'shrugR']);
+    assert.deepEqual(Object.keys(pose).sort(), ['armL', 'armR', 'elbowL', 'elbowR', 'lean', 'shrugL', 'shrugR']);
     for (const [key, value] of Object.entries(pose)) near(value, 0, 1e-6, `${JSON.stringify(rest)} ${key}`);
   }
 });
@@ -89,6 +89,27 @@ test('A level arm is level, and it is on the same side as in a mirror', () => {
   assert.equal(show(arms(-60)).armL, -10);
 });
 
+test('A raised hand bends the elbow, on the same side as in a mirror', () => {
+  const { show } = openTracker();
+  const goal = show({ arms: { Left: { upper: 90, fore: 180 } } }, 0.5);
+  near(goal.armR, 71, 1e-6);
+  near(goal.elbowR, 90, 1e-6);
+  near(goal.elbowL, 0, 1e-6);
+  const hips = show({ arms: { Right: { upper: 50, fore: -40 } } }, 0.8);
+  assert.equal(hips.elbowL, -60, 'no further than the picture allows');
+  near(hips.elbowR, 0, 1e-6);
+});
+
+test('What the shoulder of the character cannot do is left to its elbow', () => {
+  const { show } = openTracker();
+  // Straight up. The arm of the character ends below that, so the forearm goes on.
+  const { armR, elbowR } = show(arms(170, HANGING));
+  near(armR + elbowR, ((170 - HANGING) * 71) / 78, 1e-6);
+  near(show(arms(90, HANGING)).elbowR, 0, 1e-6, 'a level arm is straight');
+  // An arm that crosses the body cannot be shown at all.
+  near(show(arms(-60)).elbowR, 0, 1e-6);
+});
+
 test('An elbow that usually rests on the desk still gets the arm up', () => {
   const { show } = openTracker({ rest: arms(35, HANGING) });
   near(show(arms(90)).armR, 71, 1e-6);
@@ -108,6 +129,7 @@ test('A lean goes to the same side as in a mirror, and the arms hang down as bef
   near(tracker.leaning, 6, 1e-6);
   near(show({ lean: 6, ...arms(90) }).armR, 71 - 6, 1e-6, 'a level arm stays level');
   near(show({ lean: 6, ...arms(90) }).armL, 71 + 6, 1e-6);
+  near(show({ lean: 6, ...arms(90) }).elbowR, 0, 1e-6, 'and straight');
   pose = show({ lean: -25 });
   assert.equal(pose.lean, -10);
   near(tracker.leaning, -10, 1e-6, 'only the part that the character shows');
@@ -172,24 +194,6 @@ test('Somebody can still lean with an arm up', () => {
   near(openTracker().show({ lean: 7, ...arms(90, HANGING) }).lean, 7, 1e-6);
 });
 
-test('While a hand is next to the head the arm sinks slowly, so that waving does not flap', () => {
-  const wave = (fore) => ({ arms: { Left: { upper: 40, fore } } });
-  const low = openTracker().show(wave(225)).armR;
-  const { show } = openTracker();
-  const up = show(wave(170)).armR;
-  assert.ok(up - low > 30, `${up} and ${low}`);
-  // A quarter of a second in front of the neck, as in every wave.
-  assert.ok(up - show(wave(225), 0.25).armR < (up - low) * 0.35);
-  near(show(wave(225), 4).armR, low, 1, 'it gets there in the end');
-  // Taking the hand down is quick, and so is raising it.
-  show(wave(170));
-  near(show({}).armR, 0, 1e-6);
-  near(show(wave(170)).armR, up, 1e-6);
-  // A straight arm goes down as it is.
-  show(arms(110));
-  near(show(arms(90)).armR, 71, 1e-6);
-});
-
 test('An arm that leaves the picture waits for a moment and then comes down', () => {
   const { show } = openTracker();
   const hidden = { unseen: ['Left elbow', 'Left wrist'] };
@@ -200,6 +204,27 @@ test('An arm that leaves the picture waits for a moment and then comes down', ()
   assert.ok(heights.every((height, i) => !i || height <= heights[i - 1]));
   assert.ok(heights.at(-1) < 12, `still at ${heights.at(-1)}`);
   near(show({ ...arms(90), ...hidden }).armL, 71, 1e-6, 'the other arm');
+});
+
+test('A new camera does not start with the hand that was up in the last one', () => {
+  const { tracker, show } = openTracker();
+  const waving = { arms: { Left: { upper: 35, fore: 175 } } };
+  assert.ok(show(waving, 0.5).elbowR > 100);
+  tracker.restart();
+  near(show({}, 1).elbowR, 0, 1e-6);
+});
+
+test('Nobody comes back with a raised hand, however slow the computer is', () => {
+  const { tracker, options } = openTracker(),
+    look = (body) => {
+      tracker.step(seen(body), options, 2);
+      return tracker.pose;
+    };
+  const waving = { arms: { Left: { upper: 35, fore: 175 } } };
+  for (let i = 0; i < 3; i++) look(waving);
+  assert.ok(tracker.pose.elbowR > 100);
+  assert.equal(look(null), null);
+  near(look({ arms: { Left: { upper: 15, fore: 220 } } }).elbowR, 0, 1e-6);
 });
 
 test('Without a body the pose waits, fades and then belongs to somebody else', () => {

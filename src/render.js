@@ -6,20 +6,15 @@ import { constrainLocks } from './hair-contact.js';
 import { longHair } from './long-hair.js';
 import { createSurfaces } from './surfaces.js';
 import { createLayerBatch } from './layer-batch.js';
+import { around, drawPicture } from './layer-picture.js';
 import { hairSurface, featureSurface } from './head-shape.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
-import { createArms } from './shoulder.js';
+import { createArms } from './arms.js';
 import { defaults, layerMatrix, point, poseBones, skinTorso } from './skeleton.js';
 import { grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
 const rad = Math.PI / 180;
-export function around(c, [x, y], angle, sx = 1, sy = 1) {
-  c.translate(x, y);
-  c.rotate(angle);
-  c.scale(sx, sy);
-  c.translate(-x, -y);
-}
 // Compositing is shared by the desktop browser and the headless render tests.
 export function createRenderer(doc, textures, makeCanvas) {
   const index = Object.fromEntries(doc.parts.map((p) => [p.id, p])),
@@ -28,24 +23,15 @@ export function createRenderer(doc, textures, makeCanvas) {
     m = scratch.getContext('2d');
   const buffers = new Map();
   const surface = createSurfaces(index, textures, makeCanvas);
-  function draw(c, id, layers, alpha = 1, texture = textures[id]) {
+  function draw(c, id, layers, alpha = 1) {
     const part = index[id],
       patch = layers[id];
     if (!part || patch?.visible === false || alpha <= 0) return;
     const opacity = patch?.opacity ?? 1;
     if (opacity <= 0) return;
-    const x = part.x + (patch?.x || 0);
-    const y = part.y + (patch?.y || 0);
-    const scale = patch?.scale ?? 1;
-    const rotation = patch?.rotation ?? 0;
     c.save();
     c.globalAlpha *= alpha * opacity;
-    if (scale !== 1 || rotation !== 0) {
-      const px = x + part.width * (patch?.pivotX ?? 0.5);
-      const py = y + part.height * (patch?.pivotY ?? 0.5);
-      around(c, [px, py], rotation * rad, scale, scale);
-    }
-    c.drawImage(texture, x, y);
+    drawPicture(c, textures[id], part, patch);
     c.restore();
   }
   function clipped(c, mask, inside, layers, moveX = 0, moveY = 0, lid = 1) {
@@ -111,18 +97,9 @@ export function createRenderer(doc, textures, makeCanvas) {
         height,
       );
     }
-    const x = q.x + (patch?.x || 0);
-    const y = q.y + (patch?.y || 0);
-    const scale = patch?.scale ?? 1;
-    const rotation = patch?.rotation ?? 0;
     c.save();
     c.globalAlpha *= opacity;
-    if (scale !== 1 || rotation !== 0) {
-      const px = x + q.width * (patch?.pivotX ?? 0.5);
-      const py = y + q.height * (patch?.pivotY ?? 0.5);
-      around(c, [px, py], rotation * rad, scale, scale);
-    }
-    c.drawImage(tile, x - pad, y);
+    drawPicture(c, tile, q, patch, q.x - pad);
     c.restore();
   }
   const topology = Object.fromEntries(
@@ -156,6 +133,12 @@ export function createRenderer(doc, textures, makeCanvas) {
     }
   }
   const arms = createArms(doc, textures, makeCanvas, skinSources.body);
+  // An arm has two bones that meet at its elbow. Where that is depends on its picture.
+  const skeletonOf = (layers) => doc.skeleton.flatMap((bone) => {
+    if (!arms[bone.id]) return [bone];
+    const { elbow, hand } = arms[bone.id].jointsOf(layers[bone.id]);
+    return [{ ...bone, tip: elbow }, { id: bone.id.replace('arm', 'fore'), start: elbow, tip: hand }];
+  });
   const faceLayers = [index.face, index.blush];
   let faceSheet, fc;
   function paintFace(layers, p, rig) {
@@ -370,7 +353,7 @@ export function createRenderer(doc, textures, makeCanvas) {
       },
     );
   }
-  return function render(
+  function render(
     target,
     p,
     motion,
@@ -385,7 +368,14 @@ export function createRenderer(doc, textures, makeCanvas) {
     const c = batch ?? target;
     p = { ...p, jawLift: rig.jawLift ?? 1 };
     const matrices = poseBones(doc, p, motion, rig),
-      meshes = {};
+      meshes = {},
+      armPoses = {};
+    for (const side of ['R', 'L']) {
+      const id = 'arm' + side;
+      armPoses[id] = arms[id].pose(matrices, p['elbow' + side] ?? 0, layers[id]);
+      matrices[id] = armPoses[id].arm;
+      matrices['fore' + side] = armPoses[id].fore;
+    }
     // Visibility is persisted in settings and shared by preview and PNG export.
     const visible = doc.parts.filter((part) => layers[part.id]?.visible !== false);
     // A paired eye selection still needs one unmasked texture per eye.
@@ -444,8 +434,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     const body = bendTorso('body', layers.body);
     const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(doc.meshes.body, vertices));
     const drawArm = (id) => {
-      const drawStiff = (picture) => bone(id, () => draw(c, id, layers, 1, picture));
-      const mesh = arms[id](c, { bones: matrices, layers, onTorso, onBody, drawStiff });
+      const mesh = arms[id].draw(c, armPoses[id], { chest: matrices.chest, layers, onTorso, onBody });
       if (mesh) meshes[id] = mesh;
     };
     // The bone rotates around the crown. Only the free tip bends further.
@@ -590,12 +579,15 @@ export function createRenderer(doc, textures, makeCanvas) {
     for (const stage of stages) stage.fn();
     batch?.flush();
     if (debug.mesh || debug.bones || debug.warp)
-      guides(target, doc, matrices, meshes, debug, warps, p);
+      guides(target, skeletonOf(layers), matrices, meshes, debug, warps, p);
     if (contacts || debug.physicsGroup)
       drawPhysics(target, { contacts, group: debug.physicsGroup, pixelRatio: debug.pixelRatio, index, layers,
         matrices, p, rig, turn, motion, hair, warpOf, pivots: A });
     return { matrices, meshes };
-  };
+  }
+  /** Where the joints of an arm are as long as it rests: they belong to its picture, and go wherever its layer is put. */
+  render.jointsOf = (id, layers) => arms[id].jointsOf(layers[id]);
+  return render;
 }
 
 const meshGroups = {
@@ -605,7 +597,7 @@ const meshGroups = {
   eyes: ['eyeR', 'eyeL'],
   expression: ['nose', 'mouth'],
 };
-function guides(c, doc, bones, meshes, debug, warps, p) {
+function guides(c, skeleton, bones, meshes, debug, warps, p) {
   c.save();
   const scale = Math.hypot(c.getTransform().a, c.getTransform().b) || 1;
   if (debug.mesh) {
@@ -634,7 +626,7 @@ function guides(c, doc, bones, meshes, debug, warps, p) {
     }
   }
   if (debug.bones) {
-    for (const { id, start, tip } of doc.skeleton) {
+    for (const { id, start, tip } of skeleton) {
       const a = point(bones[id], ...start),
         b = point(bones[id], ...tip);
       const angle = Math.atan2(b[1] - a[1], b[0] - a[0]),

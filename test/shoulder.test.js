@@ -1,37 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createCanvas } from '@napi-rs/canvas';
+import {
+  apart, bodyAndArms, createStage, doc, partOf, render, showing, shown, sides, still, textures, withArms,
+} from './arm-stage.js';
 import { area } from '../src/mesh.js';
-import { Dynamics, neutral } from '../src/motion.js';
+import { neutral } from '../src/motion.js';
 import { createRenderer } from '../src/render.js';
 import { defaults, layerMatrix, point } from '../src/skeleton.js';
 
-const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
-const still = new Dynamics().positions();
-const textures = Object.fromEntries(
-  await Promise.all(doc.parts.map(async (p) => [p.id, await loadImage(p.url)])),
-);
-const partOf = (id) => doc.parts.find((p) => p.id === id);
-const render = createRenderer(doc, textures, createCanvas);
-
-// The surroundings of both shoulders, with nothing but the arms and the torso.
+// The surroundings of both shoulders.
 const LEFT = 540, TOP = 480, WIDE = 680, HIGH = 340;
-const c = createCanvas(WIDE, HIGH).getContext('2d');
-c.translate(-LEFT, -TOP);
-function showing(ids, patches = {}) {
-  return Object.fromEntries(
-    doc.parts.map(({ id }) => [id, { x: 0, y: 0, visible: ids.includes(id), ...patches[id] }]),
-  );
-}
-const bodyAndArms = ['armR', 'armL', 'body'];
-function frame(pose, layers = showing(bodyAndArms), { draw = render, motion = still, rig = defaults } = {}) {
-  c.clearRect(LEFT, TOP, WIDE, HIGH);
-  const result = draw(c, { ...neutral, ...pose }, motion, layers, rig);
-  const { data } = c.getImageData(0, 0, WIDE, HIGH);
-  const start = (x, y) => ((y - TOP) * WIDE + x - LEFT) * 4;
-  return { ...result, at: (x, y) => data.subarray(start(x, y), start(x, y) + 4), data };
-}
+const frame = createStage([LEFT, TOP, WIDE, HIGH]);
 
 // deepEqual would try to print all of the numbers.
 function assertSame(picture, wanted, text) {
@@ -44,10 +24,9 @@ function difference(picture, other) {
   return picture.reduce((most, _, i) => Math.max(most, Math.abs(seen(picture, i) - seen(other, i))), 0);
 }
 
-// Seen from an arm, side is the direction in which it is raised.
 const arms = [
-  { id: 'armR', side: -1, shrug: 'shrugR', cut: 741 },
-  { id: 'armL', side: 1, shrug: 'shrugL', cut: 1004 },
+  { id: 'armR', side: sides.armR, shrug: 'shrugR', cut: 741 },
+  { id: 'armL', side: sides.armL, shrug: 'shrugL', cut: 1004 },
 ];
 const angles = [-10, 0, 10, 25, 45, 71, 90];
 const stances = (arm) => [
@@ -62,20 +41,6 @@ const stances = (arm) => [
 function* poses(arm) {
   for (const stance of stances(arm)) for (const angle of angles) yield { ...stance, [arm.id]: angle };
 }
-
-// Where a deformed mesh shows a place of its picture.
-function shown({ uv, vertices, triangles }, x, y) {
-  for (const [i, j, k] of triangles) {
-    const all = area(uv[i], uv[j], uv[k]),
-      a = area([x, y], uv[j], uv[k]) / all,
-      b = area(uv[i], [x, y], uv[k]) / all,
-      rest = 1 - a - b;
-    if (Math.min(a, b, rest) < -1e-9) continue;
-    return [0, 1].map((n) => a * vertices[i][n] + b * vertices[j][n] + rest * vertices[k][n]);
-  }
-  return assert.fail(`The mesh has nothing at ${x}, ${y}`);
-}
-const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // How much the triangles of an arm grow that have some of its picture in them. One that folds over would leave a hole.
 const pictures = Object.fromEntries(arms.map(({ id }) => {
@@ -96,6 +61,17 @@ function isInked(id, corners) {
   for (let row = top; row < bottom; row++)
     for (let column = left; column < right; column++) if (data[(row * width + column) * 4 + 3] > 8) return true;
   return false;
+}
+// Where a mesh has something of the picture to show, every few pixels.
+function inkedPlaces(id, { uv }) {
+  const { x, y } = partOf(id),
+    { width, data } = pictures[id],
+    rows = Math.floor(Math.max(...uv.map((place) => place[1])) - y),
+    places = [];
+  for (let row = 0; row < rows; row += 3)
+    for (let column = 0; column < width; column += 3)
+      if (data[(row * width + column) * 4 + 3] > 8) places.push([x + column + 0.5, y + row + 0.5]);
+  return places;
 }
 const known = new WeakMap();
 function growth(id, { uv, vertices, triangles }, scale = 1) {
@@ -353,26 +329,6 @@ test('An arm whose layer was moved away from the shoulder turns in one piece', (
     }
 });
 
-// An imported character may hold its arms in another way, and there may be dirt around them.
-function withArms(line, addDirt = () => {}) {
-  const [x, y, width, height] = [300, 420, 1140, 520],
-    pictures = { ...textures };
-  for (const { id, side } of arms) {
-    const sheet = createCanvas(width, height),
-      g = sheet.getContext('2d');
-    Object.assign(g, { strokeStyle: '#c66', lineWidth: 50, lineCap: 'round', lineJoin: 'round' });
-    g.translate(-x, -y);
-    g.beginPath();
-    // from the joint outwards
-    for (const [outwards, down] of line) g.lineTo(doc.pivots[id][0] + side * outwards, doc.pivots[id][1] + down);
-    g.stroke();
-    addDirt(g, [x, y, width, height]);
-    pictures[id] = sheet;
-  }
-  const parts = doc.parts.map((part) => (pictures[part.id] === textures[part.id] ? part : { ...part, x, y, width, height }));
-  return { x, y, pictures, draw: createRenderer({ ...doc, parts }, pictures, createCanvas) };
-}
-
 test('An arm that does not hang down turns in one piece', () => {
   const others = {
     'a waving arm': [[-10, 5], [85, 175], [135, 40], [125, -120]],
@@ -433,26 +389,30 @@ test('An arm lets go of the torso bit by bit while its layer is moved away', () 
     AWAY = 180;
   for (const { id } of arms) {
     // the skin on top of the shoulder
-    const place = [doc.pivots[id][0], 570];
-    let last;
-    for (let d = 0; d <= AWAY; d += STEP) {
-      const { matrices, meshes } = frame({ [id]: 90 }, showing([id], { [id]: { x: 0, y: -d } })),
-        here = meshes[id] ? shown(meshes[id], ...place) : point(matrices[id], place[0], place[1] - d);
-      if (last) assert.ok(apart(here, last) < 8 * STEP, `${id} jumps by ${apart(here, last)} at ${d}`);
-      last = here;
+    const place = [doc.pivots[id][0], 582];
+    for (const way of [-1, 1]) {
+      const name = `${id} moved ${way < 0 ? 'up' : 'down'}`,
+        raisedBy = (d) => frame({ [id]: 90 }, showing([id], { [id]: { x: 0, y: way * d } }));
+      let last;
+      for (let d = 0; d <= AWAY; d += STEP) {
+        const { matrices, meshes } = raisedBy(d),
+          here = meshes[id] ? shown(meshes[id], ...place) : point(matrices[id], place[0], place[1] + way * d);
+        if (last) assert.ok(apart(here, last) < 8 * STEP, `${name} jumps by ${apart(here, last)} at ${d}`);
+        last = here;
+      }
+      // Just before it lets go, all of it is already where it will be afterwards.
+      let [held, free] = [0, AWAY];
+      assert.ok(raisedBy(held).meshes[id] && !raisedBy(free).meshes[id], name);
+      while (free - held > 0.01) {
+        const middle = (held + free) / 2;
+        if (raisedBy(middle).meshes[id]) held = middle;
+        else free = middle;
+      }
+      const { matrices, meshes } = raisedBy(held),
+        gaps = inkedPlaces(id, meshes[id]).map(([x, y]) =>
+          apart(shown(meshes[id], x, y), point(matrices[id], x, y + way * held)));
+      assert.ok(Math.max(...gaps) < 0.1, `${name} jumps by ${Math.max(...gaps)} at ${held}`);
     }
-    // Just before it lets go, all of it is already where it will be afterwards.
-    const raisedBy = (d) => frame({ [id]: 90 }, showing([id], { [id]: { x: 0, y: -d } }));
-    let [held, free] = [0, AWAY];
-    assert.ok(raisedBy(held).meshes[id] && !raisedBy(free).meshes[id], id);
-    while (free - held > 0.01) {
-      const middle = (held + free) / 2;
-      if (raisedBy(middle).meshes[id]) held = middle;
-      else free = middle;
-    }
-    const { matrices, meshes } = raisedBy(held),
-      gaps = meshes[id].uv.map(([x, y], i) => apart(meshes[id].vertices[i], point(matrices[id], x, y - held)));
-    assert.ok(Math.max(...gaps) < 0.5, `${id} jumps by ${Math.max(...gaps)} at ${held}`);
   }
 });
 
@@ -534,13 +494,23 @@ test('The line at the armpit appears only when the arm is raised', () => {
 test('Without an arm at the shoulder, there is no line at the armpit either', () => {
   const pose = { armR: 71, armL: 71 },
     torso = frame({}, showing(['body'])).data.slice(),
-    away = { armR: { x: 140, y: 0 }, armL: { x: -140, y: 0 } };
+    away = { armR: { x: 140, y: 0 }, armL: { x: -140, y: 0 } },
+    below = { armR: { x: 0, y: 130 }, armL: { x: 0, y: 130 } };
   for (const alpha of [0, 0.03]) {
     const draw = withUnseenArms((g, original) => original(), alpha),
       most = difference(frame(pose, undefined, { draw }).data, torso);
     assert.ok(most <= 10, `${most} with nothing but an alpha of ${alpha}`);
   }
   assertSame(frame(pose, showing(bodyAndArms, away), { draw: unseen }).data, torso, 'moved away');
+  // Below the joint, the arm turns as a whole. Its dot comes out from behind the torso, but nowhere near the armpit.
+  const bare = frame({}, showing(['body'])),
+    moved = frame(pose, showing(bodyAndArms, below), { draw: unseen });
+  for (const { id } of arms)
+    for (const [x, y] of doc.armpits[id])
+      for (let off = -6; off <= 6; off++) {
+        const place = [Math.round(x) + off, Math.round(y)];
+        assert.deepEqual([...moved.at(...place)], [...bare.at(...place)], `${id} moved down shows a line at ${place}`);
+      }
 });
 
 test('The line at the armpit goes wherever the settings of the torso put it, and fades with it', () => {

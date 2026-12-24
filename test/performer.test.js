@@ -73,15 +73,20 @@ test('What a face of the character leaves out goes on following the tracking', (
 });
 
 const upperBodyOf = (pose) => Object.fromEntries(upperBody.map((key) => [key, pose[key]]));
-const waving = { ...tracked, lean: -2, armR: 10, armL: 30, shrugR: 0.2, shrugL: 0.1 };
+const waving = { ...tracked, lean: -2, armR: 10, armL: 30, elbowR: 40, elbowL: 100, shrugR: 0.2, shrugL: 0.1 };
 
-test('A face can raise an arm, and leaves the body to the camera otherwise', () => {
+test('A face can raise an arm, straight or bent, and leaves the body to the camera otherwise', () => {
   const values = { armR: 80, lean: 4, shrugL: 0.6 };
   const performer = new Performer({ own: () => [{ id: 'my-wave', name: 'Wave', values }] });
   performer.expression('smile');
   assert.deepEqual(upperBodyOf(settle(performer, waving)), upperBodyOf(waving));
   performer.expression('Wave');
-  assert.deepEqual(upperBodyOf(settle(performer, waving)), { lean: 2, armR: 80, armL: 30, shrugR: 0.2, shrugL: 0.6 });
+  assert.deepEqual(upperBodyOf(settle(performer, waving)), {
+    lean: 2, armR: 80, armL: 30, elbowR: 0, elbowL: 100, shrugR: 0.2, shrugL: 0.6,
+  });
+  const bent = new Performer({ own: () => [{ id: 'my-bent', name: 'Bent', values: { elbowL: 90 } }] });
+  bent.expression('Bent');
+  assert.deepEqual(upperBodyOf(settle(bent, waving)), { ...upperBodyOf(waving), armL: 0, elbowL: 90 });
 });
 
 test('A face answers to its id and to its name', () => {
@@ -265,9 +270,13 @@ test('Arms go on following the camera during an action, unless the timeline move
   const performer = new Performer();
   performer.action('sway');
   for (const pose of play(performer, waving, 3)) assert.deepEqual(upperBodyOf(pose), upperBodyOf(waving));
+  // An arm without keys for its elbow was meant to be straight.
   performer.tracks = { armR: [[0, 0], [100, 60]] };
   performer.action('timeline', { loop: true });
-  assert.deepEqual(upperBodyOf(play(performer, waving, 2).at(-1)), { ...upperBodyOf(waving), armR: 60 });
+  assert.deepEqual(upperBodyOf(play(performer, waving, 2).at(-1)), { ...upperBodyOf(waving), armR: 60, elbowR: 0 });
+  performer.tracks = { elbowL: [[0, 0], [100, 80]] };
+  performer.action('timeline', { loop: true });
+  assert.deepEqual(upperBodyOf(play(performer, waving, 2).at(-1)), { ...upperBodyOf(waving), armL: 0, elbowL: 80 });
 });
 
 test('Outside values win, stay in range and are released on time', () => {

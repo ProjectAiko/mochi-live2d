@@ -4,6 +4,8 @@ const TORSO = [
   ['lean', -10, 10],
   ['armR', -10, 90],
   ['armL', -10, 90],
+  ['elbowR', -60, 130],
+  ['elbowL', -60, 130],
   ['shrugR', 0, 1],
   ['shrugL', 0, 1],
 ];

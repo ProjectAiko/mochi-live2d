@@ -14,9 +14,11 @@ import {
   dragOffset,
   inverseTransformPoint,
   moveLayerOrder,
+  offsetOf,
   placement,
   resolveLayerOrder,
   transformPoint,
+  withoutOffset,
 } from '../src/layer-stage.js';
 import { readSettings } from '../src/motion.js';
 import { exportPsdBuffer } from '../src/psd.js';
@@ -325,4 +327,57 @@ test('Settings, project backup, and undo/redo preserve new layer properties and 
     format: 'mochi-project/1', id: 'demo', groups: {},
     layers: {}, layerOrder: ['a', 'a', 'b'],
   })));
+});
+
+// A canvas with an arm and something that has no elbow.
+const armDoc = {
+  id: 'demo',
+  groups: {},
+  w: 300,
+  h: 400,
+  parts: ['armR', 'back'].map((id) => ({
+    id, x: 20, y: 30, width: 100, height: 200, url: createCanvas(100, 200).toDataURL(),
+  })),
+};
+
+test('The other settings of a layer leave the elbow alone that somebody has chosen for an arm', () => {
+  const layers = { armR: compactLayer({ elbow: [70.4, 129.6] }) };
+  assert.deepEqual(layers.armR, { x: 0, y: 0, visible: true, elbow: [70, 130] });
+  const settings = offsetOf(layers, 'armR');
+  assert.deepEqual(compactLayer({ ...settings, scale: 1.5 }).elbow, [70, 130]);
+  assert.deepEqual(compactLayer(dragOffset(settings, 9, 0, {}, false)).elbow, [70, 130]);
+  // The program looks for the elbow itself if nobody has chosen one.
+  assert.equal(offsetOf({}, 'armR').elbow, null);
+  assert.deepEqual(compactLayer({ ...settings, elbow: null }), { x: 0, y: 0, visible: true });
+});
+
+test('An elbow is saved with its arm, and a file with a broken one is refused', () => {
+  const read = (elbow, id = 'armR') =>
+    readSettings(armDoc, JSON.stringify({
+      format: 'mochi-project/1', id: 'demo', groups: {}, layers: { [id]: { x: 0, y: 0, visible: true, elbow } },
+    })).layers[id];
+  assert.deepEqual(read([70, 130]).elbow, [70, 130]);
+  for (const corner of [[0, 0], [300, 400]]) assert.deepEqual(read(corner).elbow, corner);
+  assert.deepEqual(read(undefined), { x: 0, y: 0, visible: true });
+  assert.deepEqual(read([70, 130], 'back'), { x: 0, y: 0, visible: true }, 'only arms have one');
+  const broken = [null, 5, 'x', {}, [], [70], [70, 130, 1], ['70', 130], [null, 130], [-1, 130], [70, -1], [301, 130], [70, 401]];
+  for (const elbow of broken) assert.throws(() => read(elbow), /error\.layer/, JSON.stringify(elbow));
+
+  const state = initialEdits(armDoc),
+    history = new EditHistory(state);
+  state.layers.armR = compactLayer({ x: 4, elbow: [70, 130] });
+  history.record(state);
+  const { layers } = readProject(armDoc, JSON.stringify(projectFile(armDoc, 'Test', state))).state;
+  assert.deepEqual(layers, { armR: { x: 4, y: 0, visible: true, elbow: [70, 130] } });
+  assert.deepEqual(history.move(-1).layers, {});
+  assert.deepEqual(history.move(1).layers, layers);
+});
+
+test('The elbow goes along when the offset of its layer becomes a part of the picture', () => {
+  const settle = (patch) => withoutOffset(compactLayer(patch), armDoc);
+  assert.deepEqual(settle({ x: 12, y: -8, scale: 1.2 }), { x: 0, y: 0, visible: true, scale: 1.2 });
+  assert.deepEqual(settle({ x: 12, y: -8, elbow: [70, 130] }), { x: 0, y: 0, visible: true, elbow: [82, 122] });
+  // It has to stay on the canvas, or the settings could not be read again.
+  assert.deepEqual(settle({ x: 150, y: -150, elbow: [280, 100] }).elbow, [300, 0]);
+  assert.deepEqual(settle({ x: -150, y: 150, elbow: [100, 390] }).elbow, [0, 400]);
 });

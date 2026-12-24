@@ -30,6 +30,10 @@ test('Deferred tiles and ordinary layers keep their order, transforms and opacit
     ctx.scale(0.5, 0.5);
     ctx.drawImage(tile, 0, 0);
     ctx.restore();
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(tile, 0, 0, 8, 8, 1, 37, 8, 8);
+    ctx.restore();
   }
   paint.fillStyle = 'red';
   paint.fillRect(0, 0, 8, 8);

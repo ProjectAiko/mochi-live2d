@@ -59,8 +59,46 @@ test('Raised arms of somebody in front of the camera raise those of the characte
   await run(1, standing({ arms: { Left: { upper: 90 } } }));
   near(body.pose.armR, 71, 0.5);
   near(body.pose.armL, 0, 0.5);
+  await run(5, standing({ arms: { Left: { upper: 90, fore: 180 } } }));
+  near(body.pose.elbowR, 90, 0.5);
+  near(body.pose.elbowL, 0, 0.5);
   await run(10, standing({ lean: 5 }));
   near(body.leaning, 5, 0.1);
+});
+
+test('A hand counts as soon as it comes into the picture, although the model takes its time', async () => {
+  const handsBelow = standing({ unseen: ['Left wrist', 'Right wrist'] }),
+    { body, run, settle } = openBody(handsBelow);
+  body.start();
+  await settle();
+  await run(16);
+  near(body.pose.elbowR, 0, 1e-6);
+  // Every picture changes the scores of the model by a tenth only.
+  let visibility = 0.1;
+  const waving = () => {
+    visibility += (1 - visibility) * 0.1;
+    const points = standing({ arms: { Left: { upper: 35, fore: 175 } }, unseen: ['Right wrist'] });
+    points[15] = { ...points[15], visibility };
+    return points;
+  };
+  for (let i = 0; i < 4; i++) await run(1, waving());
+  assert.ok(visibility < 0.5);
+  assert.ok(body.pose.elbowR > 120, `the elbow is at ${body.pose.elbowR}`);
+  near(body.pose.elbowL, 0, 1e-6);
+  assert.ok(body.points[15].visibility > 0.8, 'and the picture shows that it is seen');
+  await run(3, handsBelow);
+  assert.ok(body.points[15].visibility < 0.3);
+});
+
+test('A model that starts again has other scores than the one before', async () => {
+  const { body, run, settle } = openBody();
+  for (const unseen of [[], ['Left wrist']]) {
+    body.start();
+    await settle();
+    await run(2, standing({ unseen }));
+    near(body.points[15].visibility, unseen.length ? 0.1 : 1, 1e-6, `${unseen}`);
+    body.stop();
+  }
 });
 
 test('A calibration takes how somebody sits now, and a new camera finds it out by itself', async () => {

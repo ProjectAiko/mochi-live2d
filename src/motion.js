@@ -2,7 +2,7 @@ import { readFaces } from './faces.js';
 import { IDLE_STYLES } from './idle.js';
 import { readTracks } from './keyframes.js';
 import { readWind, windAt } from './wind.js';
-import { readRig } from './skeleton.js';
+import { ARMS, readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
 // Simulation time is independent of the display refresh rate. Angles in the UI are degrees.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -54,6 +54,8 @@ export const neutral = {
   lean: 0,
   armR: 0,
   armL: 0,
+  elbowR: 0,
+  elbowL: 0,
   shrugR: 0,
   shrugL: 0,
   breath: 0,
@@ -437,7 +439,7 @@ export function readSettings(doc, raw, onWarpLimit) {
   for (const { id } of doc.parts) {
     const layer = obj.layers?.[id];
     if (!layer) continue;
-    const { x, y, visible, scale, rotation, pivotX, pivotY, opacity, locked } =
+    const { x, y, visible, scale, rotation, pivotX, pivotY, opacity, locked, elbow } =
       layer;
     if (
       !Number.isFinite(x) ||
@@ -475,6 +477,11 @@ export function readSettings(doc, raw, onWarpLimit) {
     if (locked !== undefined) {
       if (typeof locked !== 'boolean') throw Error('error.layer');
       if (locked) clean.locked = true;
+    }
+    if (elbow !== undefined && ARMS.includes(id)) {
+      const isInside = (value, n) => Number.isFinite(value) && value >= 0 && value <= [doc.w, doc.h][n];
+      if (!Array.isArray(elbow) || elbow.length !== 2 || !elbow.every(isInside)) throw Error('error.layer');
+      clean.elbow = [...elbow];
     }
     layers[id] = clean;
   }

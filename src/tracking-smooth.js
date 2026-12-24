@@ -29,6 +29,8 @@ const CALM = {
   lean: [1, 0.06],
   armR: [1.5, 0.012],
   armL: [1.5, 0.012],
+  elbowR: [1.5, 0.012],
+  elbowL: [1.5, 0.012],
   shrugR: [1, 0.4],
   shrugL: [1, 0.4],
 };

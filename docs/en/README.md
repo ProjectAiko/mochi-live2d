@@ -47,7 +47,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
-- **Keyframe timeline.** Record the camera or the mouse, or add keys on 29 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
+- **Keyframe timeline.** Record the camera or the mouse, or add keys on 31 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face, body and arms with a webcam, and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
@@ -87,6 +87,8 @@ Sections 5 and 6 of the prompt file cover PSD assembly and the full checklist.
 1. Open **Align layers** in the **Layer** tab. The character stops facing forward. Click a part on the canvas or pick it from the list on the left.
 2. Drag the part or type a value. The solid teal lines mark the canvas center. The dashed pink lines mark the center of the layer bounds.
 3. Check **Original** to compare with the unedited artwork, then switch to **Live preview** to check head turns and physics.
+
+When you select an arm, an orange dot shows where it bends. If that is not at the elbow, drag the dot there. **Find Elbow Automatically** puts it back.
 
 | To do this | Use |
 | --- | --- |
@@ -131,7 +133,7 @@ Each eye is tracked on its own, so the character winks when you do. If you do no
 2. Move back until both of your shoulders are in the picture. To use your arms, keep your hands in the picture as well.
 3. Sit comfortably with your arms down. The character takes this as its resting pose. If you change how you sit, select **Zero** again.
 
-The character leans, shrugs and raises its arms with you. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Each arm is a single piece of artwork, so elbows, wrists and fingers do not move yet.
+The character leans, shrugs, raises its arms and bends its elbows with you. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. Wrists and fingers do not move yet.
 
 Blue lines in the camera window show the shoulders and arms it has found. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body & Arms** off. Your face is still tracked.
 
@@ -155,7 +157,7 @@ The keys are stored in this browser and only work while you use the editor. To s
 
 ## Make a motion
 
-Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 29 tracks include head turns, gaze, eyes, mouth, eyebrows, lean, arms, blush, breathing and the position of the body.
+Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 31 tracks include head turns, gaze, eyes, mouth, eyebrows, lean, arms, blush, breathing and the position of the body.
 
 ### Record with the camera or the mouse
 
@@ -163,7 +165,7 @@ Use the timeline in the **Keys** tab to make a 10-second looping motion. You can
 2. Recording starts after a 3-second countdown and ends by itself after 10 seconds. To stop earlier and keep the take, press Space or click the character. Press Esc to discard it. On a touch screen, **Mouse** follows your finger, so select **Stop** instead.
 3. Select **▶ Play** to check the motion. The take is already made of keys, so you can edit it like any other motion. Undo removes the whole take in one step.
 
-The camera records every track and replaces the keys that were there. It records the five tracks for the lean, the arms and the shoulders only if **Body & Arms** is on and both of your shoulders show during the take. Otherwise their keys stay. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
+The camera records every track and replaces the keys that were there. It records the seven tracks for the lean, the arms, the elbows and the shoulders only if **Body & Arms** is on and both of your shoulders show during the take. Otherwise their keys stay. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
 
 Expressions you select during a take are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
 

@@ -39,6 +39,8 @@ export const offsetOf = (layers, id) => {
     pivotY: patch?.pivotY ?? 0.5,
     opacity: patch?.opacity ?? 1,
     locked: patch?.locked ?? false,
+    // Where somebody wants the elbow of an arm to be in its picture.
+    elbow: patch?.elbow ?? null,
   };
 };
 
@@ -73,7 +75,15 @@ export function compactLayer(layer) {
   if (pivotY !== 0.5) out.pivotY = pivotY;
   if (opacity !== 1) out.opacity = opacity;
   if (locked) out.locked = true;
+  if (layer?.elbow) out.elbow = layer.elbow.map(Math.round);
   return out;
+}
+
+/** What is left of the settings of a layer once its offset has become a part of the picture. */
+export function withoutOffset(layer, { w, h }) {
+  const { x, y, elbow } = layer,
+    settled = { ...layer, x: 0, y: 0 };
+  return elbow ? { ...settled, elbow: [clampRange(elbow[0] + x, 0, w), clampRange(elbow[1] + y, 0, h)] } : settled;
 }
 
 export function baseLayerOrder(doc) {

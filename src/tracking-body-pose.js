@@ -1,4 +1,6 @@
 import { clamp, mix, ramp } from './motion.js';
+import { HANGING, HIDDEN, createArm } from './tracking-arm.js';
+import { createKeeper } from './tracking-keeper.js';
 
 // So many seconds show how somebody sits when a camera starts, and as many of the
 // last ones count when a calibration asks for it. A slow computer sees few
@@ -10,15 +12,13 @@ const PICTURES = 3;
 // part of somebody and has to find the rest. Nobody waits for more seconds than that.
 const STILL = { size: 0.06, headX: 0.15, headY: 0.15 };
 const MOST_WAITING = 4;
-// The usual angle of an arm that hangs down, for one that is somewhere else when
-// a camera starts. An arm on a desk is within these limits.
-const HANGING = 12;
+// An arm on a desk is within these limits. One that is somewhere else when a camera
+// starts usually hangs down.
 const AT_REST = [-20, 45];
-// The arms of the character already stand off by 19 degrees.
-const LEVEL = 90 - 19;
 // How far the picture can go without tearing apart.
 const MOST_LEAN = 10;
 const ARM = [-10, 90];
+const ELBOW = [-60, 130];
 // The shoulders of somebody who talks move up and down by less than this share
 // of their width, and in a shrug by more than that.
 const SHRUG = [0.055, 0.13];
@@ -26,14 +26,8 @@ const SHRUG = [0.055, 0.13];
 // up to so many degrees. It counts between these angles of the arm.
 const RAISED = 10;
 const RAISING = [15, 40];
-// Seconds. A joint that is hidden for a moment stays where it was. Then it goes
-// back to rest, and after a while nobody is there.
-const HOLD = 0.4;
-const FADE = 0.6;
+// Seconds without a body after which nobody is there.
 const GONE = 1.5;
-// While the hand is next to the head, the arm sinks this slowly. A forearm that
-// waves passes in front of the neck, where it raises the arm by much less.
-const SINK = 0.8;
 const RADIANS = Math.PI / 180;
 
 // The middle of what is known about one number.
@@ -78,31 +72,14 @@ function shrugOf(body, rest, side, raised) {
   return ramp(usualNeck - neck + (side === 'Left' ? up : -up), ...SHRUG);
 }
 
-// Bridges the time in which a value cannot be seen.
-function createKeeper() {
-  let value = 0,
-    missing = 0;
-  return function keep(next, seconds) {
-    if (next !== null) {
-      missing = 0;
-      return (value = next);
-    }
-    missing += seconds;
-    if (missing > HOLD) value *= Math.exp(-seconds / FADE);
-    return value;
-  };
-}
+const armOf = (body, side) => Object.fromEntries(Object.keys(HIDDEN).map((key) => [key, body[key + side]]));
 
-function createArm() {
-  const keep = createKeeper();
-  let shown = null;
-  // How far the arm of the character is raised while its body stays upright.
-  return function raise(lift, hand, rest, seconds) {
-    if (lift === null) shown = null;
-    else if (shown === null || lift >= shown) shown = lift;
-    else shown += (lift - shown) * (1 - hand * Math.exp(-seconds / SINK));
-    return keep(shown === null ? null : ((shown - rest) * LEVEL) / (90 - rest), seconds);
-  };
+// The body takes the arms along, but those of a person hang down as before. What the
+// shoulder of the character cannot do is left to its elbow.
+function limbOf({ lift, bend }, lean) {
+  const wanted = lift - lean,
+    arm = clamp(wanted, ...ARM);
+  return [arm, clamp(bend + Math.max(0, wanted - arm), ...ELBOW)];
 }
 
 /**
@@ -120,13 +97,20 @@ export function createBodyTracker() {
     leaning = 0,
     parts = null;
 
-  function restart() {
-    rest = pose = readyAt = null;
-    recent = [];
-    missing = leaning = 0;
+  // Nobody is there, so nothing goes on from here.
+  function letGo() {
+    pose = null;
+    leaning = 0;
     parts = {
       lean: createKeeper(), shrugR: createKeeper(), shrugL: createKeeper(), armR: createArm(), armL: createArm(),
     };
+  }
+
+  function restart() {
+    rest = readyAt = null;
+    recent = [];
+    missing = 0;
+    letGo();
   }
   restart();
 
@@ -158,17 +142,15 @@ export function createBodyTracker() {
   // has its right side.
   function move(body, gain, seconds) {
     const see = (of) => (body ? of(body) : null),
-      arm = (part, side) => part(see((b) => b['lift' + side]), body?.['hand' + side] ?? 0, rest['lift' + side], seconds),
+      arm = (part, side) => part(body ? armOf(body, side) : HIDDEN, rest['lift' + side], seconds),
       [left, right] = [arm(parts.armR, 'Left'), arm(parts.armL, 'Right')],
-      raised = see((b) => raisedOf(b, rest, { left, right })),
+      raised = see((b) => raisedOf(b, rest, { left: left.lift, right: right.lift })),
       shrug = (part, side) => clamp(part(see((b) => shrugOf(b, rest, side, raised)), seconds) * gain, 0, 1);
     const lean = clamp(parts.lean(see((b) => leanOf(b, rest, raised)), seconds) * gain, -MOST_LEAN, MOST_LEAN);
+    const [[armR, elbowR], [armL, elbowL]] = [limbOf(left, lean), limbOf(right, -lean)];
     leaning = gain ? lean / gain : 0;
     pose = {
-      lean,
-      // The body takes the arms along, but those of a person hang down as before.
-      armR: clamp(left - lean, ...ARM),
-      armL: clamp(right + lean, ...ARM),
+      lean, armR, elbowR, armL, elbowL,
       shrugR: shrug(parts.shrugR, 'Left'),
       shrugL: shrug(parts.shrugL, 'Right'),
     };
@@ -202,9 +184,8 @@ export function createBodyTracker() {
       missing = body ? 0 : missing + seconds;
       if (!rest) find();
       take();
-      if (rest && missing <= GONE) return move(body, bodyGain, seconds);
-      pose = null;
-      leaning = 0;
+      if (rest && missing <= GONE) move(body, bodyGain, seconds);
+      else if (pose) letGo();
     },
   };
 }

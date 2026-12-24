@@ -30,7 +30,7 @@ Latest release [v0.7.1](./README.md) · 2026-12-23
 - [x] Motion recording, turning camera- or mouse-driven movement into keyframes
 - [x] Custom expression combinations, idle variations, and shortcut triggers
 - [x] Saved calibration, improved independent eye tracking, and five vowel mouth shapes
-- [x] Linked head/shoulder/body motion, arm tracking, and adjustable smoothing
+- [x] Linked head/shoulder/body motion, arm and elbow tracking, and adjustable smoothing
 
 ## v0.9 AI Voice & Interaction (Planned)
 
@@ -41,4 +41,4 @@ Latest release [v0.7.1](./README.md) · 2026-12-23
 
 - [ ] Automatic PSD part detection with manual fallback assignment
 - [ ] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
-- [ ] Separate layers and tracking for elbows, wrists, and fingers
+- [ ] Separate layers and tracking for wrists and fingers

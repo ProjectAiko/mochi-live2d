@@ -3,6 +3,7 @@ import { crownReveal, EAR_REVEAL } from './skull.js';
 // Matrices map model-space bind coordinates to the current pose.
 // A local rotation is expressed around its joint in the bind pose.
 export const rad = Math.PI / 180;
+export const ARMS = ['armR', 'armL'];
 export const rigControls = [
   ['depth', '顔の立体感', 0, 1.25, 1],
   ['rear', '後髪の視差', 0, 1.25, 1],
@@ -41,6 +42,11 @@ const identity = [1, 0, 0, 1, 0, 0];
 export function point([a, b, c, d, e, f], x, y) {
   return [a * x + c * y + e, b * x + d * y + f];
 }
+/** Where a place was before a matrix has moved it. */
+export function pointBefore([a, b, c, d, e, f], x, y) {
+  const size = a * d - b * c;
+  return [(d * (x - e) - c * (y - f)) / size, (a * (y - f) - b * (x - e)) / size];
+}
 function compose([a, b, c, d, e, f], [u, v, w, z, x, y]) {
   return [
     a * u + c * v,
@@ -60,6 +66,8 @@ function local([x, y], [angle = 0, dx = 0, dy = 0, sx = 1, sy = 1] = []) {
     d = cos * sy;
   return [a, b, c, d, x + dx - a * x - c * y, y + dy - b * x - d * y];
 }
+/** A bone after it has turned about a place of the picture. */
+export const turnedAbout = (bone, place, degrees) => compose(bone, local(place, [degrees * rad]));
 // The settings of a layer move its picture before any bone does.
 export function layerMatrix({ x, y, width, height }, patch) {
   const scale = patch?.scale ?? 1;
@@ -140,7 +148,7 @@ export function poseBones(doc, p, motion, rig = defaults) {
   const matrices = solveBones(doc.skeleton, channels);
   // The arm art completes the torso outline. Move each shoulder joint with
   // the same skin deformation while preserving its own rotation and scale.
-  for (const id of ['armR', 'armL']) {
+  for (const id of ARMS) {
     const [x, y] = doc.pivots[id];
     const arm = matrices[id];
     const [u, v] = point(arm, x, y);

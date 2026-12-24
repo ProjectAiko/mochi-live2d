@@ -13,6 +13,7 @@ import {
   solveBones,
   layerMatrix,
   point,
+  pointBefore,
 } from '../src/skeleton.js';
 import { area, grid, deform, follow, rasterize, createPainter, beginWebGLFrame } from '../src/mesh.js';
 import { featureSurface } from '../src/head-shape.js';
@@ -30,6 +31,15 @@ test('Rest transforms are identity and ear and arm inherit the correct bones', (
   assert.deepEqual(point(q.earL, 977, 270), point(q.head, 977, 270));
   assert.deepEqual(point(q.armL, 977, 270), [983, 261]);
   assert.throws(() => solveBones([...doc.skeleton].reverse(), {}));
+});
+test('A place that a matrix has moved goes back to where it was', () => {
+  const settings = [{}, { x: 40, y: -25 }, { rotation: 100, scale: 0.25 }, { rotation: -35, scale: 2.5, x: 9, pivotX: 0.1 }];
+  for (const patch of settings) {
+    const matrix = layerMatrix({ x: 300, y: 420, width: 500, height: 800 }, patch);
+    for (const place of [[0, 0], [741, 602], [-90, 1300]])
+      pointBefore(matrix, ...point(matrix, ...place)).forEach((value, n) =>
+        assert.ok(Math.abs(value - place[n]) < 1e-9, `${JSON.stringify(patch)}: ${value} instead of ${place[n]}`));
+  }
 });
 test('Skinning weights are normalized and the waist stays planted', () => {
   for (let y = 470; y <= 930; y++) {

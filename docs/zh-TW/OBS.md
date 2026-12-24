@@ -121,6 +121,7 @@ https://projectaiko.github.io/mochi-live2d/?mochi-output&view=face
 | `brow`、`browR`、`browL` | -1 到 1 | 眉毛的情緒、右眉高低、左眉高低 |
 | `lean` | -10 到 10 | 上身傾斜，正值倒向畫面右邊 |
 | `armR`、`armL` | -10 到 90 | 右手、左手往旁邊抬高的角度，0 是放下，70 左右是水平 |
+| `elbowR`、`elbowL` | -60 到 130 | 右手肘、左手肘彎曲的角度，0 是伸直，正值把手舉高，負值讓手靠近身體；手臂放下時，手會到衣服後面 |
 | `shrugR`、`shrugL` | 0 到 1 | 右肩聳起、左肩聳起 |
 | `blush`、`breath` | 0 到 1 | 臉紅、吸氣 |
 | `bodyX`、`bodyY`、`bodyZ` | -1 到 1 | 整個人移動，正值朝畫面右邊、往上、靠近鏡頭 |

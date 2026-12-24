@@ -23,6 +23,8 @@ export const EXPR_BASE = {
   lean: 0,
   armR: 0,
   armL: 0,
+  elbowR: 0,
+  elbowL: 0,
   shrugR: 0,
   shrugL: 0,
 };

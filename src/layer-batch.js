@@ -13,6 +13,7 @@ export function createLayerBatch(target) {
     scale: target.scale.bind(target),
     transform: target.transform.bind(target),
     getTransform: target.getTransform.bind(target),
+    resetTransform: target.resetTransform.bind(target),
     get globalAlpha() {
       return target.globalAlpha;
     },

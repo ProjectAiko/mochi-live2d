@@ -4,7 +4,10 @@ import { createRecorder, movedBy } from './recorder.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
 import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
-import { compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder } from './layer-stage.js';
+import { drawJoints, gripOf, placeIn } from './elbow-handle.js';
+import {
+  compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder, withoutOffset,
+} from './layer-stage.js';
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
@@ -32,7 +35,7 @@ import {
   readSettings,
   clamp,
 } from './motion.js';
-import { defaults, point, rigControls } from './skeleton.js';
+import { ARMS, defaults, point, rigControls } from './skeleton.js';
 import { createRenderer } from './render.js';
 import { stageCamera } from './camera.js';
 import { createAssetBuilder } from './character-assets.js';
@@ -91,12 +94,17 @@ const holdsText = (el) =>
 const makeCanvas = (width, height) =>
   Object.assign(document.createElement('canvas'), { width, height });
 
+// The sliders in these places have a field next to them for the exact value.
+const EXACT = ['offsets', 'elbow'];
+const ELBOW_LABELS = ['layer.elbowX', 'layer.elbowY'];
+
 function range(container, label, min, max, step, onChange) {
+  const isExact = EXACT.includes(container);
   const row = document.createElement('label'),
     labelEl = document.createElement('span'),
     input = document.createElement('input'),
-    out = document.createElement(container === 'offsets' ? 'input' : 'output');
-  if (container === 'offsets') {
+    out = document.createElement(isExact ? 'input' : 'output');
+  if (isExact) {
     Object.assign(out, { type: 'number', min, max, step, title: label });
     out.onchange = () => {
       const n = Number(out.value);
@@ -115,7 +123,7 @@ function range(container, label, min, max, step, onChange) {
   Object.assign(input, { type: 'range', min, max, step });
   function set(value) {
     input.value = value;
-    if (container === 'offsets') out.value = input.value;
+    if (isExact) out.value = input.value;
     else out.textContent = Number(input.value).toFixed(step === 1 ? 0 : 2);
   }
   let gesture;
@@ -127,11 +135,15 @@ function range(container, label, min, max, step, onChange) {
   };
   set.label = (text) => {
     labelEl.textContent = text;
-    if (container === 'offsets') out.title = text;
+    if (isExact) out.title = text;
   };
   set.disabled = (flag) => {
     input.disabled = !!flag;
-    if (container === 'offsets') out.disabled = !!flag;
+    if (isExact) out.disabled = !!flag;
+  };
+  set.limits = (first, last) => {
+    [min, max] = [first, last];
+    for (const field of isExact ? [input, out] : [input]) Object.assign(field, { min, max });
   };
   return set;
 }
@@ -1693,6 +1705,14 @@ async function main() {
   const layerOpacity = range('offsets', tr('layer.opacity'), 0, 100, 1, (v, gesture) =>
     patch('opacity', v / 100, part.value, gesture),
   );
+  // Where the elbow of an arm is in its picture. The program looks for it there until somebody chooses a place.
+  const elbowOf = (id) => placeIn(partById.get(id), state.layers[id], render.jointsOf(id, state.layers).elbow);
+  const elbowSliders = ELBOW_LABELS.map((key, n) =>
+    range('elbow', tr(key), 0, 1, 1, (value, gesture) => {
+      patch('elbow', elbowOf(part.value).map((old, i) => (i === n ? value : old)), part.value, gesture);
+    }),
+  );
+  $('findElbow').onclick = () => patch('elbow', null);
   $('visible').onchange = (e) => patch('visible', e.target.checked);
   if ($('layerLocked')) {
     $('layerLocked').onchange = (e) => patch('locked', e.target.checked);
@@ -1952,6 +1972,21 @@ async function main() {
     };
   }
 
+  function syncElbow(p, l) {
+    const isArm = ARMS.includes(p.id) && !p.missing;
+    $('elbowTools').hidden = !isArm;
+    if (!isArm) return;
+    const place = elbowOf(p.id);
+    elbowSliders.forEach((set, n) => {
+      const first = [p.x, p.y][n];
+      set.limits(first, first + [p.width, p.height][n]);
+      set(place[n]);
+      set.disabled(l.locked);
+    });
+    $('findElbow').disabled = l.locked || !l.elbow;
+    $('elbowHint').textContent = tr(render.jointsOf(p.id, state.layers).isWhole ? 'layer.wholeArm' : 'layer.elbowHint');
+  }
+
   function syncPosition() {
     const p = partById.get(part.value), l = currentLayer();
     offsetX(l.x);
@@ -1965,6 +2000,7 @@ async function main() {
       ctrl.disabled(l.locked);
     }
     if ($('centerPivot')) $('centerPivot').disabled = l.locked;
+    syncElbow(p, l);
     $('baseXY').textContent = 'X ' + p.x + '   Y ' + p.y;
     $('resultXY').textContent = 'X ' + (p.x + l.x) + '   Y ' + (p.y + l.y);
     invalidate();
@@ -2283,6 +2319,22 @@ async function main() {
     }
     return best;
   }
+  // The joints of the selected arm, if the alignment view shows them.
+  function shownJoints() {
+    const isShown = !$('layerOriginal').checked && ARMS.includes(part.value) && currentLayer().visible;
+    return isShown ? render.jointsOf(part.value, state.layers) : null;
+  }
+  function gripElbow(place) {
+    const joints = currentLayer().locked ? null : shownJoints();
+    return joints && gripOf(joints, place, lastCamera.ratio / lastCamera.scale);
+  }
+  function dragElbow([x, y]) {
+    const { id, grip } = layerDrag,
+      elbow = placeIn(partById.get(id), state.layers[id], [x + grip[0], y + grip[1]]);
+    if (`${elbow}` === `${elbowOf(id)}`) return;
+    state.layers[id] = compactLayer({ ...currentLayer(id), elbow });
+    syncPosition();
+  }
   screen.onpointerdown = (e) => {
     if (warpDrag || layerDrag || e.button !== 0) return;
     if (recorder.isRunning) {
@@ -2294,7 +2346,8 @@ async function main() {
       if ($('layerOriginal').checked) return;
       const m = screenToModel(e.clientX, e.clientY);
       if (!m) return;
-      const id = layerStage.pick(state.layers, part.value, ...m, state.layerOrder);
+      const grip = gripElbow(m),
+        id = grip ? part.value : layerStage.pick(state.layers, part.value, ...m, state.layerOrder);
       if (!id) return;
       part.value = id;
       syncLayer();
@@ -2302,7 +2355,7 @@ async function main() {
       screen.focus?.({ preventScroll: true });
       screen.setPointerCapture?.(e.pointerId);
       layerDrag = {
-        id, pointerId: e.pointerId, start: m,
+        id, pointerId: e.pointerId, start: m, grip,
         old: state.layers[id], offset: currentLayer(id),
       };
       if (screen.style) screen.style.cursor = 'grabbing';
@@ -2333,6 +2386,7 @@ async function main() {
     if (!m) return;
     if (layerDrag) {
       if (e.pointerId !== layerDrag.pointerId) return;
+      if (layerDrag.grip) return dragElbow(m);
       const { id, start, offset } = layerDrag;
       const next = dragOffset(offset, m[0] - start[0], m[1] - start[1], e,
         $('layerSnap').checked, partById.get(id), doc);
@@ -2344,7 +2398,10 @@ async function main() {
       }
       return;
     }
-    if (aligning) return;
+    if (aligning) {
+      if (screen.style) screen.style.cursor = gripElbow(m) ? 'grab' : 'crosshair';
+      return;
+    }
     if (warpDrag) {
       if (e.pointerId !== warpDrag.pointerId) return;
       const [hx, hy] = modelToHead(m[0], m[1]);
@@ -2826,7 +2883,7 @@ async function main() {
         const updatedState = withVisibility(loadedState, added, true);
         for (const id of Object.keys(partOverrides)) {
           const patch = updatedState.layers[id];
-          if (patch) updatedState.layers[id] = { ...patch, x: 0, y: 0 };
+          if (patch) updatedState.layers[id] = withoutOffset(patch, doc);
         }
         const savedEdits = edits.save(targetCharId, updatedState, persistentStorage);
         customChars = await charStore.list();
@@ -2911,7 +2968,7 @@ async function main() {
     const context = canvas.getContext('2d');
     if (aligning) {
       const original = $('layerOriginal').checked;
-      layerStage.draw(context, original ? {} : state.layers, original ? null : part.value, 1, false, original ? null : state.layerOrder);
+      layerStage.draw(context, original ? {} : state.layers, original ? null : part.value, 0, false, original ? null : state.layerOrder);
     } else {
       render(context, stagePose(), motion, state.layers, state.rig, {}, state.warps, state.layerOrder);
     }
@@ -3005,6 +3062,8 @@ async function main() {
       const original = $('layerOriginal').checked;
       layerStage.draw(c, original ? {} : state.layers, original ? null : part.value,
         ratio / scale, $('layerGuides').checked, original ? null : state.layerOrder);
+      const joints = shownJoints();
+      if (joints) drawJoints(c, joints, ratio / scale, currentLayer().locked);
       c.restore();
       return;
     }
@@ -3211,6 +3270,7 @@ async function main() {
     layerPivotX.label(tr('layer.pivotX'));
     layerPivotY.label(tr('layer.pivotY'));
     layerOpacity.label(tr('layer.opacity'));
+    elbowSliders.forEach((set, i) => set.label(tr(ELBOW_LABELS[i])));
     for (const [key, set] of rigSliders) set.label(tr('rig.' + key));
     for (const opt of part.options ?? part.children)
       opt.textContent = labelFor(opt.value) + ' · ' + opt.value;

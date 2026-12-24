@@ -16,8 +16,9 @@ const OUTSIDE_FOLLOW = 0.03;
 
 const TURNS = ['yaw', 'pitch', 'roll', 'lean'];
 const GAZE = ['gaze', 'gazeY'];
-const ARMS = ['armR', 'armL'];
 const BODY = [...places.map(([key]) => key), ...upperBody];
+// Whatever moves one half of an arm decides about the other one as well.
+const ARMS = [['armR', 'elbowR'], ['armL', 'elbowL']];
 const MOUTH = ['open', 'round', 'mouthForm', 'mouthW', 'mouthX'];
 const BROWS = ['brow', 'browR', 'browL'];
 // Natural blinks go on under these, so the larger value wins.
@@ -173,7 +174,8 @@ export class Performer {
       const { sample, duration, start, moves } = this.clip;
       Object.assign(pose, sample((this.time - start) % duration));
       // The body goes on doing what the streamer does, unless the timeline moves it.
-      for (const key of BODY) if (!moves?.(key)) pose[key] = base[key];
+      const isMoved = (key) => !!moves && (ARMS.find((arm) => arm.includes(key)) ?? [key]).some(moves);
+      for (const key of BODY) if (!isMoved(key)) pose[key] = base[key];
     }
     if (this.face) this.applyFace(pose, this.face.values);
     if (this.face || this.clip)
@@ -190,9 +192,9 @@ export class Performer {
     for (const key of TURNS) pose[key] += face[key] ?? 0;
     for (const key of ADDED) pose[key] = Math.max(pose[key], face[key] ?? 0);
     // These only make sense together. A face without any of them leaves them alone.
-    for (const group of [BROWS, MOUTH])
+    for (const group of [BROWS, MOUTH, ...ARMS])
       if (group.some((key) => Object.hasOwn(face, key)))
         for (const key of group) pose[key] = face[key] ?? 0;
-    for (const key of [...GAZE, ...ARMS, SWITCHED]) pose[key] = face[key] ?? pose[key];
+    for (const key of [...GAZE, SWITCHED]) pose[key] = face[key] ?? pose[key];
   }
 }

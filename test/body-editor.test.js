@@ -13,6 +13,8 @@ const OPTIONS = 'mochi-cam-opts-v1';
 const near = (value, wanted, slack, text = '') =>
   assert.ok(Math.abs(value - wanted) <= slack, `${text} ${value} is not near ${wanted}`);
 const LEVEL = { arms: { Left: { upper: 90 } } };
+// The same arm with its hand up.
+const HAND_UP = { arms: { Left: { upper: 90, fore: 180 } } };
 const AT_A_DESK = { size: 0.3, aspect: 9 / 16 };
 
 // The editor with a camera that shows somebody down to the hips. `look` shows a
@@ -76,6 +78,11 @@ test('The arms follow once somebody asks for it, and the next visit still knows'
   const pose = await first.look(LEVEL);
   near(pose.armR, 71, 1);
   near(pose.armL, 0, 1);
+  near(pose.elbowR, 0, 1);
+  const bent = await first.look(HAND_UP);
+  near(bent.armR, 71, 1);
+  near(bent.elbowR, 90, 1);
+  near(bent.elbowL, 0, 1);
   assert.equal(JSON.parse(first.saved[OPTIONS]).body, true);
 
   const next = await openEditorWithBody({ saved: first.saved });
@@ -83,10 +90,12 @@ test('The arms follow once somebody asks for it, and the next visit still knows'
   assert.equal(next.workers.length, 0, 'there is no camera yet');
   await next.openCamera();
   await next.look();
-  near((await next.look(LEVEL)).armR, 71, 1);
+  near((await next.look(HAND_UP)).elbowR, 90, 1);
   // Without it the arms hang down again.
   await next.choose(false);
-  near((await next.look(LEVEL)).armR, 0, 0.5);
+  const without = await next.look(HAND_UP);
+  near(without.armR, 0, 0.5);
+  near(without.elbowR, 0, 0.5);
   assert.equal(next.workers[0].isStopped, true);
   assert.equal(JSON.parse(next.saved[OPTIONS]).body, false);
 });
@@ -207,10 +216,11 @@ test('A take waits for the body, and then has the arms and a lean instead of a s
   assert.equal(e.recordNumber.textContent, '3');
   await look({}, { seconds: 3 });
   // A lean takes the head to the side as well.
-  await look({ lean: 5, ...LEVEL }, { face: { side: -70 * Math.sin((5 * Math.PI) / 180) }, seconds: 3 });
+  await look({ lean: 5, ...HAND_UP }, { face: { side: -70 * Math.sin((5 * Math.PI) / 180) }, seconds: 3 });
   e.recordStart.onclick();
-  const { armR, lean, bodyX } = sampleTracks(keyframes(), 3, neutral);
+  const { armR, elbowR, lean, bodyX } = sampleTracks(keyframes(), 3, neutral);
   near(armR, 66, 2);
+  near(elbowR, 90, 2);
   near(lean, 5, 0.3);
   near(bodyX, 0, 0.05);
 });
@@ -301,11 +311,11 @@ test('The mouse finds the arms down and the body upright after the camera had th
   const { e, look, openCamera } = await openEditorWithBody({ options: { body: true } });
   await openCamera();
   await look();
-  const shown = await look({ lean: 5, ...LEVEL }, { face: { mouth: { gap: 0.2 } } });
-  assert.ok(shown.armR > 60 && shown.lean > 4 && shown.open > 0.5, JSON.stringify(shown));
+  const shown = await look({ lean: 5, ...HAND_UP }, { face: { mouth: { gap: 0.2 } } });
+  assert.ok(shown.armR > 60 && shown.elbowR > 80 && shown.lean > 4 && shown.open > 0.5, JSON.stringify(shown));
   e.modeMouse.onclick();
-  const { armR, armL, lean, open } = await look({}, { seconds: 0.2 });
-  assert.deepEqual([armR, armL, lean, open], [0, 0, 0, 0]);
+  const { armR, armL, elbowR, lean, open } = await look({}, { seconds: 0.2 });
+  assert.deepEqual([armR, armL, elbowR, lean, open], [0, 0, 0, 0, 0]);
 });
 
 test('How calm the character moves is a matter of degree, and an older choice still counts', async () => {

@@ -1,6 +1,7 @@
 import { measureBody } from './tracking-body.js';
 import { createBodyTracker } from './tracking-body-pose.js';
 import { createHeadBox, toWhole } from './tracking-crop.js';
+import { createSight } from './tracking-sight.js';
 import { createWatcher } from './tracking-watcher.js';
 
 // Milliseconds without an answer after which nobody knows where the arms are.
@@ -23,7 +24,8 @@ const CLOSE_UP = 320;
  */
 export function createBodyCamera(makeCanvas, browser = globalThis) {
   const tracker = createBodyTracker();
-  let options = { bodyGain: 1 },
+  let sight = createSight(),
+    options = { bodyGain: 1 },
     aspect = 0.75,
     answers = 0,
     isEmpty = false,
@@ -58,9 +60,11 @@ export function createBodyCamera(makeCanvas, browser = globalThis) {
   }
 
   const watcher = createWatcher({
-    onSeen(seen, now) {
+    onSeen(given, now) {
       answers++;
       heardAt = watchedAt;
+      // Each score depends on the one before, so this takes all of them.
+      const seen = sight(given);
       // The first answer takes much longer than the others, so it tells about the
       // past. So does a picture that was on its way during a restart.
       if (answers > 1 && (restartedAt === null || now > restartedAt)) step(seen, now);
@@ -69,6 +73,7 @@ export function createBodyCamera(makeCanvas, browser = globalThis) {
       news = watcher.state === 'failed' ? 'failed' : null;
       if (watcher.state === 'ready') return;
       answers = loading = 0;
+      sight = createSight();
       restart();
     },
   }, browser);
