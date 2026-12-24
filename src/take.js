@@ -1,4 +1,4 @@
-import { sampleTracks, ticks, tracks } from './keyframes.js';
+import { mixValue, picked, sampleTracks, ticks, tracks } from './keyframes.js';
 import { clamp, neutral } from './motion.js';
 
 // How far a track may be off without anybody noticing. Turns are in degrees.
@@ -8,6 +8,8 @@ const SLACK_OF_RANGE = 0.01;
 // the way back the character would jump at the end.
 const RETURN = 60;
 const ROUNDS = 24;
+// The most ticks between two frames of a take. A picture changes somewhere in between.
+const LONGEST_FRAME = 10;
 
 const names = tracks.map(([name]) => name);
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -28,7 +30,7 @@ export class Take {
       const share = last ? (tick - last.at) / (at - last.at) : 1;
       this.poses.push(
         Object.fromEntries(
-          names.map((name) => [name, (last?.pose[name] ?? 0) * (1 - share) + next.pose[name] * share]),
+          names.map((name) => [name, mixValue(name, last?.pose[name] ?? 0, next.pose[name], share)]),
         ),
       );
     }
@@ -36,13 +38,13 @@ export class Take {
   }
 }
 
-function withReturn(values) {
+function withReturn(values, name) {
   const start = Math.min(values.length - 1, ticks - RETURN),
     first = values[0],
     closed = values.slice(0, start);
   for (let i = 0; i <= RETURN; i++) {
     const from = values[start + i] ?? values.at(-1);
-    closed.push(from + (first - from) * smooth(i / RETURN));
+    closed.push(mixValue(name, from, first, smooth(i / RETURN)));
   }
   return closed;
 }
@@ -114,6 +116,18 @@ function reduce(values, slack) {
   return keys.every(([, value]) => value === keys[0][1]) ? [keys[0].slice(0, 2)] : keys;
 }
 
+// A picture only needs a key where another one follows.
+const changesOf = (values) =>
+  values.map((value, tick) => [tick, value]).filter(([tick, value]) => !tick || value !== values[tick - 1]);
+
+// Whether a track did what the timeline tells it to do.
+function isAsPlayed(values, played, slack, isPicture) {
+  if (!isPicture) return values.every((value, tick) => Math.abs(value - played[tick]) <= slack);
+  const [changes, keys] = [values, played].map(changesOf);
+  return changes.length === keys.length &&
+    changes.every(([tick, value], i) => value === keys[i][1] && Math.abs(tick - keys[i][0]) <= LONGEST_FRAME);
+}
+
 // Turns a take into tracks. `moved` names the tracks that the camera or the
 // mouse moves. The others were playing along, so their keys stay as they are,
 // unless an expression changed them on the way.
@@ -121,13 +135,16 @@ export function toTracks(poses, moved, before) {
   const played = poses.map((_, tick) => sampleTracks(before, tick / 100, neutral));
   const result = {};
   for (const [name, min, max] of tracks) {
-    const slack = Math.max(SLACK, (max - min) * SLACK_OF_RANGE);
+    const slack = Math.max(SLACK, (max - min) * SLACK_OF_RANGE),
+      isPicture = picked.includes(name);
     const values = poses.map((pose) => clamp(pose[name], min, max));
-    if (!moved.includes(name) && values.every((value, tick) => Math.abs(value - played[tick][name]) <= slack)) {
+    if (!moved.includes(name) && isAsPlayed(values, played.map((pose) => pose[name]), slack, isPicture)) {
       if (before?.[name]) result[name] = before[name];
       continue;
     }
-    if (values.some((value) => Math.abs(value - neutral[name]) > slack)) result[name] = reduce(withReturn(values), slack);
+    if (values.every((value) => Math.abs(value - neutral[name]) <= slack)) continue;
+    const closed = withReturn(values, name);
+    result[name] = isPicture ? changesOf(closed) : reduce(closed, slack);
   }
   return result;
 }

@@ -1,4 +1,4 @@
-# Layer Separation Prompts v2.4
+# Layer Separation Prompts v2.5
 
 Separate one character illustration into transparent PNG layers for Mochi Live2D Studio.
 
@@ -15,7 +15,8 @@ Separate one character illustration into transparent PNG layers for Mochi Live2D
    - **#1, #17 and #27:** if a group has several items, save each one under its own file name, such as `Ornament_Head_2.png`. They are merged into one layer in section 5.
    - **#4 and #5:** state which locks belong to each group.
    - **#7:** use the finished #6 eyebrows as the brow reference.
-4. Make every group marked "Required" in section 2. Skip "If present" groups the character does not have, and every "Not supported" group. Always use #22A and #23A for the arms. Use #10A for the irises unless the user chooses #10B with #9.
+   - **#21a, #21b and #21c:** attach the finished #21 hands as a second reference. Make #21c once for each sign and side.
+4. Make every group marked "Required" in section 2. Skip "If present" groups the character does not have, and every "Not supported" group. Use #22A and #23A for the arms. If the user wants hands that move and make signs, use #22B, #23B and #21 instead, then ask which of #21a to #21c to add. Use #10A for the irises unless the user chooses #10B with #9.
 5. If you cannot output a transparent PNG or keep the canvas and position fixed, say so before generating anything.
 6. Sections 5 and 6 are for the user. Use them only when asked about assembly or checking.
 
@@ -26,7 +27,7 @@ Analyze the original character illustration first. Do not generate any images. R
 1. Read the original width W and height H in pixels, with (0,0) at the top left. If you cannot read them, mark them as unknown. Record the direction the face points, the color of each eye, the positions of the eyebrows and eyelid creases, whether the mouth is open or closed, and the positions of the mouth corners and nose dot. Do not assume the character is centered.
 2. Inventory animal ears, horns, hair accessories, glasses, the flow of each hair lock, clothing, cuffs, hand poses, waist accessories, and any tail or wings. Note where each part sits in the image and what it overlaps. Left and right always mean the character's own left and right. In a frontal, unmirrored pose, the character's right is on the left side of the image. Trace crossed arms from the shoulder.
 3. For each group in the task table, list the file names to use, skip or draw separately. Do not generate accessories that do not exist. Assign every visible part to exactly one layer, and list the hidden areas to reconstruct, the front-to-back order and the masks. Check in particular that the eyebrows, nose, highlights, palms and waistband are not assigned twice. If a hair lock, sleeve or shoe strap passes both in front of and behind another part, list the front and back pieces to separate.
-4. Decide whether the eye highlights should be a separate layer. By default, keep them with the irises. Always keep the hands with the sleeves, and separate the facial shadows from the blush. List any closed-eye, closed-mouth or open-mouth states missing from the original and the reference images they need.
+4. Decide whether the eye highlights should be a separate layer. By default, keep them with the irises. Keep the hands with the sleeves unless I ask for hands that move, and separate the facial shadows from the blush. List any closed-eye, closed-mouth or open-mouth states missing from the original and the reference images they need.
 5. If the original mouth is closed, mark this step as pending and complete it once the open-mouth reference in section 3 is approved. Using the original open mouth or that reference, mark the mouth corners, the inner edge of the upper lip, the inner edge of the lower lip and the highest point of the tongue. Describe roughly what share of the opening height the teeth and the tongue each take up, and how much of the dark cavity is visible between them. If you cannot tell, mark it as unknown. Do not guess absolute pixel coordinates.
 6. If you cannot output transparent PNGs at the original size, keep positions fixed or export separate files, state the limitation first. If only the size is limited, use the same available canvas for the whole batch and record its actual size and any known padding or scaling. Do not substitute a white background, a checkerboard, a collage or small parts enlarged and centered.
 ```
@@ -34,7 +35,7 @@ Analyze the original character illustration first. Do not generate any images. R
 ## 2. Task table
 
 - Each prompt in section 4 also works on its own. To run one by hand, fill in the text in square brackets and attach the original illustration. For #12c and #13a–c, also attach the open-mouth reference if you made one.
-- For the irises, pick #10A, or #10B with #9 as the built-in character does. For the arms, use #22A and #23A.
+- For the irises, pick #10A, or #10B with #9 as the built-in character does. For the arms, pick #22A and #23A, or #22B and #23B with #21 as the built-in character does. With #21 the hands turn at the wrist, and #21c lets them make signs.
 - **Extract** prompts keep the visible artwork and reconstruct only what other parts hide. **Alternate expression** prompts may draw a shape missing from the original, such as closed eyes.
 - If your image tool supports only fixed sizes, fit every reference into the same canvas and note the scale and padding. Reverse both before assembling the layers.
 - If small facial features come out distorted, crop the whole face once and use that same crop for every facial part. Note its position (x, y) and size, then paste the results back at the same position at 100% scale.
@@ -43,7 +44,7 @@ The **Needed** column shows what you can skip:
 
 - **Required:** every character needs it. Without the closed eyes or the round mouth, the eyes or mouth disappear during a blink or an O/U sound.
 - **If present:** make it only if your character has it. Otherwise skip it, and the editor marks that part as missing on import. Judge the lips, tongue and teeth by the open-mouth reference, not by a closed mouth.
-- **Optional:** use #9 with #10B in place of #10A when you want the highlights on their own layer.
+- **Optional:** use #9 with #10B in place of #10A when you want the highlights on their own layer. Use #21 with #22B and #23B in place of #22A and #23A when you want hands that move. #21a, #21b and #21c only work together with #21.
 
 Each group is a general slot, so the artwork does not have to match the built-in character. For example, #16 can hold horns, #20 can hold trousers or shorts, and #27 can hold wings or a cape.
 
@@ -79,11 +80,14 @@ The last column shows the layer IDs each file fills in the editor.
 | #18 | Torso and waistband | Required | `Body_Top.png` | `body` |
 | #19 | Neck, separate from the collarbones | Required | `Neck.png` | `neck` |
 | #20 | Skirt or lower garment | If present | `Outfit_Skirt.png` | `skirt` |
-| #21 | Separate hands, only with #22B or #23B | Not supported | `Hand_LR.png` | Not supported |
+| #21 | Separate hands, only with #22B and #23B | Optional | `Hand_LR.png` | `handR`, `handL` |
+| #21a | Forearms inside wide sleeves, with #21 | Optional | `Forearm_LR.png` | `foreR`, `foreL` |
+| #21b | Inside of wide sleeves, with #21 | Optional | `Sleeve_Inside_LR.png` | `cuffR`, `cuffL` |
+| #21c | Hand signs, one per file, with #21 | Optional | See #21c | See #21c |
 | #22A | Left arm with hand, default | If present | `Arm_L.png` | `armL` |
-| #22B | Left arm without hand, with #21 | Not supported | `Arm_L.png` | Not supported, needs #21 |
+| #22B | Left arm without hand, with #21 | Optional | `Arm_L.png` | `armL` |
 | #23A | Right arm with hand, default | If present | `Arm_R.png` | `armR` |
-| #23B | Right arm without hand, with #21 | Not supported | `Arm_R.png` | Not supported, needs #21 |
+| #23B | Right arm without hand, with #21 | Optional | `Arm_R.png` | `armR` |
 | #24 | Thighs and knees | If present | `Leg_Thigh_LR.png` | `thighR`, `thighL` |
 | #25 | Lower legs and feet | If present | `Leg_Calf_Sock_LR.png` | `calfR`, `calfL` |
 | #26 | Footwear | If present | `Footwear_LR.png` | `shoeR`, `shoeL` |
@@ -324,11 +328,49 @@ Extract only the skirt or lower garment below the structural waistband. Restore 
 Output one RGBA PNG named Outfit_Skirt.png. Keep the input canvas dimensions, scale and coordinates. No crop, zoom, recentering, mirroring or extra objects. Preserve edge antialiasing. Outside the requested artwork use alpha 0, with no stray pixels, added drop shadow, matte, border or checkerboard.
 ```
 
-### #21 Separate hands, only with #22B or #23B · `Hand_LR.png`
+### #21 Separate hands, only with #22B and #23B · `Hand_LR.png`
 
 ```text
 Perform a strict pixel-accurate layer extraction on the reference image—do NOT redraw, repose, or alter any finger positions or proportions—extracting ONLY the character's left and right hands and wrists extending out from the sleeves. Keep every visible finger contour, knuckle/nail line, skin tone, and shading locked in exact original screen coordinates while keeping the exact original canvas size, aspect ratio, camera framing, and scale (do NOT zoom in, crop, or re-center the extracted part). Completely erase the sleeves, forearms, shoulders, torso, lower garment, legs, hair, and all other elements. Perform minimal, seamless inpainting ONLY to extend both wrists slightly inward with a smooth rounded joint cap so they tuck cleanly inside the sleeve openings when rotating. Zero finger distortion.
 Output one RGBA PNG named Hand_LR.png. Keep the input canvas dimensions, scale and coordinates. No crop, zoom, recentering, mirroring or extra objects. Preserve edge antialiasing. Outside the requested artwork use alpha 0, with no stray pixels, added drop shadow, matte, border or checkerboard.
+```
+
+### #21a Forearms inside wide sleeves, with #21 · `Forearm_LR.png`
+
+For sleeves that are wider than the arm. They slide down a raised arm, and the forearm comes out.
+
+```text
+Draw one hidden layer in the exact style, line weight, skin tone and shading of the reference image.
+Draw only the character's two bare forearms as they lie inside the sleeves, from the elbow down to the wrist. Each one runs in a straight line toward its hand, is centered on the wrist and exactly as wide as the wrist there, and gets slightly wider toward the elbow. Give both long sides the same outline as the hands, and round off both ends. Exclude the hands, sleeves, torso and everything else.
+Output one RGBA PNG named Forearm_LR.png. Keep the input canvas dimensions, scale and coordinates. No crop, zoom, recentering, mirroring or extra objects. Preserve edge antialiasing. Outside the requested artwork use alpha 0, with no stray pixels, added drop shadow, matte, border or checkerboard.
+```
+
+### #21b Inside of wide sleeves, with #21 · `Sleeve_Inside_LR.png`
+
+For the same sleeves. This is what shows inside each opening, behind the hand.
+
+```text
+Draw one hidden layer in the exact style, line weight and shading of the reference image.
+Draw only the far inner side of the two sleeve openings: the lining that shows behind each hand, from one corner of the cuff to the other, darker than the outside of the sleeve and with an outline along its lower edge. Continue its upper part a little way up, where the front of the sleeve covers it. Exclude the outside of the sleeves, the hands, the forearms and everything else.
+Output one RGBA PNG named Sleeve_Inside_LR.png. Keep the input canvas dimensions, scale and coordinates. No crop, zoom, recentering, mirroring or extra objects. Preserve edge antialiasing. Outside the requested artwork use alpha 0, with no stray pixels, added drop shadow, matte, border or checkerboard.
+```
+
+### #21c Hand signs, one per file, with #21
+
+Draw the signs for the character's right hand only. The editor mirrors them for the left one, and leans the hand with the thumb out so that the thumb points up. One side of a sign is enough, and signs you leave out cannot be picked in the editor.
+
+| Sign | File, palm side | File, back of the hand | Layer ID |
+| --- | --- | --- | --- |
+| A relaxed open hand with the fingers close together | `Hand_Palm.png` | `Hand_Palm_Back.png` | `palm`, `palmBack` |
+| A closed fist with the thumb across the fingers | `Hand_Fist.png` | `Hand_Fist_Back.png` | `fist`, `fistBack` |
+| The index finger stretched out, the others curled | `Hand_Point.png` | `Hand_Point_Back.png` | `point`, `pointBack` |
+| The index and the middle finger stretched out as a V | `Hand_Peace.png` | `Hand_Peace_Back.png` | `peace`, `peaceBack` |
+| A fist with the thumb stretched out sideways, at a right angle to the forearm | `Hand_Thumb.png` | `Hand_Thumb_Back.png` | `thumb`, `thumbBack` |
+
+```text
+Draw one new hand in the exact style, line weight, skin tone and shading of the reference image.
+Draw only the character's anatomical RIGHT hand making this sign: [sign from the table]. Show it from [the palm side / the back of the hand]. It takes the place of the right hand in the original: keep the center and the width of the wrist, the direction of the forearm and the size of the hand, and let stretched fingers point away from the forearm. From the palm side the thumb is on the outer side, away from the body. From the back of the hand it is on the side of the body. Make sure that the hand has exactly five fingers. End the wrist with a smooth rounded cap that fits inside the sleeve. Exclude the original hand, the sleeve, the forearm and everything else.
+Output one RGBA PNG named [file from the table]. Keep the input canvas dimensions, scale and coordinates. No crop, zoom, recentering, mirroring or extra objects. Preserve edge antialiasing. Outside the requested artwork use alpha 0, with no stray pixels, added drop shadow, matte, border or checkerboard.
 ```
 
 ### #22A Left arm with hand, default · `Arm_L.png`
@@ -403,16 +445,16 @@ Output one RGBA PNG named Hair_Back.png. Keep the input canvas dimensions, scale
 
 ## 5. Assemble and import the PSD
 
-The editor replaces artwork on the built-in 46-layer rig. Joints, warps and physics stay tuned for that character, so results are best with a similar front-facing pose and proportions. Use artwork you have the right to edit.
+The editor replaces artwork on the built-in 62-layer rig. Joints, warps and physics stay tuned for that character, so results are best with a similar front-facing pose and proportions. Use artwork you have the right to edit.
 
 1. Compare every PNG with the original. If your image tool added padding around the canvas, crop the same padding from every PNG. Do not trim each part to its own edges, or it will lose its position. Undo any scaling using at least two matching points, such as the eye corners. Do not stretch parts to make them fit.
-2. Build the PSD at **1750 × 2336 px** in an editor that saves layered PSD files, such as Photoshop, Clip Studio Paint, Photopea or GIMP. Other sizes are scaled to this canvas. A different aspect ratio is scaled by height and centered without stretching, and anything beyond the sides is cropped. Scale and move the whole set together so the character's midline sits near x = 875 and the face and joints match the built-in layout. A PSD exported from the built-in character works as a positioning guide. Delete its layers before you import yours. Arms that hang down bend at the shoulder when they are raised and stay attached to the torso. Arms that are raised or stretched out in your artwork turn in one piece.
+2. Build the PSD at **1750 × 2336 px** in an editor that saves layered PSD files, such as Photoshop, Clip Studio Paint, Photopea or GIMP. Other sizes are scaled to this canvas. A different aspect ratio is scaled by height and centered without stretching, and anything beyond the sides is cropped. Scale and move the whole set together so the character's midline sits near x = 875 and the face and joints match the built-in layout. A PSD exported from the built-in character works as a positioning guide. Delete its layers before you import yours. Arms that hang down bend at the shoulder when they are raised and stay attached to the torso. Arms that are raised or stretched out in your artwork do not bend there. The editor finds the elbows and wrists by itself. If an arm or a hand bends in the wrong place, open **Align layers** in the **Layer** tab and drag its orange dot.
 3. Name each layer after its file, such as `Hair_Back` or `Hair_Back.png`, or after a layer ID, such as `back`. To add your own label, put `·`, `:` or `|` after the ID, as in `back · Back Hair`. Names like `back_hair` or `Ornament_Head_2` are skipped. Use each name once, and merge several items from #1, #17 or #27 into one layer per group. Layer order and folders do not matter, because the editor uses its own order.
 4. `R` and `L` mean the character's own right and left. Files that fill both sides are split at x = 875. If a part crosses that line, separate it yourself and name the layers by ID, such as `irisR` and `irisL`.
 5. Apply layer opacity, layer masks and effects to the pixels, and keep every layer in Normal blend mode. The importer reads the pixels of each layer and ignores its opacity and blend mode, so a Multiply shadow would look different. Hidden layers are imported too, so delete any you do not want. Clipping is automatic: the eye whites mask the irises and highlights, and the mouth interior masks the teeth and tongue.
-6. Import the PSD as a new character. Parts you skipped, including the separate highlights when you use #10A, are not shown and are marked **Missing** in the **Layers & Parts** list. If a required part is missing, the import message names it. Add it to the PSD and use **Update PSD** on the character.
+6. Import the PSD as a new character. Parts you skipped, including the separate highlights when you use #10A, are not shown and are marked **Missing** in the **Layers & Parts** list. Layers of #21 to #21c that you skipped are not listed at all. If a required part is missing, the import message names it. Add it to the PSD and use **Update PSD** on the character.
 
-`Hair_Ahoge` and `Hand_LR` have no matching layer and are skipped. Merge the ahoge into `Hair_Bangs` or `Hair_Back`, and use #22A and #23A for the arms.
+`Hair_Ahoge` has no matching layer and is skipped. Merge the ahoge into `Hair_Bangs` or `Hair_Back`. Leave out `Hand_LR` if your arms come from #22A and #23A, or the character has every hand twice.
 
 ## 6. Check the result
 
@@ -423,6 +465,7 @@ The editor replaces artwork on the built-in 46-layer rig. Joints, warps and phys
 - [ ] Moving slowly from closed to open to round mouth shows no double lines or missing frames.
 - [ ] Head turns at 0°, ±15° and ±30° show no gaps between the side hair and front locks, at the ear bases or under the chin.
 - [ ] Raising each arm to 90° and moving the tail reveals no open seams, duplicated fingers or holes in the clothing. The underside of the raised arm has an outline. The legs do not move, so check their overlaps in the still pose.
+- [ ] With separate hands, turning each wrist to ±45° shows no gap at the sleeve. Every sign sits on the wrist, has five fingers and is as large as the other hands.
 
 ## License
 

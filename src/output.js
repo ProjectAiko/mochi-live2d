@@ -2,6 +2,7 @@ import { mixCamera, outputCamera } from './camera.js';
 import { createAssetBuilder } from './character-assets.js';
 import { initialEdits, readProject, withVisibility } from './edit-state.js';
 import { idlePose } from './idle.js';
+import { picked } from './keyframes.js';
 import {
   BACKGROUNDS,
   LIVE_EVENT,
@@ -240,7 +241,7 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     if (!live) return idlePose(now / 1000, settings.idle, settings.keyframes);
     const follow = 1 - Math.exp(-dt / FOLLOW);
     for (const key of Object.keys(neutral)) followed[key] += (target[key] - followed[key]) * follow;
-    followed.happyEye = target.happyEye;
+    for (const key of ['happyEye', ...picked]) followed[key] = target[key];
     return followed;
   }
 

@@ -121,7 +121,9 @@ Send `CallVendorRequest` with the message in `event_data`:
 | `brow`, `browR`, `browL` | -1 to 1 | Mood of the eyebrows, height of the right one, height of the left one |
 | `lean` | -10 to 10 | Leans the upper body. Positive is toward the right of the picture |
 | `armR`, `armL` | -10 to 90 | Raises the right and the left arm to the side, in degrees. 0 is down and about 70 is level |
-| `elbowR`, `elbowL` | -60 to 130 | Bends the right and the left elbow, in degrees. 0 is straight, positive raises the hand, and negative brings it toward the body, or behind the clothes while the arm is down |
+| `elbowR`, `elbowL` | -140 to 130 | Bends the right and the left elbow, in degrees. 0 is straight, positive raises the hand to the side, and negative brings the forearm in front of the body |
+| `wristR`, `wristL` | -45 to 45 | Bends the right and the left wrist, in degrees. Positive is away from the body, negative toward it. Only for characters whose hands are layers of their own |
+| `signR`, `signL` | 0 to 5, whole numbers | The sign of the right and the left hand: 0 automatic, 1 open palm, 2 fist, 3 pointing finger, 4 peace sign, 5 thumbs up. Only for characters that have layers for hand signs |
 | `shrugR`, `shrugL` | 0 to 1 | Shrugs the right and the left shoulder |
 | `blush`, `breath` | 0 to 1 | Blush, breathing in |
 | `bodyX`, `bodyY`, `bodyZ` | -1 to 1 | Moves the whole character. Positive is toward the right of the picture, up, and closer |

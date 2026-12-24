@@ -1,5 +1,5 @@
 import { EXPRESSIONS, EXPR_BASE, NO_EXPRESSION } from './expressions.js';
-import { controls, upperBody } from './keyframes.js';
+import { controls, picked, untracked, upperBody } from './keyframes.js';
 import { clamp } from './motion.js';
 
 // Faces that belong to a character, next to the ones that every character has.
@@ -15,17 +15,17 @@ const FACE = controls.filter(([key]) => !['breath', 'wind'].includes(key));
 const HEAD = { yaw: 0, pitch: 0, roll: 0 };
 // Where somebody looks while pressing a button, and with which hand, says nothing
 // about the face.
-const PRESSING = [...Object.keys(HEAD), 'gaze', 'gazeY', ...upperBody];
+const PRESSING = [...Object.keys(HEAD), 'gaze', 'gazeY', ...upperBody.filter((key) => !untracked.includes(key))];
 // Nobody sees less than this share of a range. The camera is never quite still,
-// so more of it is noise.
+// so more of it is noise wherever it moves something.
 const UNSEEN = 0.01;
 const NOISE = 0.05;
 
 export function faceOf(pose, { isTracked = false } = {}) {
-  const least = isTracked ? NOISE : UNSEEN;
   const values = {};
   for (const [key, min, max] of FACE) {
-    const value = Math.round(clamp(pose[key], min, max) * 100) / 100;
+    const value = Math.round(clamp(pose[key], min, max) * 100) / 100,
+      least = isTracked && !untracked.includes(key) ? NOISE : UNSEEN;
     if (isTracked && PRESSING.includes(key)) continue;
     if (Math.abs(value) >= (max - min) * least) values[key] = value;
   }
@@ -90,7 +90,8 @@ function readValues(raw) {
   for (const [key, min, max] of FACE) {
     const value = raw[key];
     if (value === undefined) continue;
-    if (!Number.isFinite(value) || value < min || value > max) throw Error('error.faces');
+    const isWhole = !picked.includes(key) || Number.isInteger(value);
+    if (!Number.isFinite(value) || value < min || value > max || !isWhole) throw Error('error.faces');
     values[key] = value;
   }
   return values;

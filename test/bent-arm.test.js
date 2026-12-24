@@ -4,6 +4,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import {
   apart, createStage, doc, offFrom, partOf, render, showing, shown, sides, still, textures, withArms,
 } from './arm-stage.js';
+import { createJoints, readLimbs } from '../src/arm-layers.js';
 import { onlyA, readPicture, SAMPLE } from '../src/arm-picture.js';
 import { cutAt, findElbow } from '../src/elbow.js';
 import { neutral } from '../src/motion.js';
@@ -290,7 +291,9 @@ test('An arm that is see-through needs no more room than the canvas has, or none
     return c.getImageData(0, 0, width, height).data;
   };
   const pose = { ...poseOf('armR', 30, 60), ...poseOf('armL', 30, 60) };
-  // Whatever the pictures and the meshes of the arms take is there from the first frame on.
+  // Whatever the pictures and the meshes of the arms take is there from the first frame on. No canvas can be empty.
+  assert.ok(!shoot([400, 300], 1, [9000, 9000], pose).some(Boolean));
+  assert.ok(sizes.every(([width, height]) => width > 0 && height > 0), JSON.stringify(sizes));
   shoot([400, 300], 4, [600, 700], pose);
   sizes.length = 0;
   assert.ok(shoot([500, 200], 4, [600, 700], pose).some(Boolean));
@@ -574,8 +577,9 @@ test('The mesh of a bent arm is quick to draw without a graphics card, as it has
 
 test('The mesh of a bent arm has room for all of its upper arm', () => {
   for (const id of ids) {
-    const picture = readPicture(partOf(id), textures[id], createCanvas),
-      elbow = findElbow(picture.samples, SAMPLE, doc.pivots[id]);
+    const limbs = readLimbs(id.at(-1), partOf, textures, createCanvas),
+      { picture } = limbs.arm,
+      { elbow } = createJoints(limbs, doc.pivots[id], sides[id])({});
     for (const bend of [-50, 60]) {
       const { upperAt } = cutAt(elbow, Math.sign(-sides[id] * bend)),
         { left, top, source: { width, data } } = onlyA(picture, upperAt),

@@ -33,8 +33,16 @@ const FADE = 30;
 const NARROW = [0.45, 0.36];
 // The skin right at the elbow belongs to both pieces, or it would tear where all directions meet. These are pixels.
 const HUB = [4, 2];
+// Whatever is inside of a sleeve may only be where the forearm covers it, or it would shine through the soft edge.
+const COVERED = [0.97, 1];
 
 const smooth = (t) => t * t * (3 - 2 * t);
+
+/** The direction from the elbow in which the two pieces of an arm that bends in one way stop to show the same skin. */
+export function edgeOfShared({ down: [dx, dy] }, way) {
+  const [below, out] = [Math.sin((FAN[1] + LAP) * rad), way * Math.cos((FAN[1] + LAP) * rad)];
+  return [below * dx + out * dy, below * dy - out * dx];
+}
 
 // The direction halfway between two others.
 function halfway([x, y], [u, v]) {
@@ -64,7 +72,7 @@ export function findElbow(places, step, joint, chosen = null) {
   const { length, hand, corner, isFolded, arm, pieces } = followArm(places, step, joint),
     straight = towards(joint, hand).map((share, n) => joint[n] + share * DOWN_THE_ARM * length),
     [ex, ey] = chosen ?? straight.map((value, n) => mix(value, corner.at[n], corner.sure)),
-    upperArm = Math.max(1, Math.hypot(ex - joint[0], ey - joint[1])),
+    upperArm = Math.hypot(ex - joint[0], ey - joint[1]),
     [dx, dy] = halfway(towards(joint, [ex, ey]), towards([ex, ey], hand));
   // Seen from the elbow: how far down the arm a place is, and how far to one side.
   const down = ([x, y]) => (x - ex) * dx + (y - ey) * dy,
@@ -87,8 +95,8 @@ export function findElbow(places, step, joint, chosen = null) {
  * Cuts an arm in two at its elbow.
  * @param {{ at: [number, number], down: [number, number], half: number }} elbow
  * @param {number} way in which the forearm turns: 1 is clockwise, and -1 the other one
- * @returns how much of a place the two pieces show with `upperAt` and `foreAt`, and with `shareAt` how much of the turn it takes
- *   part in as a part of the upper arm. All of them go from 0 to 1.
+ * @returns how much of a place the two pieces show with `upperAt` and `foreAt`, and what is inside of the sleeve with `insideAt`.
+ *   `shareAt` tells how much of the turn a place takes part in as a part of the upper arm. All of them go from 0 to 1.
  */
 export function cutAt({ at: [ex, ey], down: [dx, dy], half }, way) {
   const [fade, soft] = NARROW.map((share) => clamp(share * half, 1, FADE));
@@ -100,17 +108,22 @@ export function cutAt({ at: [ex, ey], down: [dx, dy], half }, way) {
     const end = FAN[1] + clamp(LEAST_LAP / Math.max(1, away) / rad, LAP, 90 - FAN[1]);
     return { below, out, away, degrees: Math.atan2(below, out) / rad, end };
   };
+  // Most places are so far down the arm that nobody has to look any closer.
+  const whole = Math.tan((FAN[1] + LAP - 1) * rad);
+  const foreAt = (x, y) => {
+    if ((x - ex) * dx + (y - ey) * dy > whole * Math.max(0, way * ((x - ex) * dy - (y - ey) * dx))) return 1;
+    const { below, out, away, degrees } = seen(x, y),
+      hub = ramp(away, ...HUB);
+    if (out > 0) return Math.max(hub, smooth(ramp(degrees, FAN[1], FAN[1] + LAP - 2)));
+    return below >= 0 ? 1 : Math.max(hub, smooth(ramp(below, -fade, 0)) * smooth(ramp(-out, 0, soft)));
+  };
   return {
     upperAt(x, y) {
       const { below, out, degrees, end } = seen(x, y);
       return out > 0 ? ramp(degrees, end, end - 2) : ramp(below, 2, 1);
     },
-    foreAt(x, y) {
-      const { below, out, away, degrees } = seen(x, y),
-        hub = ramp(away, ...HUB);
-      if (out > 0) return Math.max(hub, smooth(ramp(degrees, FAN[1], FAN[1] + LAP - 2)));
-      return below >= 0 ? 1 : Math.max(hub, smooth(ramp(below, -fade, 0)) * smooth(ramp(-out, 0, soft)));
-    },
+    foreAt,
+    insideAt: (x, y) => ramp(foreAt(x, y), ...COVERED),
     shareAt(x, y) {
       const { degrees, end } = seen(x, y);
       // There is nothing to see beyond the lap, but a cell that is cut off there may have a corner anywhere.

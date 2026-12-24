@@ -1,12 +1,14 @@
-import { controls, sampleTracks, duration, hasKeys } from './keyframes.js';
+import { controls, sampleTracks, duration, hasKeys, picked, untracked } from './keyframes.js';
+import { SIGNS } from './hands.js';
+import { createSignPicker } from './sign-picker.js';
 import { createTimelineEditor } from './timeline-editor.js';
 import { createRecorder, movedBy } from './recorder.js';
 import { windPresets } from './wind.js';
 import { partLabel } from './part-labels.js';
 import { createEditStore, EditHistory, initialEdits, missingParts, settingsFile, projectFile, readProject, withVisibility } from './edit-state.js';
-import { drawJoints, gripOf, placeIn } from './elbow-handle.js';
+import { bonesAt, drawBones, gripOf, jointOf, placeIn } from './joint-handle.js';
 import {
-  compactLayer, createLayerStage, dragOffset, moveLayerOrder, offsetOf, resolveLayerOrder, withoutOffset,
+  compactLayer, createLayerStage, dragOffset, isListed, moveLayerOrder, offsetOf, resolveLayerOrder, withoutOffset,
 } from './layer-stage.js';
 import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
@@ -35,7 +37,7 @@ import {
   readSettings,
   clamp,
 } from './motion.js';
-import { ARMS, defaults, point, rigControls } from './skeleton.js';
+import { defaults, point, rigControls } from './skeleton.js';
 import { createRenderer } from './render.js';
 import { stageCamera } from './camera.js';
 import { createAssetBuilder } from './character-assets.js';
@@ -95,8 +97,7 @@ const makeCanvas = (width, height) =>
   Object.assign(document.createElement('canvas'), { width, height });
 
 // The sliders in these places have a field next to them for the exact value.
-const EXACT = ['offsets', 'elbow'];
-const ELBOW_LABELS = ['layer.elbowX', 'layer.elbowY'];
+const EXACT = ['offsets', 'joint'];
 
 function range(container, label, min, max, step, onChange) {
   const isExact = EXACT.includes(container);
@@ -276,6 +277,7 @@ async function main() {
   };
   const explain = (err) => Object.hasOwn(DICT.ja, err.message) ? tr(err.message) : err.message;
   const labelFor = (id) => partLabel(id, resolveLang());
+  const nameOfSign = (sign) => (sign ? labelFor(SIGNS[sign - 1]) : tr('sign.auto'));
 
   function download(blob, name) {
     if (!blob) {
@@ -344,7 +346,8 @@ async function main() {
     $('status').textContent = tr(key, values);
   }
   const editor = createTimelineEditor({
-    tr, read: () => state.keyframes,
+    tr, nameOfSign,
+    read: () => state.keyframes,
     save: saveKeyframes,
     seek: seekCustom,
     audition(key, value, seconds) {
@@ -385,18 +388,23 @@ async function main() {
     t = seconds;
     syncPose();
   }
+  // Whether the hands are as somebody has chosen them, and not as the timeline or the idle motion holds them.
+  const hasChosenHands = () => !timelinePose && mode !== 'idle';
+  // The hands from before a take. They do not change until its end.
+  let takeHands = {};
   // A source that is on already stays on after the take, with the face it had.
   function prepareTake(source) {
     const isOn = mode === source,
       before = { ...pose };
+    takeHands = valuesOf(untracked, hasChosenHands() ? before : neutral);
     // What plays along comes and goes with the take.
     const rewind = () => {
       (isOn ? showTimeline : seekCustom)(0);
       cut();
     };
     rewind();
-    return () => {
-      if (isOn && source === 'mouse') pose = { ...before, ...movedNow(source) };
+    return (moved) => {
+      if (isOn) pose = { ...before, ...valuesOf(moved) };
       rewind();
     };
   }
@@ -427,20 +435,39 @@ async function main() {
     dirty = true;
   };
 
+  // Everything else about a hand can go on following the camera or the mouse.
+  function moveHand(key, value) {
+    if (!TRACKING.includes(mode)) changeMode('manual');
+    pose[key] = value;
+    // An overlay would hide what is chosen by hand.
+    if (performer.goal(pose)[key] !== value) live?.perform({ type: 'stop' });
+    syncPose();
+  }
+  function moveSlider(key, v, gesture) {
+    if (untracked.includes(key)) return moveHand(key, v);
+    changeMode('manual');
+    if (key === 'wind' && state.wind) return setWind({ ...state.wind, strength: v }, gesture);
+    pose[key] = v;
+    if (key === 'wind') manualWind = v;
+    if (key === 'round' && v > 0 && pose.open < 0.1) pose.open = 0.6;
+    syncPose();
+  }
   const sliders = controls.map(([key, min, max]) => [
     key,
-    range('poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v, gesture) => {
-      changeMode('manual');
-      if (key === 'wind' && state.wind) {
-        setWind({ ...state.wind, strength: v }, gesture);
-        return;
-      }
-      pose[key] = v;
-      if (key === 'wind') manualWind = v;
-      if (key === 'round' && v > 0 && pose.open < 0.1) pose.open = 0.6;
-      syncPose();
-    }),
+    picked.includes(key)
+      ? createSignPicker($('signs'), { nameOf: nameOfSign, pick: (sign) => moveHand(key, sign) })
+      : range('poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v, gesture) => moveSlider(key, v, gesture)),
   ]);
+  // A character may have pictures for all signs, for some or for none.
+  function syncSigns() {
+    let most = 0;
+    for (const [key, set] of sliders.filter(([key]) => picked.includes(key))) {
+      const signs = render.signsOf(key.replace('sign', 'arm'), state.layers);
+      set.offer(signs);
+      most = Math.max(most, signs.length);
+    }
+    $('signHint').textContent = tr(most ? 'hand.hint' : 'hand.none');
+  }
 
   function syncXYUI() {
     const handle = $('xyHandle');
@@ -513,7 +540,7 @@ async function main() {
   function buildGroupedParts(order) {
     const list = [];
     const pairedSeen = new Set();
-    for (const p of [...resolveLayerOrder(doc, order)].reverse()) {
+    for (const p of resolveLayerOrder(doc, order).filter(isListed).reverse()) {
       if (pairedSeen.has(p.id)) continue;
       const m = p.id.match(/^(.+)(L|R)$/);
       const pR = m ? partById.get(m[1] + 'R') : null;
@@ -555,9 +582,7 @@ async function main() {
       tr('status.parts');
   }
 
-  // The controls that the mouse or the camera moves, and where they are.
-  const moved = (source) => movedBy(source, { hasBody: recorder.hasBody });
-  const movedNow = (source) => Object.fromEntries(moved(source).map((key) => [key, pose[key]]));
+  const valuesOf = (keys, from = pose) => Object.fromEntries(keys.map((key) => [key, from[key]]));
 
   // An empty timeline has nothing to play.
   const idleStyle = () =>
@@ -591,13 +616,16 @@ async function main() {
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
     if (value !== 'play' && value !== 'paused') {
+      // The mouse only moves the head, so half a blink or a raised arm would stay for good. A sign may have been chosen.
+      if (value === 'mouse' && ['idle', 'play', 'camera'].includes(mode))
+        pose = { ...neutral, ...valuesOf([...movedBy(value), ...(mode === 'camera' ? untracked : [])]) };
+      // The camera does not move the hands either.
+      if (value === 'camera' && !hasChosenHands()) for (const key of untracked) pose[key] = 0;
       if (timelinePose) {
         dyn.reset();
         motion = still;
       }
       timelinePose = false;
-      // The mouse only moves the head, so half a blink or a raised arm would stay for good.
-      if (value === 'mouse' && ['idle', 'play', 'camera'].includes(mode)) pose = { ...neutral, ...movedNow(value) };
       pose.wind = value === 'idle' ? 0 : manualWind;
     }
     if (value === 'idle') idler.cut();
@@ -1705,14 +1733,20 @@ async function main() {
   const layerOpacity = range('offsets', tr('layer.opacity'), 0, 100, 1, (v, gesture) =>
     patch('opacity', v / 100, part.value, gesture),
   );
-  // Where the elbow of an arm is in its picture. The program looks for it there until somebody chooses a place.
-  const elbowOf = (id) => placeIn(partById.get(id), state.layers[id], render.jointsOf(id, state.layers).elbow);
-  const elbowSliders = ELBOW_LABELS.map((key, n) =>
-    range('elbow', tr(key), 0, 1, 1, (value, gesture) => {
-      patch('elbow', elbowOf(part.value).map((old, i) => (i === n ? value : old)), part.value, gesture);
+  // The bones that meet at the joint of a layer, if it has one.
+  function bonesOf(id) {
+    const found = partById.get(id).missing ? null : jointOf(id);
+    return found && bonesAt(render.jointsOf(found.arm, state.layers), found.joint);
+  }
+  // Where that joint is in its picture. The program looks for it there until somebody chooses a place.
+  const jointIn = (id) => placeIn(partById.get(id), state.layers[id], bonesOf(id)[1]);
+  const jointSliders = [0, 1].map((n) =>
+    range('joint', '', 0, 1, 1, (value, gesture) => {
+      const place = jointIn(part.value).map((old, i) => (i === n ? value : old));
+      patch(jointOf(part.value).joint, place, part.value, gesture);
     }),
   );
-  $('findElbow').onclick = () => patch('elbow', null);
+  $('findJoint').onclick = () => patch(jointOf(part.value).joint, null);
   $('visible').onchange = (e) => patch('visible', e.target.checked);
   if ($('layerLocked')) {
     $('layerLocked').onchange = (e) => patch('locked', e.target.checked);
@@ -1972,19 +2006,23 @@ async function main() {
     };
   }
 
-  function syncElbow(p, l) {
-    const isArm = ARMS.includes(p.id) && !p.missing;
-    $('elbowTools').hidden = !isArm;
-    if (!isArm) return;
-    const place = elbowOf(p.id);
-    elbowSliders.forEach((set, n) => {
+  function syncJoint(p, l) {
+    const hasJoint = !!bonesOf(p.id);
+    $('jointTools').hidden = !hasJoint;
+    if (!hasJoint) return;
+    const { joint, arm, labels, find, hint } = jointOf(p.id),
+      place = jointIn(p.id),
+      isWhole = joint === 'elbow' && render.jointsOf(arm, state.layers).isWhole;
+    jointSliders.forEach((set, n) => {
       const first = [p.x, p.y][n];
+      set.label(tr(labels[n]));
       set.limits(first, first + [p.width, p.height][n]);
       set(place[n]);
       set.disabled(l.locked);
     });
-    $('findElbow').disabled = l.locked || !l.elbow;
-    $('elbowHint').textContent = tr(render.jointsOf(p.id, state.layers).isWhole ? 'layer.wholeArm' : 'layer.elbowHint');
+    $('findJoint').textContent = tr(find);
+    $('findJoint').disabled = l.locked || !l[joint];
+    $('jointHint').textContent = tr(isWhole ? 'layer.wholeArm' : hint);
   }
 
   function syncPosition() {
@@ -2000,13 +2038,20 @@ async function main() {
       ctrl.disabled(l.locked);
     }
     if ($('centerPivot')) $('centerPivot').disabled = l.locked;
-    syncElbow(p, l);
+    syncJoint(p, l);
     $('baseXY').textContent = 'X ' + p.x + '   Y ' + p.y;
     $('resultXY').textContent = 'X ' + (p.x + l.x) + '   Y ' + (p.y + l.y);
     invalidate();
   }
 
+  // Leaves out the layers that a character does without. Safari shows options that are hidden, so they are disabled as well.
+  function offerParts() {
+    for (const option of part.options ?? part.children)
+      option.hidden = option.disabled = !isListed(partById.get(option.value));
+    if (!isListed(partById.get(part.value))) part.value = doc.parts.findLast(isListed).id;
+  }
   function syncLayer() {
+    offerParts();
     const p = doc.parts.find((p) => p.id === part.value),
       l = currentLayer();
     syncPosition();
@@ -2020,6 +2065,7 @@ async function main() {
       (p.edited ? tr('layer.edited') : '') +
       (p.mask ? tr('layer.mask') + p.mask : '');
     renderPartsList();
+    syncSigns();
   }
   part.onchange = syncLayer;
   $('resetLayer').onclick = () => {
@@ -2319,20 +2365,17 @@ async function main() {
     }
     return best;
   }
-  // The joints of the selected arm, if the alignment view shows them.
-  function shownJoints() {
-    const isShown = !$('layerOriginal').checked && ARMS.includes(part.value) && currentLayer().visible;
-    return isShown ? render.jointsOf(part.value, state.layers) : null;
+  // The bones of the selected layer, if the alignment view shows them.
+  const shownBones = () => (!$('layerOriginal').checked && currentLayer().visible ? bonesOf(part.value) : null);
+  function gripJoint(place) {
+    const bones = currentLayer().locked ? null : shownBones();
+    return bones && gripOf(bones, place, lastCamera.ratio / lastCamera.scale);
   }
-  function gripElbow(place) {
-    const joints = currentLayer().locked ? null : shownJoints();
-    return joints && gripOf(joints, place, lastCamera.ratio / lastCamera.scale);
-  }
-  function dragElbow([x, y]) {
+  function dragJoint([x, y]) {
     const { id, grip } = layerDrag,
-      elbow = placeIn(partById.get(id), state.layers[id], [x + grip[0], y + grip[1]]);
-    if (`${elbow}` === `${elbowOf(id)}`) return;
-    state.layers[id] = compactLayer({ ...currentLayer(id), elbow });
+      place = placeIn(partById.get(id), state.layers[id], [x + grip[0], y + grip[1]]);
+    if (`${place}` === `${jointIn(id)}`) return;
+    state.layers[id] = compactLayer({ ...currentLayer(id), [jointOf(id).joint]: place });
     syncPosition();
   }
   screen.onpointerdown = (e) => {
@@ -2346,7 +2389,7 @@ async function main() {
       if ($('layerOriginal').checked) return;
       const m = screenToModel(e.clientX, e.clientY);
       if (!m) return;
-      const grip = gripElbow(m),
+      const grip = gripJoint(m),
         id = grip ? part.value : layerStage.pick(state.layers, part.value, ...m, state.layerOrder);
       if (!id) return;
       part.value = id;
@@ -2386,7 +2429,7 @@ async function main() {
     if (!m) return;
     if (layerDrag) {
       if (e.pointerId !== layerDrag.pointerId) return;
-      if (layerDrag.grip) return dragElbow(m);
+      if (layerDrag.grip) return dragJoint(m);
       const { id, start, offset } = layerDrag;
       const next = dragOffset(offset, m[0] - start[0], m[1] - start[1], e,
         $('layerSnap').checked, partById.get(id), doc);
@@ -2399,7 +2442,7 @@ async function main() {
       return;
     }
     if (aligning) {
-      if (screen.style) screen.style.cursor = gripElbow(m) ? 'grab' : 'crosshair';
+      if (screen.style) screen.style.cursor = gripJoint(m) ? 'grab' : 'crosshair';
       return;
     }
     if (warpDrag) {
@@ -2899,7 +2942,7 @@ async function main() {
         const inputName = ($('newCharName')?.value || '').trim();
         const fallbackName = file.name.replace(/\.psd$/i, '').trim() || tr('files.new');
         const charName = payload.name || inputName || fallbackName;
-        const { missing, required } = missingParts(doc, Object.keys(partOverrides));
+        const { missing, expected, required } = missingParts(doc, Object.keys(partOverrides));
         const hideMissing = missing.length > 0;
         const built = await buildCharacterAssets(partOverrides);
         const thumbRender = createRenderer(
@@ -2939,8 +2982,8 @@ async function main() {
         showFilesFeedback(
           [
             reportImport('files.imported', saved.name, stored),
-            hideMissing && tr('files.missingParts', { n: missing.length }),
-            hideMissing && requiredNames.length && tr('files.requiredParts', { names: requiredNames.join(', ') }),
+            expected.length && tr('files.missingParts', { n: expected.length }),
+            requiredNames.length && tr('files.requiredParts', { names: requiredNames.join(', ') }),
           ].filter(Boolean).join(' · '),
           !stored,
         );
@@ -2968,7 +3011,8 @@ async function main() {
     const context = canvas.getContext('2d');
     if (aligning) {
       const original = $('layerOriginal').checked;
-      layerStage.draw(context, original ? {} : state.layers, original ? null : part.value, 0, false, original ? null : state.layerOrder);
+      layerStage.draw(context, original ? {} : state.layers, original ? null : part.value,
+        0, false, original ? null : state.layerOrder);
     } else {
       render(context, stagePose(), motion, state.layers, state.rig, {}, state.warps, state.layerOrder);
     }
@@ -3062,8 +3106,8 @@ async function main() {
       const original = $('layerOriginal').checked;
       layerStage.draw(c, original ? {} : state.layers, original ? null : part.value,
         ratio / scale, $('layerGuides').checked, original ? null : state.layerOrder);
-      const joints = shownJoints();
-      if (joints) drawJoints(c, joints, ratio / scale, currentLayer().locked);
+      const bones = shownBones();
+      if (bones) drawBones(c, bones, ratio / scale, currentLayer().locked);
       c.restore();
       return;
     }
@@ -3123,7 +3167,7 @@ async function main() {
   function movePose(now, realDt) {
     const dt = realDt * speed;
     if (recorder.isBusy && TRACKING.includes(mode))
-      pose = { ...custom.sample(t), wind: manualWind, ...movedNow(mode) };
+      pose = { ...custom.sample(t), wind: manualWind, ...valuesOf(recorder.moved, { ...pose, ...takeHands }) };
     if (mode === 'idle') {
       pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes);
     } else if (mode === 'play') {
@@ -3148,10 +3192,10 @@ async function main() {
       const tSec = now * 0.001,
         target = { ...camTarget, ...bodyCam.pose };
       // Arms that nobody watches hang down, unless they play along with a take.
-      const isAlong = (key) => recorder.isBusy && !moved(mode).includes(key);
+      const own = recorder.isBusy ? recorder.moved : smoothed;
       for (const key of smoothed) {
         // `cut` is enough to get from there to what the camera sees.
-        if (isAlong(key)) smoother.reset([key]);
+        if (!own.includes(key)) smoother.reset([key]);
         else pose[key] = smoother.follow(key, target[key], tSec, camOpts.smooth);
       }
       pose.happyEye = camTarget.happyEye;
@@ -3270,7 +3314,6 @@ async function main() {
     layerPivotX.label(tr('layer.pivotX'));
     layerPivotY.label(tr('layer.pivotY'));
     layerOpacity.label(tr('layer.opacity'));
-    elbowSliders.forEach((set, i) => set.label(tr(ELBOW_LABELS[i])));
     for (const [key, set] of rigSliders) set.label(tr('rig.' + key));
     for (const opt of part.options ?? part.children)
       opt.textContent = labelFor(opt.value) + ' · ' + opt.value;

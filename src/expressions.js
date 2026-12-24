@@ -25,6 +25,10 @@ export const EXPR_BASE = {
   armL: 0,
   elbowR: 0,
   elbowL: 0,
+  wristR: 0,
+  wristL: 0,
+  signR: 0,
+  signL: 0,
   shrugR: 0,
   shrugL: 0,
 };

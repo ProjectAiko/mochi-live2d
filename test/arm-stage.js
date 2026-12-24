@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 export { apart, offFrom } from './limbs.js';
+import { isOptional } from '../src/hands.js';
 import { area } from '../src/mesh.js';
 import { Dynamics, neutral } from '../src/motion.js';
 import { createRenderer } from '../src/render.js';
@@ -25,11 +26,14 @@ export function showing(ids, patches = {}) {
   );
 }
 
+// An arm whose sleeve does not hang down by itself moves like one picture, which is what most tests are about.
+export const stiff = { ...defaults, sleeve: 0 };
+
 /** Shows a part of the stage with nothing but the arms and the torso. */
 export function createStage([left, top, width, height]) {
   const c = createCanvas(width, height).getContext('2d');
   c.translate(-left, -top);
-  return function frame(pose, layers = showing(bodyAndArms), { draw = render, motion = still, rig = defaults } = {}) {
+  return function frame(pose, layers = showing(bodyAndArms), { draw = render, motion = still, rig = stiff } = {}) {
     c.clearRect(left, top, width, height);
     const result = draw(c, { ...neutral, ...pose }, motion, layers, rig);
     const { data } = c.getImageData(0, 0, width, height);
@@ -68,7 +72,7 @@ export function shown(mesh, x, y) {
   return assert.fail(`The mesh has nothing at ${x}, ${y}`);
 }
 
-/** An imported character may hold its arms in another way, and there may be dirt around them. */
+/** An imported character may hold its arms in another way, and there may be dirt around them. Its hands have no layers. */
 export function withArms(line, addDirt = () => {}, { thickness = 50, height = 520 } = {}) {
   const [x, y, width] = [300, 420, 1140],
     pictures = { ...textures };
@@ -84,6 +88,9 @@ export function withArms(line, addDirt = () => {}, { thickness = 50, height = 52
     addDirt(g, [x, y, width, height], id);
     pictures[id] = sheet;
   }
-  const parts = doc.parts.map((part) => (pictures[part.id] === textures[part.id] ? part : { ...part, x, y, width, height }));
+  const parts = doc.parts.map((part) => {
+    if (isOptional(part.id)) return { ...part, missing: true };
+    return pictures[part.id] === textures[part.id] ? part : { ...part, x, y, width, height };
+  });
   return { x, y, part: { x, y, width, height }, pictures, draw: createRenderer({ ...doc, parts }, pictures, createCanvas) };
 }

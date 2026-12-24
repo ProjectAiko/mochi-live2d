@@ -45,7 +45,7 @@ async function openLayers() {
     e.save.onclick();
     return JSON.parse(await downloads.pop().text()).layers;
   }
-  const values = () => e.elbow.children.map(({ children }) => [+children[1].value, +children[2].value]);
+  const values = () => e.joint.children.map(({ children }) => [+children[1].value, +children[2].value]);
   // What the screen shows next to a place of the stage, by how many of its pixels it is to the right.
   let time = 0;
   function colorAt([x, y], right = 0) {
@@ -64,7 +64,7 @@ test('The elbow of an arm can be dragged as one edit, which undo and Escape take
   choose('armR');
   const [x, y] = found('armR');
   assert.deepEqual(values(), [x, y].map((value) => [Math.round(value), Math.round(value)]));
-  assert.equal(e.findElbow.disabled, true);
+  assert.equal(e.findJoint.disabled, true);
   // Holding it is no choice yet.
   drag([x + 5, y - 4], [x + 5, y - 4]);
   assert.deepEqual(await layers(), {});
@@ -74,7 +74,7 @@ test('The elbow of an arm can be dragged as one edit, which undo and Escape take
   assert.deepEqual(armR, { x: 0, y: 0, visible: true, elbow: armR.elbow });
   near(armR.elbow, [x + 30, y - 40], 1.5);
   assert.deepEqual(values(), armR.elbow.map((value) => [value, value]));
-  assert.equal(e.findElbow.disabled, false);
+  assert.equal(e.findJoint.disabled, false);
   e.editUndo.onclick();
   assert.deepEqual(await layers(), {});
   assert.equal(e.editUndo.disabled, true, 'all of it is one edit');
@@ -89,9 +89,9 @@ test('The elbow of an arm can be dragged as one edit, which undo and Escape take
   drag(armR.elbow, [x - 30, y + 60], { end: null });
   page.keydown({ key: 'Escape', target: { tagName: 'BODY' }, preventDefault() {}, stopPropagation() {} });
   assert.deepEqual(await layers(), { armR });
-  e.findElbow.onclick();
+  e.findJoint.onclick();
   assert.deepEqual(await layers(), { armR: { x: 0, y: 0, visible: true } });
-  assert.equal(e.findElbow.disabled, true);
+  assert.equal(e.findJoint.disabled, true);
   assert.deepEqual(values().map(([value]) => value), [x, y].map(Math.round));
 });
 
@@ -122,7 +122,7 @@ test('An elbow stays in the picture of its arm, wherever the settings of its lay
 test('The sliders and the fields next to them set the elbow as well', async () => {
   const { e, choose, layers, values } = await openLayers();
   choose('armR');
-  const [across, down] = e.elbow.children.map(({ children }) => children),
+  const [across, down] = e.joint.children.map(({ children }) => children),
     [x, y] = found('armR').map(Math.round),
     part = partOf('armR');
   assert.deepEqual([across, down].map(([, input]) => [input.min, input.max]), [
@@ -146,7 +146,7 @@ test('The sliders and the fields next to them set the elbow as well', async () =
 test('Moving a slider of the elbow is one edit, and its name follows the language', async () => {
   const { e, choose, layers } = await openLayers();
   choose('armR');
-  const [name, input, field] = e.elbow.children[0].children,
+  const [name, input, field] = e.joint.children[0].children,
     first = +input.value;
   input.onpointerdown();
   for (const more of [3, 8, 20]) {
@@ -167,9 +167,9 @@ test('Moving a slider of the elbow is one edit, and its name follows the languag
 test('Only an arm has an elbow, and one that is locked or shown as it was drawn keeps it', async () => {
   const { e, drag, choose, layers, colorAt } = await openLayers();
   choose('back');
-  assert.equal(e.elbowTools.hidden, true);
+  assert.equal(e.jointTools.hidden, true);
   choose('armR');
-  assert.equal(e.elbowTools.hidden, false);
+  assert.equal(e.jointTools.hidden, false);
   const [x, y] = found('armR');
   assert.ok(isOrange(colorAt([x, y])));
   e.layerOriginal.checked = true;
@@ -179,11 +179,11 @@ test('Only an arm has an elbow, and one that is locked or shown as it was drawn 
   assert.ok(!isOrange(colorAt([x, y])), 'the picture as it was drawn has no marks');
   e.layerOriginal.checked = false;
   e.layerLocked.onchange({ target: { checked: true } });
-  assert.deepEqual(e.elbow.children.map(({ children }) => children[1].disabled), [true, true]);
+  assert.deepEqual(e.joint.children.map(({ children }) => children[1].disabled), [true, true]);
   drag([x, y], [x + 40, y]);
   choose('armR');
   assert.equal((await layers()).armR.elbow, undefined);
-  assert.equal(e.findElbow.disabled, true);
+  assert.equal(e.findJoint.disabled, true);
   const [red, , blue] = colorAt([x, y]);
   assert.ok(blue > red, 'nobody can move this dot');
   e.layerLocked.onchange({ target: { checked: false } });
@@ -204,10 +204,50 @@ test('An elbow that somebody has chosen cannot be given up while its layer is lo
   const [x, y] = found('armR');
   drag([x, y], [x + 30, y]);
   e.layerLocked.onchange({ target: { checked: true } });
-  assert.equal(e.findElbow.disabled, true);
+  assert.equal(e.findJoint.disabled, true);
   e.layerLocked.onchange({ target: { checked: false } });
-  assert.equal(e.findElbow.disabled, false);
+  assert.equal(e.findJoint.disabled, false);
   assert.ok((await layers()).armR.elbow);
+});
+
+test('The wrist of a hand can be moved in the same way', async () => {
+  const { e, drag, choose, layers, values, colorAt } = await openLayers(),
+    wristOf = (patches) => render.jointsOf('armR', showing(['armR', 'handR'], patches)).wrist,
+    [x, y] = wristOf();
+  choose('armR');
+  assert.ok(!isOrange(colorAt([x, y])));
+  choose('handR');
+  assert.ok(isOrange(colorAt([x, y])));
+  assert.deepEqual(values().map(([value]) => value), [x, y].map(Math.round));
+  drag([x + 3, y - 2], [x + 15, y + 22]);
+  const { armR, handR } = await layers();
+  assert.equal(armR, undefined);
+  assert.deepEqual(handR, { x: 0, y: 0, visible: true, wrist: handR.wrist });
+  near(handR.wrist, [x + 12, y + 24], 1.5);
+  near(wristOf({ handR }), handR.wrist, 1e-6);
+  for (const lang of ['en', 'ja']) {
+    e.langSelect.value = lang;
+    e.langSelect.onchange();
+    const names = e.joint.children.map(({ children }) => children[0].textContent);
+    assert.deepEqual([...names, e.findJoint.textContent, e.jointHint.textContent],
+      ['layer.wristX', 'layer.wristY', 'layer.findWrist', 'layer.wristHint'].map((key) => DICT[lang][key]));
+    choose('armR');
+    assert.deepEqual(
+      [e.findJoint, e.jointHint].map((element) => element.textContent),
+      ['layer.findElbow', 'layer.elbowHint'].map((key) => DICT[lang][key]));
+    choose('handR');
+  }
+  const [across] = e.joint.children.map(({ children }) => children);
+  across[1].value = Math.round(x) + 30;
+  across[1].oninput();
+  assert.deepEqual((await layers()).handR.wrist, [Math.round(x) + 30, handR.wrist[1]]);
+  assert.equal(e.findJoint.disabled, false);
+  e.findJoint.onclick();
+  assert.deepEqual(await layers(), { handR: { x: 0, y: 0, visible: true } });
+  assert.equal(e.findJoint.disabled, true);
+  // A sign has no joint of its own. It turns with the hand.
+  choose('fist');
+  assert.equal(e.jointTools.hidden, true);
 });
 
 test('A character may have its hand at its chest, or an arm less', async () => {
@@ -222,15 +262,15 @@ test('A character may have its hand at its chest, or an arm less', async () => {
   const text = JSON.stringify({ ...backup, name: 'Somebody', parts: backup.parts.map((p) => ({ ...p, ...arms[p.id] })) });
   await e.projectFile.onchange({ target: { files: [Object.assign(new Blob([text]), { name: 'Somebody.mochi.json' })] } });
   choose('armR');
-  assert.equal(e.elbowTools.hidden, false);
-  assert.equal(e.elbowHint.textContent, DICT.ja['layer.wholeArm']);
+  assert.equal(e.jointTools.hidden, false);
+  assert.equal(e.jointHint.textContent, DICT.ja['layer.wholeArm']);
   // It bends as soon as somebody says where.
-  const input = e.elbow.children[0].children[1];
+  const input = e.joint.children[0].children[1];
   input.value = +input.value + 5;
   input.oninput();
-  assert.equal(e.elbowHint.textContent, DICT.ja['layer.elbowHint']);
+  assert.equal(e.jointHint.textContent, DICT.ja['layer.elbowHint']);
   choose('armL');
-  assert.equal(e.elbowTools.hidden, true);
+  assert.equal(e.jointTools.hidden, true);
 });
 
 test('The editor shows the joints of an arm, tells how it moves, and an exported picture has no marks', async () => {
@@ -242,7 +282,7 @@ test('The editor shows the joints of an arm, tells how it moves, and an exported
   // The screen has two pixels for each one of the page, so the dot is 28 of them wide.
   for (const [right, isDot] of [[0, true], [11, true], [-11, true], [20, false], [-20, false]])
     assert.equal(isOrange(colorAt([x, y], right)), isDot, `${colorAt([x, y], right)} is ${right} away from the elbow`);
-  assert.equal(e.elbowHint.textContent, DICT.ja['layer.elbowHint']);
+  assert.equal(e.jointHint.textContent, DICT.ja['layer.elbowHint']);
   // The pointer tells what it would grab.
   const cursorAt = (right) => {
     const event = at([x, y]);
@@ -255,8 +295,9 @@ test('The editor shows the joints of an arm, tells how it moves, and an exported
   const picture = await loadImage(Buffer.from(await downloads.pop().arrayBuffer())),
     c = createCanvas(doc.w, doc.h).getContext('2d');
   c.drawImage(picture, 0, 0);
-  const { x: left, y: top, height } = partOf('armR'),
-    { data } = c.getImageData(left - 1, top + height / 2, 2, 40);
+  // There is nothing beside the shoulder but the frame.
+  const { x: left, y: top } = partOf('armR'),
+    { data } = c.getImageData(left - 1, top + 40, 2, 40);
   assert.ok(data.every((value, i) => i % 4 !== 3 || value === 0), 'the frame of the layer is in the picture');
 });
 

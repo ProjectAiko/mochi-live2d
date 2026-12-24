@@ -1,31 +1,33 @@
+import { createBlend, makeSolid } from './arm-blend.js';
+import { createJoints, readLimbs } from './arm-layers.js';
+import { onlyA, PAD, toImage } from './arm-picture.js';
 import { createArmpit } from './armpit.js';
-import { onlyA, PAD, readPicture, SAMPLE, toCanvas, toImage } from './arm-picture.js';
-import { cutAt, findElbow } from './elbow.js';
-import { drawPicture } from './layer-picture.js';
+import { cutAt } from './elbow.js';
+import { createForearm, stamp } from './forearm.js';
+import { createHands } from './hand-pictures.js';
+import { leanOf } from './hand-pose.js';
+import { LIMBS } from './hands.js';
 import { createPainter } from './mesh.js';
 import { ramp } from './motion.js';
+import { remember } from './remember.js';
 import { bendSkin, holdOf, layOutArm, layOutUpperArm, turnOf } from './shoulder.js';
-import { layerMatrix, point, pointBefore, rad, turnedAbout } from './skeleton.js';
+import { layerMatrix, rad, turnedAbout } from './skeleton.js';
+import { hangOf, lineOf } from './sleeve.js';
 
-// Draws the arms. An arm that is straight only bends at its shoulder. One that also bends at its elbow is drawn in two pieces.
+// Draws the arms. An arm that is straight only bends at its shoulder. One that also bends at its elbow, or whose sleeve hangs, is
+// drawn in two pieces, and the one below the elbow can lie in front of the body.
 
 // The sine of the angle at which a raised arm begins to uncover the armpit, and of the one at which it has done so.
 const UNCOVERED = [0.03, 0.08];
 // An arm that is raised by so many degrees points up. Turned any further, it would go over the head.
 const MOST_RAISED = 90;
-
-// Keeps what came of the last settings, as they mostly stay the same from one frame to the next.
-function remember(work) {
-  let known = null;
-  return (...settings) => {
-    const key = JSON.stringify(settings);
-    if (known?.key !== key) known = { key, result: work(...settings) };
-    return known.result;
-  };
-}
+// A forearm comes in front of the body while its elbow bends by these degrees: whenever it bends inwards, and if it bends
+// outwards once it lies over the head, between these directions. The upper arm stays behind.
+const IN_FRONT = [14, 22];
+const OVER_HEAD = [215, 235];
 
 // An arm that is straight: the skin around its shoulder, if it has one, and a picture of all that is stiff.
-function createStraightArm({ side, part, joint, texture, picture, holdOn, makeCanvas }) {
+function createStraightArm({ side, limb: { part, texture, picture }, joint, holdOn, makeCanvas }) {
   const stiff = makeCanvas(part.width, part.height);
   return remember((placed, opacity) => {
     const skin = layOutArm(picture, holdOn(placed), placed, joint, side, opacity);
@@ -40,129 +42,171 @@ function createStraightArm({ side, part, joint, texture, picture, holdOn, makeCa
   });
 }
 
-// The two pieces of an arm that bends at its elbow in one direction.
-function createBentArm({ side, joint, picture, holdOn, makeCanvas }, way) {
+// The upper arm of an arm that bends at its elbow in one direction.
+function createUpperArm({ side, limb: { picture }, joint, holdOn }, way) {
   const cut = remember((elbow) => {
-    const { upperAt, foreAt, shareAt } = cutAt(elbow, way);
-    return { upper: onlyA(picture, upperAt), fore: toCanvas(onlyA(picture, foreAt).source, makeCanvas), shareAt };
+    const { upperAt, shareAt } = cutAt(elbow, way);
+    return { upper: onlyA(picture, upperAt), shareAt };
   });
   return remember((elbow, placed) => {
-    const { upper, fore, shareAt } = cut(elbow);
-    return { upper, fore, skin: layOutUpperArm(upper, holdOn(placed), placed, joint, side, shareAt) };
+    const { upper, shareAt } = cut(elbow);
+    return { upper, skin: layOutUpperArm(upper, holdOn(placed), placed, joint, side, shareAt) };
   });
 }
 
-// Puts together what can be seen through, or it would look denser wherever its pieces overlap. The places tell how far it
-// reaches. It is as sharp as the canvas and ends where that does, as the settings of a layer can make an arm huge.
-function createBlend(makeCanvas) {
-  let sheet = null;
-  return (c, opacity, places, draw) => {
-    const { a, b, c: skew, d, e, f } = c.getTransform(),
-      seen = places.map((place) => point([a, b, skew, d, e, f], ...place)),
-      [[left, width], [top, height]] = [c.canvas.width, c.canvas.height].map((size, n) => {
-        const all = seen.map((place) => place[n]),
-          first = Math.floor(Math.max(0, Math.min(...all)));
-        return [first, Math.ceil(Math.min(size, Math.max(...all))) - first];
-      });
-    if (!(width > 0 && height > 0)) return;
-    if (!sheet || sheet.width < width || sheet.height < height)
-      sheet = makeCanvas(Math.max(width, sheet?.width ?? 0), Math.max(height, sheet?.height ?? 0));
-    const g = sheet.getContext('2d');
-    g.clearRect(0, 0, sheet.width, sheet.height);
-    g.save();
-    g.setTransform(a, b, skew, d, e - left, f - top);
-    draw(g);
-    g.restore();
-    c.save();
-    c.resetTransform();
-    c.globalAlpha *= opacity;
-    c.drawImage(sheet, left, top);
-    c.restore();
-  };
-}
-
-function createArm({ id, side, part, joint, texture, armpit, makeCanvas }) {
-  const picture = readPicture(part, texture, makeCanvas),
+function createArm({ letter, side, limbs, joint, jointsOf, hands, armpit, makeCanvas }) {
+  const { id, part, picture } = limbs.arm,
     holdOn = remember((placed) => holdOf(picture, placed, joint, side)),
-    parts = { side, part, joint, texture, picture, holdOn, makeCanvas },
+    parts = { side, limb: limbs.arm, joint, holdOn, makeCanvas },
     straight = createStraightArm(parts),
-    bent = { 1: createBentArm(parts, 1), [-1]: createBentArm(parts, -1) },
+    upperArm = { 1: createUpperArm(parts, 1), [-1]: createUpperArm(parts, -1) },
+    forearm = createForearm({ side, limbs, makeCanvas }, (state) => hands.lay(letter, state)),
     paint = createPainter(makeCanvas),
-    blend = createBlend(makeCanvas),
-    // The shoulder is wherever the settings of the layer have put the picture, which may have been painted somewhere else.
-    elbowAt = remember((chosen, placed) => findElbow(picture.samples, SAMPLE, pointBefore(placed, ...joint), chosen)),
-    elbowOf = (patch) => elbowAt(patch?.elbow ?? null, layerMatrix(part, patch));
-  // Draws a picture that is moved by nothing but the settings of its layer and a bone.
-  const stamp = (c, sheet, bone, patch, left, top) => {
-    c.save();
-    c.transform(...bone);
-    drawPicture(c, sheet, part, patch, left, top);
-    c.restore();
-  };
+    [blendArm, blendFront, blendCover, blendAll] = Array.from({ length: 4 }, () => createBlend(makeCanvas)),
+    // The outer side of the sleeve lies over the rest, unless somebody has changed that.
+    usual = [...LIMBS, 'arm'].filter((name) => limbs[name]);
 
-  function drawStraight(c, { arm, patch, placed, opacity, bend }) {
-    const { stiff, skin } = straight(placed, opacity),
-      mesh = skin ? bend(skin) : null;
+  // Draws a layer as its settings tell. Everything that belongs to an arm may be hidden without the rest.
+  function show(c, name, layers, draw) {
+    const patch = layers[limbs[name].id],
+      opacity = patch?.opacity ?? 1;
+    if (patch?.visible === false || opacity <= 0) return;
     c.save();
     c.globalAlpha *= opacity;
-    stamp(c, stiff, arm, patch);
-    if (mesh) paint(c, mesh, skin.upper, picture.left, picture.top);
+    draw(c);
     c.restore();
-    return mesh;
   }
 
-  function drawBent(c, { fore, degrees, patch, placed, opacity, bend, elbow }) {
-    const { upper, fore: sheet, skin } = bent[Math.sign(degrees)](elbow, placed),
-      mesh = skin ? bend(skin, { at: point(placed, ...elbow.at), degrees }) : null;
-    // A raised forearm is in front of the rest.
-    const draw = (g) => {
-      if (mesh) paint(g, mesh, upper.source, upper.left, upper.top);
-      stamp(g, sheet, fore, patch, picture.left, picture.top);
+  function drawStraight(c, { arm, joints, hand, shown }, { layers, order, placed, bend }) {
+    const { stiff, skin } = straight(placed, layers[id]?.opacity ?? 1),
+      mesh = skin ? bend(skin) : null;
+    const drawings = {
+      arm(g) {
+        stamp(g, stiff, arm, part, layers[id]);
+        if (mesh) paint(g, mesh, skin.upper, picture.left, picture.top);
+      },
+      hand: (g) => hands.lay(letter, { joints, hand, shown, layers }).draw(g),
     };
-    if (opacity === 1) draw(c);
-    else {
-      const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([s, t]) =>
-        point(fore, ...point(placed, picture.left + s * sheet.width, picture.top + t * sheet.height)));
-      blend(c, opacity, [...corners, ...(mesh?.vertices ?? [])], draw);
+    for (const name of order) {
+      const limb = limbs[name];
+      show(c, name, layers, drawings[name] ?? ((g) => stamp(g, limb.texture, arm, limb.part, layers[limb.id])));
     }
-    return mesh;
+    return { mesh };
+  }
+
+  // An arm that is not solid would show through itself where its forearm lies in front. So it is one picture that is cut there.
+  function cutSheer(c, drawUpper, mesh, fore) {
+    const cover = blendCover(c, fore.reaches, (g) => {
+      fore.draw(g);
+      makeSolid(g);
+    });
+    const cut = (blend, places, mode, draw) => blend(c, places, (g) => {
+      draw(g);
+      g.globalCompositeOperation = mode;
+      cover?.(g, 1);
+    });
+    const [behind, front] = [
+      cut(blendArm, mesh?.vertices ?? [], 'destination-out', drawUpper),
+      cut(blendFront, fore.reaches, 'destination-in', (g) => {
+        drawUpper(g);
+        fore.draw(g);
+      }),
+    ];
+    return { drawBehind: (g) => behind?.(g, 1), drawFore: (g) => front?.(g, 1) };
+  }
+
+  function drawBent(c, pose, { layers, order, placed, bend }) {
+    const { degrees, joints, front } = pose,
+      way = Math.sign(degrees) || 1,
+      { upper, skin } = upperArm[way](joints.elbow, placed),
+      mesh = skin ? bend(skin, { at: joints.at, degrees }) : null,
+      pieces = forearm.lay({ ...pose, way, layers }),
+      opacity = layers[id]?.opacity ?? 1;
+    const drawUpper = (g) => mesh && paint(g, mesh, upper.source, upper.left, upper.top),
+      drawAll = (g, names, drawFore = pieces.arm.draw) =>
+        names.forEach((name) => show(g, name, layers, name === 'arm' ? drawFore : pieces[name].draw)),
+      result = { mesh, sleeve: pieces.arm.mesh };
+    // A raised forearm is in front of the rest.
+    if (front) {
+      const { drawBehind, drawFore } =
+        opacity === 1 ? { drawBehind: drawUpper } : cutSheer(c, drawUpper, mesh, pieces.arm);
+      show(c, 'arm', layers, drawBehind);
+      if (front === 1) return { ...result, drawFront: (g) => drawAll(g, order, drawFore) };
+      // On the way there it is in both places, and as dense as before.
+      const all = blendAll(c, order.flatMap((name) => pieces[name].reaches), (g) => drawAll(g, order, drawFore));
+      all?.(c, (1 - front) / (1 - front * opacity));
+      return { ...result, drawFront: (g) => all?.(g, front) };
+    }
+    if (opacity === 1) {
+      show(c, 'arm', layers, drawUpper);
+      drawAll(c, order);
+      return result;
+    }
+    const at = order.indexOf('arm');
+    drawAll(c, order.slice(0, at));
+    show(c, 'arm', layers, (g) => blendArm(g, [...pieces.arm.reaches, ...(mesh?.vertices ?? [])], (sheet) => {
+      drawUpper(sheet);
+      pieces.arm.draw(sheet);
+    })?.(g, 1));
+    drawAll(c, order.slice(at + 1));
+    return result;
   }
 
   return {
-    /** Where the joints of the picture are on the stage as long as the arm rests, and whether it can only turn as a whole. */
-    jointsOf(patch) {
-      const { at, hand, isWhole } = elbowOf(patch),
-        placed = layerMatrix(part, patch);
-      return { shoulder: joint, elbow: point(placed, ...at), hand: point(placed, ...hand), isWhole };
+    signsOf: (layers) => hands.signsOf(letter, layers),
+    /** Where the joints of an arm are on the stage as long as it rests, and whether it can only turn as a whole. */
+    jointsOf(layers) {
+      const { at, wrist, tip, isWhole } = jointsOf(layers);
+      return { shoulder: joint, elbow: at, wrist, hand: tip, isWhole };
     },
-    /** Bends the elbow by so many degrees, and tells where both bones of the arm are then. */
-    pose(bones, bend, patch) {
-      const arm = bones[id];
-      if (!bend) return { arm, fore: arm, degrees: 0 };
-      const { at, isWhole } = elbowOf(patch),
-        degrees = -side * bend;
-      if (!isWhole) return { arm, fore: turnedAbout(arm, point(layerMatrix(part, patch), ...at), degrees), degrees };
-      // An arm that does not bend turns to where its hand would be, but no further than an arm can be raised.
-      const raised = (-side * turnOf(arm, bones.chest, side).turn) / rad,
-        whole = turnedAbout(arm, joint, -side * Math.min(bend / 2, Math.max(0, MOST_RAISED - raised)));
-      return { arm: whole, fore: whole, degrees: 0 };
+    /**
+     * Bends the elbow and the wrist by so many degrees, and tells where all bones of the arm are then.
+     * @param {{ bend: number, wrist: number, sign: number }} pose
+     * @param {{ swing: number, sleeve: number }} motion how far the sleeve is ahead of the forearm, and how much it hangs
+     */
+    pose(bones, { bend, wrist, sign }, layers, { swing, sleeve }) {
+      // Nobody has to look for the joints of a straight arm that is only one picture.
+      if (!bend && !limbs.hand) return { arm: bones[id], fore: bones[id], hand: bones[id], degrees: 0, front: 0 };
+      const joints = jointsOf(layers),
+        { at, isWhole, painted } = joints,
+        raised = (-side * turnOf(bones[id], bones.chest, side).turn) / rad,
+        // An arm that does not bend turns to where its hand would be, but no further than an arm can be raised.
+        bent = isWhole ? Math.min(bend / 2, Math.max(0, MOST_RAISED - raised)) : bend,
+        arm = isWhole && bend ? turnedAbout(bones[id], joint, -side * bent) : bones[id],
+        fore = isWhole || !bend ? arm : turnedAbout(bones[id], at, -side * bend),
+        turned = raised + bent,
+        up = painted + turned,
+        shown = hands.shownBy(sign, turned, up, layers),
+        cloth = sleeve ? forearm.sleeve(joints) : null,
+        hang = cloth && hangOf({ up, painted, swing }, cloth, sleeve);
+      return {
+        arm,
+        fore,
+        joints,
+        degrees: isWhole ? 0 : -side * bend,
+        hand: joints.wrist ? turnedAbout(fore, joints.wrist, -side * (wrist + leanOf(shown, up))) : fore,
+        shown,
+        front: isWhole ? 0 : ramp(Math.abs(bend), ...IN_FRONT) * (bend < 0 ? 1 : ramp(up, ...OVER_HEAD)),
+        hang,
+        sleeveLine: () => cloth && lineOf(cloth, hang, fore),
+      };
     },
     /**
      * Draws the arm in its pose. onTorso and onBody tell where a place of the torso is, without and with the settings of its
-     * layer.
-     * @returns the mesh of the part that bends, if there is one
+     * layer, and rankOf how far up a layer lies.
+     * @returns the meshes of the upper arm and of the sleeve, if there are any, and how to draw what is in front of the body
      */
-    draw(c, { arm, fore, degrees }, { chest, layers, onTorso, onBody }) {
-      const patch = layers[id],
-        opacity = patch?.opacity ?? 1;
-      if (patch?.visible === false || opacity <= 0) return null;
-      const placed = layerMatrix(part, patch),
+    draw(c, pose, { chest, layers, rankOf, onTorso, onBody }) {
+      const { arm, degrees, front, hang } = pose,
+        patch = layers[id],
+        placed = layerMatrix(part, patch),
+        opacity = patch?.visible === false ? 0 : patch?.opacity ?? 1,
         turn = turnOf(arm, chest, side),
-        bend = (skin, elbow) => bendSkin(skin, joint, arm, turn, onTorso, elbow);
-      if (holdOn(placed)) armpit?.(c, layers.body, opacity * ramp(turn.raised, ...UNCOVERED), onBody);
-      return degrees
-        ? drawBent(c, { fore, degrees, patch, placed, opacity, bend, elbow: elbowOf(patch) })
-        : drawStraight(c, { arm, patch, placed, opacity, bend });
+        bend = (skin, elbow) => bendSkin(skin, joint, arm, turn, onTorso, elbow),
+        order = [...usual].sort((a, b) => rankOf(limbs[a].id) - rankOf(limbs[b].id)),
+        scene = { layers, order, placed, bend };
+      if (opacity > 0 && holdOn(placed)) armpit?.(c, layers.body, opacity * ramp(turn.raised, ...UNCOVERED), onBody);
+      return degrees || hang || front ? drawBent(c, pose, scene) : drawStraight(c, pose, scene);
     },
   };
 }
@@ -173,17 +217,24 @@ function createArm({ id, side, part, joint, texture, armpit, makeCanvas }) {
  * @param {(width: number, height: number) => HTMLCanvasElement} makeCanvas
  * @param {{ width: number, height: number, data: Uint8ClampedArray }} torso the picture of the torso
  */
-export function createArms({ parts, pivots, armpits }, textures, makeCanvas, torso) {
-  const partOf = (id) => parts.find((part) => part.id === id);
-  const create = (id, side) =>
+export function createArms(doc, textures, makeCanvas, torso) {
+  const { parts, pivots, armpits } = doc,
+    sides = { R: -1, L: 1 },
+    partOf = (id) => parts.find((part) => part.id === id),
+    forBoth = (create) => Object.fromEntries(Object.entries(sides).map(([letter, side]) => [letter, create(letter, side)])),
+    limbs = forBoth((letter) => readLimbs(letter, partOf, textures, makeCanvas)),
+    jointsOf = forBoth((letter, side) => createJoints(limbs[letter], pivots['arm' + letter], side)),
+    hands = createHands(doc, textures, limbs, jointsOf);
+  const arms = forBoth((letter, side) =>
     createArm({
-      id,
+      letter,
       side,
-      part: partOf(id),
-      joint: pivots[id],
-      texture: textures[id],
-      armpit: createArmpit(armpits[id], side, partOf('body'), torso, makeCanvas),
+      limbs: limbs[letter],
+      joint: pivots['arm' + letter],
+      jointsOf: jointsOf[letter],
+      hands,
+      armpit: createArmpit(armpits['arm' + letter], side, partOf('body'), torso, makeCanvas),
       makeCanvas,
-    });
-  return { armR: create('armR', -1), armL: create('armL', 1) };
+    }));
+  return { armR: arms.R, armL: arms.L };
 }

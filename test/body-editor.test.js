@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
 import { DICT } from '../src/i18n.js';
-import { controls, sampleTracks } from '../src/keyframes.js';
+import { sampleTracks } from '../src/keyframes.js';
 import { neutral } from '../src/motion.js';
 import { bodySeen } from './fake-body.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { createPoseLibrary, createWorkers } from './fake-watcher.js';
-import { createWindow, openEditor } from './open-editor.js';
+import { createWindow, openEditor, sliderValues } from './open-editor.js';
 
 const OPTIONS = 'mochi-cam-opts-v1';
 const near = (value, wanted, slack, text = '') =>
@@ -42,7 +42,7 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
       tick((now += 100));
       await browser.settle();
     }
-    return Object.fromEntries(controls.map(([name], i) => [name, +e.poses.children[i].children[1].value]));
+    return sliderValues(e);
   }
   async function openCamera() {
     await e.modeCamera.onclick();
@@ -225,12 +225,12 @@ test('A take waits for the body, and then has the arms and a lean instead of a s
   near(bodyX, 0, 0.05);
 });
 
-// Puts keys for the right arm on the timeline, as [ticks, degrees].
-function setArm(e, keys) {
+// Puts keys for the right arm on the timeline, as [ticks, degrees], or for something else.
+function setArm(e, keys, track = 'armR') {
   e.tabs.children.find(({ dataset }) => dataset.tab === 'animation').onclick();
   for (const [time, value] of keys) {
     e.keySeek.oninput({ target: { value: time } });
-    e.keyTrack.value = 'armR';
+    e.keyTrack.value = track;
     e.keyTrack.onchange();
     e.keyValue.value = value;
     e.keyValue.oninput();
@@ -254,6 +254,24 @@ test('A body that nobody sees leaves the arms of a take to the timeline', async 
     e.recordStart.onclick();
     assert.deepEqual(keyframes().armR, armR);
   }
+});
+
+test('A take of the body has the sign that was chosen, and none that the timeline began with', async () => {
+  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: { body: true } });
+  setArm(e, [[0, 2], [300, 0]], 'signR');
+  const record = async () => {
+    e.recordStart.onclick();
+    await settle();
+    await look({}, { seconds: 6 });
+    assert.equal(e.stage.classList.contains('is-recording'), true);
+    e.recordStart.onclick();
+    return keyframes().signR;
+  };
+  assert.equal(await record(), undefined);
+  await openCamera();
+  await look();
+  e.signs.children[0].children[1].children[4].onclick();
+  assert.deepEqual(await record(), [[0, 4]]);
 });
 
 test('Arms that come into the picture during a take glide there from the timeline', async () => {

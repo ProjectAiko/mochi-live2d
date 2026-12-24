@@ -25,14 +25,15 @@ function reach(pose, id) {
 
 test('The body has controls of its own, which are also tracks of the timeline', () => {
   const ranges = {
-    lean: [-10, 10], armR: [-10, 90], armL: [-10, 90], elbowR: [-60, 130], elbowL: [-60, 130], shrugR: [0, 1], shrugL: [0, 1],
+    lean: [-10, 10], armR: [-10, 90], armL: [-10, 90], elbowR: [-140, 130], elbowL: [-140, 130],
+    wristR: [-45, 45], wristL: [-45, 45], signR: [0, 5], signL: [0, 5], shrugR: [0, 1], shrugL: [0, 1],
   };
   for (const [key, range] of Object.entries(ranges)) {
     assert.deepEqual(controls.find(([name]) => name === key)?.slice(1), range, key);
     assert.equal(neutral[key], 0, key);
   }
   assert.deepEqual(upperBody, Object.keys(ranges));
-  assert.equal(tracks.length, 31);
+  assert.equal(tracks.length, 35);
   const moves = readTracks({ armR: [[0, 0], [100, 90]], lean: [[0, -10]] });
   const pose = sampleTracks(moves, 0.5, neutral);
   assert.deepEqual([pose.armR, pose.armL, pose.lean], [45, 0, -10]);

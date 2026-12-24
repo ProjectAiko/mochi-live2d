@@ -31,8 +31,8 @@ function eyes(img) {
   assert.ok(b2 > r2 + 70 && b2 > g2 && a2 === 255, 'blue iris');
 }
 test('Parts are unique, calibrated and within the original canvas', () => {
-  assert.equal(doc.parts.length, 46);
-  assert.equal(Object.keys(textures).length, 46);
+  assert.equal(doc.parts.length, 62);
+  assert.equal(Object.keys(textures).length, 62);
   for (const p of doc.parts) {
     assert.ok(
       p.x >= 0 && p.y >= 0 && p.x + p.width <= doc.w && p.y + p.height <= doc.h,
@@ -52,7 +52,7 @@ test('PSD has clipping bases, sleeves behind thighs and both eye colors', () => 
   const psd = readPsd(readFileSync('dist/Mochi.psd'), { useImageData: true });
   assert.deepEqual(
     [psd.width, psd.height, psd.children.length],
-    [1750, 2336, 46],
+    [1750, 2336, 62],
   );
   const ids = psd.children.map((p) => p.name.split(' ')[0]);
   for (const side of ['L', 'R'])
@@ -169,18 +169,21 @@ test('Nodding swings the hair vertically, a pure turn does not, and both reset',
   );
 });
 test('All physics groups move with fixed roots, stay bounded and reset after a long pause', () => {
+  // The sleeves hang on the arms, which stay where they are here.
+  const { sleeves, ...groups } = doc.groups;
   const dyn = new Dynamics(),
     active = new Set();
   for (let i = 0; i < 960; i++) {
     const p = dyn.step(performancePose(i / 60), doc.groups, 1 / 60);
-    for (const key of Object.keys(doc.groups)) {
+    for (const key of Object.keys(groups)) {
       const chain = p[key];
       assert.equal(chain[0], 0);
       assert.ok(chain.every((v) => Math.abs(v) <= 95));
       if (Math.abs(chain[3]) > 1) active.add(key);
     }
   }
-  assert.deepEqual(active, new Set(Object.keys(doc.groups)));
+  assert.ok(sleeves);
+  assert.deepEqual(active, new Set(Object.keys(groups)));
   assert.deepEqual(
     dyn.step(neutral, doc.groups, 1),
     new Dynamics().positions(),
@@ -194,6 +197,7 @@ test('Settings round trip and reject foreign or invalid data', () => {
   const data = {
     format: 'mochi-project/1',
     id: doc.id,
+    hands: true,
     groups: structuredClone(doc.groups),
     layers: { armR: { visible: false, x: -10, y: 6 } },
   };

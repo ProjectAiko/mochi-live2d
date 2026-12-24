@@ -6,14 +6,18 @@
 
 ### 日本語
 - 「動作」タブで、カメラやマウスの動きを記録できるようになりました。「記録」を押すと 3 秒のカウントダウンのあとに始まり、最長 10 秒間の動きがキーフレームになります。そのまま編集でき、元に戻すと記録全体を 1 回で取り消せます。
-- カメラはすべてのトラックを記録します。上体、腕、ひじ、肩は「体と腕」がオンのときに記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。「両目閉じ」のトラックにキーがないときは、自然なまばたきも加わります。記録中に押した表情も一緒に記録されます。
+- カメラはすべてのトラックを記録します。上体、腕、ひじ、手首、手のサイン、肩は「体と腕」がオンのときに記録します。マウスは顔の向き、視線、呼吸だけを記録し、ほかのトラックのキーは残します。「両目閉じ」のトラックにキーがないときは、自然なまばたきも加わります。記録の前に選んだ手のサインと、記録中に押した表情も一緒に記録されます。
 - 表情を自分で作れるようになりました。スライダーで作るか、カメラに向かって表情を作り、「＋」を押すと保存されます。あとから名前の変更、更新、削除ができます。1 キャラクターにつき 50 個まで保存でき、「配信」タブと OBS のホットキーにも表示されます。
 - 待機中の動きに「落ち着き」「元気」「きょろきょろ」「眠そう」を追加しました。タイムラインのモーションも再生できます。OBS のキャラクターも同じように動きます。
 - エディターでもホットキーを使えるようになりました。英字か数字のキーで、表情、動作、出力画面を切り替えられます。
 - カメラが、いつもの表情を覚えるようになりました。「校正」を押し、表情をゆるめて口を閉じたまま約 2 秒待つと、次からはそのまま使えます。保存先はこのブラウザだけで、いつでも消せます。
-- カメラで体と腕も動かせるようになりました。カメラの設定で「体と腕」をオンにすると、キャラクターが上体を傾け、肩をすくめ、腕を上げ下げし、ひじを曲げます。手を振ると、キャラクターも頭の横で手を振ります。離れて座っていても顔を追跡できます。初回は約 9 MB をダウンロードします。手首と指はまだ動きません。
+- カメラで体と腕も動かせるようになりました。カメラの設定で「体と腕」をオンにすると、キャラクターが上体を傾け、肩をすくめ、腕を上げ下げし、ひじを曲げます。手を振ると、キャラクターも頭の横で手を振ります。離れて座っていても顔を追跡できます。初回は約 9 MB をダウンロードします。手首と指は追跡しません。
 - 腕を上げると肩とわきが、手を上げるとひじが曲がり、腕は体につながったまま動きます。体に隠れていた腕の部分も描き足し、書き出す PSD に入れました。以前の PSD から作ったキャラクターも同じように曲がりますが、腕の下側に輪郭線は付きません。ひじを曲げて描いた腕は、絵の中のひじの位置で曲がります。手が胸の前にある腕と、長い物を上向きに持った腕は、全体が一緒に回ります。
 - 腕が曲がる位置は自動で決まります。ずれているときは、「レイヤー」タブの「正面で配置」でオレンジの点をドラッグして直せます。
+- 手のサインを出せるようになりました。「姿勢」タブの「手のサイン」で、左右の手をそれぞれ手のひら、握りこぶし、指さし、ピース、サムズアップに切り替えられます。「自動」では、腕の向きに合わせて手のひらと手の甲が入れ替わります。カメラやマウスで動かしている間も押せて、カスタム表情に保存するとホットキーでも出せます。
+- 手首を曲げられるようになりました。「ひじ 曲げ」のスライダーを左に動かすと、前腕が体の前に来ます。
+- 袖が腕から垂れ、腕の動きに少し遅れて揺れるようになりました。垂れ具合は「骨格」タブの「袖の垂れ」、揺れ方は「物理」タブの「袖」で調整できます。
+- Aiko のレイヤーが 46 枚から 62 枚に増えました。手、前腕、袖の内側、手のサインが独立したレイヤーです。手の回る位置がずれているときも、「正面で配置」でオレンジの点をドラッグして直せます。
 - 左右の目を別々に追跡します。まばたきでは両目が一緒に閉じ、ウインクでは片目だけがしっかり閉じます。ウインクはカメラの設定でオフにできます。
 - 話しているときの口が、あ・い・う・え・お の 5 つの形になりました。
 - 目、眉、口は、いつもの表情との違いで動くようになりました。目が細めの人でも、目が半分閉じたまま、眉が下がったままにはなりません。横を向いたときに、左右の眉の高さがずれることもなくなりました。
@@ -21,10 +25,11 @@
 - マウスモードでも自然にまばたきします。まばたきの間隔も一定ではなくなりました。
 - 待機中に表情を押しても手動に切り替わらず、待機中の動きに重なるようになりました。
 - 待機から手動に切り替えると、正面を向いた落ち着いた表情から始まるようになりました。顔を横に向けたまま、目を半分閉じたままで止まることはありません。
-- 「姿勢」タブに、上体の傾き、左右の腕、左右のひじ、左右の肩のスライダーを追加しました。表情を作るときにも使えます。
+- 「姿勢」タブに、上体の傾き、左右の腕、左右のひじ、左右の手首、左右の肩のスライダーを追加しました。表情を作るときにも使えます。
 - カメラの「スムージング」を「なめらかさ」のスライダーに変えました。揺れにくさと反応の速さを調整できます。
 - キャンバスが横長のとき、「配信」タブから OBS に追加するソースも横長になりました。腕を上げても途中で切れません。v0.7 で追加したソースは、OBS の「プロパティ」で幅を広げてください。高さが 1080 なら、幅は 1920 が目安です。
-- タイムラインに 10 本のトラックを追加し、全部で 31 本になりました。体の左右、上下、前後、上体の傾き、左右の腕、左右のひじ、左右の肩です。これらを使ったモーション、設定、バックアップのファイルは、v0.7 以前では読み込めません。
+- タイムラインに 14 本のトラックを追加し、全部で 35 本になりました。体の左右、上下、前後、上体の傾き、左右の腕、左右のひじ、左右の手首、左右の手のサイン、左右の肩です。手のサインは、次のキーの時間に切り替わります。これらを使ったモーション、設定、バックアップのファイルは、v0.7 以前では読み込めません。
+- 新しいレイヤーがあるプロジェクトのバックアップは、v0.7 以前では復元できません。Aiko のバックアップも同じです。以前のバックアップは v0.8 で開けます。
 - カスタム表情と待機中の動きの設定は、v0.7 以前で開いて保存し直すと失われます。
 - 選択中のトラックのキーをまとめて消す「全削除」ボタンを追加しました。
 - キーが多いモーションも滑らかに再生します。
@@ -38,14 +43,18 @@
 
 ### English
 - You can now record a motion with the camera or the mouse in the Keys tab. Recording starts after a 3-second countdown and turns up to 10 seconds of movement into keyframes. Edit them like any other keys, or undo the whole take in one step.
-- The camera records every track. The lean, the arms, the elbows and the shoulders are part of it while Body & Arms is on. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. If the Blink track has no keys, it adds natural blinks. Expressions you select during a take are recorded too.
+- The camera records every track. The lean, the arms, the elbows, the wrists, the hand signs and the shoulders are part of it while Body & Arms is on. The mouse records only head turns, gaze and breathing, and leaves the keys on the other tracks alone. If the Blink track has no keys, it adds natural blinks. Hand signs you chose before the take and expressions you select during it are recorded too.
 - You can now make your own expressions. Shape one with the sliders, or make a face at the camera, and press ＋ to save it. You can rename, update or delete it later. Each character can have 50, and they also appear in the Live tab and among the hotkeys for OBS.
 - Added four idle motions: Calm, Lively, Curious and Sleepy. The character can also play the motion from your timeline while idle. The character in OBS moves the same way.
 - The editor now has hotkeys of its own. Switch expressions, motions and the output picture with a letter or a digit.
 - The camera now remembers your usual face. Select Zero, relax your face and keep your mouth closed for about two seconds, and it is ready for your next visit. It stays in your browser, and you can delete it at any time.
-- The camera can now move the body and arms as well. Turn on Body & Arms in the camera options, and the character leans, shrugs, raises its arms and bends its elbows with you. Wave, and it waves next to its head. It also finds your face when you sit further away. The first time downloads about 9 MB. Wrists and fingers do not move yet.
+- The camera can now move the body and arms as well. Turn on Body & Arms in the camera options, and the character leans, shrugs, raises its arms and bends its elbows with you. Wave, and it waves next to its head. It also finds your face when you sit further away. The first time downloads about 9 MB. It does not track wrists and fingers.
 - Arms bend at the shoulder and at the elbow, and stay attached to the body. The parts of the arms that the body covered are painted in, and exported PSDs include them. Characters made from an older PSD bend too, but the underside of their arms has no outline. An arm that is painted bent keeps its elbow where it is in the picture. An arm turns in one piece if its hand is in front of the chest or holds something long that points up.
 - The editor finds the elbow of each arm by itself. If an arm bends in the wrong place, open Align layers in the Layer tab and drag the orange dot to its elbow.
+- Characters can now make hand signs. Under Hand Signs in the Pose tab, each hand can show an open palm, a fist, a pointing finger, a peace sign or thumbs up. Auto shows the palm or the back of the hand, depending on where the arm points. The buttons also work while the camera or the mouse moves the character, and a sign that you save as a custom expression can have a hotkey.
+- Wrists can now bend. Move an Elbow Bend slider to the left, and the forearm folds in front of the body.
+- Sleeves now hang down from the arms and swing a little behind them. Adjust how far they hang with Sleeve Hang in the Rig tab, and how they swing with Sleeves in the Phys tab.
+- Aiko now has 62 layers instead of 46. The hands, the forearms, the inside of the sleeves and the hand signs are layers of their own. If a hand turns in the wrong place, drag its orange dot in Align layers as well.
 - Each eye is now tracked on its own. A blink closes both eyes together, and a wink closes one eye all the way. You can turn winks off in the camera options.
 - The mouth now takes five shapes while you talk, one for each Japanese vowel.
 - Eyes, eyebrows and mouth now move by how far they are from your usual face. If your eyes are narrow, the character no longer looks half asleep, and its eyebrows no longer droop. Turning your head no longer leaves one eyebrow higher than the other.
@@ -53,10 +62,11 @@
 - The character now blinks naturally in mouse mode, and blinks no longer come at fixed intervals.
 - Pressing an expression in idle mode now puts it on top of the idle motion instead of switching to manual.
 - Switching from idle to manual now starts from a relaxed face that looks ahead, instead of stopping in the middle of a turn or a blink.
-- The Pose tab has new sliders for the lean, each arm, each elbow and each shoulder. Expressions can use them too.
+- The Pose tab has new sliders for the lean, each arm, each elbow, each wrist and each shoulder. Expressions can use them too.
 - Smoothing in the camera options is now a slider. Choose between a calmer character and a faster one.
 - On a landscape canvas, sources that the Live tab adds to OBS are now wide too, so raised arms are no longer cut off. For a source from v0.7, open its Properties in OBS and make it wider, for example 1920 for a height of 1080.
-- The timeline has ten new tracks, which makes 31: the body sideways, up and down, and closer, the lean, each arm, each elbow and each shoulder. Motion, settings and backup files that use them cannot be opened in v0.7 or older.
+- The timeline has 14 new tracks, which makes 35: the body sideways, up and down, and closer, the lean, each arm, each elbow, each wrist, each hand sign and each shoulder. A hand sign changes when the next key is reached. Motion, settings and backup files that use them cannot be opened in v0.7 or older.
+- Project backups with the new layers, which includes every new backup of Aiko, cannot be restored in v0.7 or older. Older backups open in v0.8.
 - Custom expressions and the choice of idle motion are lost when a file is opened and saved again in v0.7 or older.
 - Added a Clear button that deletes every key on the selected track.
 - Motions with many keys now play smoothly.
@@ -70,14 +80,18 @@
 
 ### 繁體中文
 - 「動作」分頁可以用鏡頭或滑鼠錄製動作了。按「錄製」後倒數 3 秒，最多錄 10 秒，動作會變成關鍵影格，可以接著修改，也可以一次復原整段錄製。
-- 鏡頭會錄下所有軌道，上身、手臂、手肘和肩膀要勾選「身體和手臂」才會錄。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留；「雙眼閉眼」軌道沒有影格時，會加上自然的眨眼。錄製時按下的表情也會一起錄進去。
+- 鏡頭會錄下所有軌道，上身、手臂、手肘、手腕、手勢和肩膀要勾選「身體和手臂」才會錄。滑鼠只錄轉頭、視線和呼吸，其他軌道的影格會保留；「雙眼閉眼」軌道沒有影格時，會加上自然的眨眼。錄製前選好的手勢，和錄製時按下的表情，都會一起錄進去。
 - 可以自己做表情了。用滑桿調好，或對著鏡頭做出表情，再按「＋」就會存起來，之後可以改名、更新或刪除。每個角色最多 50 個，也會出現在「直播」分頁和 OBS 的快捷鍵裡。
 - 新增沉穩、活潑、東張西望、愛睏 4 種待機動作，也可以播放時間軸上的動作。OBS 裡的角色會做同樣的動作。
 - 編輯器裡也能用快捷鍵了。用英文字母或數字鍵切換表情、動作和輸出畫面。
 - 鏡頭會記住你平常的表情了。按「校正」，放鬆表情、閉上嘴巴約兩秒，下次開鏡頭就能直接使用。校正只存在這個瀏覽器，隨時可以刪除。
-- 鏡頭也能帶動身體和手臂了。在鏡頭設定勾選「身體和手臂」，角色會跟著你傾斜、聳肩、抬手、彎手肘。你揮手，角色也會在頭旁邊揮手。坐遠一點也追得到臉。第一次要下載約 9 MB。手腕和手指還不會動。
+- 鏡頭也能帶動身體和手臂了。在鏡頭設定勾選「身體和手臂」，角色會跟著你傾斜、聳肩、抬手、彎手肘。你揮手，角色也會在頭旁邊揮手。坐遠一點也追得到臉。第一次要下載約 9 MB。鏡頭不會追蹤手腕和手指。
 - 抬手時，肩膀和腋下會跟著彎曲，舉起手時手肘也會彎，手臂和身體連在一起。手臂被身體遮住的部分也補畫了，匯出的 PSD 會包含進去。用舊版 PSD 做的角色也會這樣彎曲，只是手臂下緣沒有描線。原圖手臂有彎的，會在圖上手肘的位置彎；手擺在胸前，或是拿著朝上的長東西，整隻手會一起轉。
 - 手肘的位置會自動找。手臂彎的地方不對時，在「圖層」分頁打開「正面對位」，把橘色圓點拖到手肘上就好。
+- 可以換手勢了。在「姿勢」分頁的「手勢」，左右手可以分別選手掌、握拳、食指、比 YA 或比讚。選「自動」時，會依手臂的方向換成手心或手背。用鏡頭或滑鼠操控時也能按，存成自訂表情後還能設定快捷鍵。
+- 手腕可以彎了。把「手肘彎曲」的滑桿往左拉，前臂會彎到身體前面。
+- 袖子會從手臂垂下來，手臂動的時候晚一點跟著擺動。要垂多少，在「骨架」分頁調整「袖子下垂」；擺動的方式，在「物理」分頁的「袖子」調整。
+- Aiko 從 46 個圖層增加到 62 個，手、前臂、袖子內側和手勢都是獨立的圖層。手轉的位置不對時，也可以在「正面對位」拖曳橘色圓點。
 - 左右眼分開追蹤。眨眼時兩眼一起閉，眨單眼時只有那一隻會完全閉上；也可以在鏡頭設定關掉眨單眼。
 - 說話時的嘴形有 A、I、U、E、O 五種（日文的あいうえお）。
 - 眼睛、眉毛和嘴巴改成跟你平常的表情比較。眼睛比較小的人，角色不會再一直半閉著眼，眉毛也不會一直垂著。轉頭時，兩邊眉毛也不會再一高一低。
@@ -85,10 +99,11 @@
 - 滑鼠模式也會自然眨眼，眨眼的間隔不再固定。
 - 待機時按表情，會疊在待機動作上，不再切到手動。
 - 從待機切到手動時，角色會從正面的放鬆表情開始，不再停在轉頭或眨眼到一半的樣子。
-- 「姿勢」分頁新增上身傾斜、左右手抬高、左右手肘彎曲和左右肩聳起的滑桿，做表情時也可以用。
+- 「姿勢」分頁新增上身傾斜、左右手抬高、左右手肘彎曲、左右手腕彎曲和左右肩聳起的滑桿，做表情時也可以用。
 - 鏡頭的「平滑濾波」改成「平滑程度」滑桿，可以選擇要平穩一點，還是反應快一點。
 - 畫布是橫式時，從「直播」分頁加到 OBS 的來源也改成橫式，抬手時不會再被切掉。用 v0.7 加入的來源，請在 OBS 的「屬性」把寬度改大，例如高度 1080 時改成 1920。
-- 時間軸新增 10 條軌道，共 31 條：身體左右、上下、前後，上身傾斜，左右手抬高、左右手肘彎曲和左右肩聳起。用到這些軌道的動作、設定和備份檔，v0.7 和更早的版本無法讀取。
+- 時間軸新增 14 條軌道，共 35 條：身體左右、上下、前後，上身傾斜，左右手抬高、左右手肘彎曲、左右手腕彎曲、左右手手勢和左右肩聳起。手勢會等到下一個影格的時間才換。用到這些軌道的動作、設定和備份檔，v0.7 和更早的版本無法讀取。
+- 有這些新圖層的專案備份，v0.7 和更早的版本無法還原，Aiko 的新備份也是。舊版的備份可以在 v0.8 打開。
 - 用 v0.7 或更早的版本打開檔案再存檔，自訂表情和待機動作的設定會消失。
 - 新增「清空」按鈕，一次刪除所選軌道的所有影格。
 - 影格很多的動作，現在也能順暢播放。
@@ -102,14 +117,18 @@
 
 ### 简体中文
 - “动作”标签页可以用镜头或鼠标录制动作了。点击“录制”后倒数 3 秒，最多录 10 秒，动作会变成关键帧，可以接着修改，也可以一次撤销整段录制。
-- 镜头会录下所有轨道，上身、手臂、手肘和肩膀要勾选“身体和手臂”才会录。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留；“双眼闭眼”轨道没有关键帧时，会加上自然的眨眼。录制时点击的表情也会一起录进去。
+- 镜头会录下所有轨道，上身、手臂、手肘、手腕、手势和肩膀要勾选“身体和手臂”才会录。鼠标只录转头、视线和呼吸，其他轨道的关键帧会保留；“双眼闭眼”轨道没有关键帧时，会加上自然的眨眼。录制前选好的手势，和录制时点击的表情，都会一起录进去。
 - 可以自己做表情了。用滑杆调好，或对着镜头做出表情，再点击“＋”就会保存，之后可以改名、更新或删除。每个角色最多 50 个，也会出现在“直播”标签页和 OBS 的快捷键里。
 - 新增沉稳、活泼、东张西望、犯困 4 种待机动作，也可以播放时间轴上的动作。OBS 里的角色会做同样的动作。
 - 编辑器里也能用快捷键了。用英文字母或数字键切换表情、动作和输出画面。
 - 镜头会记住你平常的表情了。点击“校正”，放松表情、闭上嘴巴约两秒，下次开镜头就能直接使用。校正只存在这个浏览器，随时可以删除。
-- 镜头也能带动身体和手臂了。在镜头设置勾选“身体和手臂”，角色会跟着你倾斜、耸肩、抬手、弯手肘。你挥手，角色也会在头旁边挥手。坐远一点也追得到脸。第一次要下载约 9 MB。手腕和手指还不会动。
+- 镜头也能带动身体和手臂了。在镜头设置勾选“身体和手臂”，角色会跟着你倾斜、耸肩、抬手、弯手肘。你挥手，角色也会在头旁边挥手。坐远一点也追得到脸。第一次要下载约 9 MB。镜头不会追踪手腕和手指。
 - 抬手时，肩膀和腋下会跟着弯曲，举起手时手肘也会弯，手臂和身体连在一起。手臂被身体遮住的部分也补画了，导出的 PSD 会包含进去。用旧版 PSD 做的角色也会这样弯曲，只是手臂下缘没有描线。原图手臂有弯的，会在图上手肘的位置弯；手摆在胸前，或是拿着朝上的长东西，整只手会一起转。
 - 手肘的位置会自动查找。手臂弯的地方不对时，在“图层”标签页打开“正面对齐”，把橙色圆点拖到手肘上就好。
+- 可以换手势了。在“姿势”标签页的“手势”，左右手可以分别选手掌、握拳、食指、比耶或点赞。选“自动”时，会根据手臂的方向换成手心或手背。用镜头或鼠标操控时也能点，保存为自定义表情后还能设置快捷键。
+- 手腕可以弯了。把“手肘弯曲”的滑杆往左拉，前臂会弯到身体前面。
+- 袖子会从手臂垂下来，手臂动的时候晚一点跟着摆动。要垂多少，在“骨架”标签页调整“袖子下垂”；摆动的方式，在“物理”标签页的“袖子”调整。
+- Aiko 从 46 个图层增加到 62 个，手、前臂、袖子内侧和手势都是独立的图层。手转的位置不对时，也可以在“正面对齐”拖动橙色圆点。
 - 左右眼分开追踪。眨眼时两眼一起闭，眨单眼时只有那一只会完全闭上；也可以在镜头设置关掉眨单眼。
 - 说话时的嘴形有 A、I、U、E、O 五种（日文的あいうえお）。
 - 眼睛、眉毛和嘴巴改成跟你平常的表情比较。眼睛比较小的人，角色不会再一直半闭着眼，眉毛也不会一直垂着。转头时，两边眉毛也不会再一高一低。
@@ -117,10 +136,11 @@
 - 鼠标模式也会自然眨眼，眨眼的间隔不再固定。
 - 待机时点击表情，会叠加在待机动作上，不再切换到手动。
 - 从待机切换到手动时，角色会从正面的放松表情开始，不再停在转头或眨眼到一半的样子。
-- “姿势”标签页新增上身倾斜、左右手抬高、左右手肘弯曲和左右肩耸起的滑杆，做表情时也可以用。
+- “姿势”标签页新增上身倾斜、左右手抬高、左右手肘弯曲、左右手腕弯曲和左右肩耸起的滑杆，做表情时也可以用。
 - 镜头的“平滑滤波”改成“平滑程度”滑杆，可以选择要平稳一点，还是反应快一点。
 - 画布是横式时，从“直播”标签页加到 OBS 的来源也改成横式，抬手时不会再被切掉。用 v0.7 加入的来源，请在 OBS 的“属性”把宽度改大，例如高度 1080 时改成 1920。
-- 时间轴新增 10 条轨道，共 31 条：身体左右、上下、前后，上身倾斜，左右手抬高、左右手肘弯曲和左右肩耸起。用到这些轨道的动作、设置和备份文件，v0.7 和更早的版本无法读取。
+- 时间轴新增 14 条轨道，共 35 条：身体左右、上下、前后，上身倾斜，左右手抬高、左右手肘弯曲、左右手腕弯曲、左右手手势和左右肩耸起。手势会等到下一个关键帧的时间才换。用到这些轨道的动作、设置和备份文件，v0.7 和更早的版本无法读取。
+- 有这些新图层的项目备份，v0.7 和更早的版本无法恢复，Aiko 的新备份也是。旧版的备份可以在 v0.8 打开。
 - 用 v0.7 或更早的版本打开文件再保存，自定义表情和待机动作的设置会消失。
 - 新增“清空”按钮，一次删除所选轨道的所有关键帧。
 - 关键帧很多的动作，现在也能流畅播放。

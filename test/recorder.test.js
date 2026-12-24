@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { controls } from '../src/keyframes.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
-import { TextUrl, createWindow, openEditor } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
 
 const STEP = 0.05;
 const BY_MOUSE = ['blink', 'breath', 'gaze', 'gazeY', 'pitch', 'roll', 'yaw'];
@@ -54,10 +53,9 @@ async function openTimeline(camera) {
   };
 }
 
-const [BLINK, BLUSH, BROW, ARM, WIND] = ['blink', 'blush', 'brow', 'armR', 'wind'].map((name) =>
-  controls.findIndex(([key]) => key === name));
-const sliderOf = (e, index) => +e.poses.children[index].children[1].value;
-const yawOf = (e) => sliderOf(e, 0);
+const [BLINK, BLUSH, BROW, ARM, WIND] = ['blink', 'blush', 'brow', 'armR', 'wind'];
+const sliderOf = (e, key) => +poseRows(e)[key].children[1].value;
+const yawOf = (e) => sliderOf(e, 'yaw');
 
 test('The mouse can be recorded, and the take plays back as it was', async () => {
   const { e, run, point, keyframes } = await openTimeline();
@@ -211,8 +209,8 @@ test('Mouse mode goes on after a take with the face and the wind from before', a
   const { e, run, point, press, set } = await openTimeline();
   set(0, 'blink', 1);
   openTab(e, 'pose');
-  for (const [index, value] of [[BLINK, 0], [BLUSH, 0.6], [WIND, 1.5]]) {
-    const slider = e.poses.children[index].children[1];
+  for (const [key, value] of [[BLINK, 0], [BLUSH, 0.6], [WIND, 1.5]]) {
+    const slider = poseRows(e)[key].children[1];
     slider.value = value;
     slider.oninput();
   }
@@ -221,10 +219,10 @@ test('Mouse mode goes on after a take with the face and the wind from before', a
   for (const stop of [() => e.recordStart.onclick(), () => press('Escape')]) {
     e.recordStart.onclick();
     run(5, () => point(0.5));
-    assert.deepEqual([BLINK, WIND].map((index) => sliderOf(e, index)), [1, 1.5]);
+    assert.deepEqual([BLINK, WIND].map((key) => sliderOf(e, key)), [1, 1.5]);
     stop();
     run(1);
-    assert.deepEqual([BLINK, BLUSH, WIND].map((index) => sliderOf(e, index)), [0, 0.6, 1.5]);
+    assert.deepEqual([BLINK, BLUSH, WIND].map((key) => sliderOf(e, key)), [0, 0.6, 1.5]);
     assert.ok(yawOf(e) > 10, 'the mouse no longer moves the head');
   }
 });
@@ -346,6 +344,60 @@ test('A camera that only watches the face leaves the arms to the timeline', asyn
   const after = await keyframes();
   assert.deepEqual(after.armR, before.armR);
   assert.equal(after.yaw, undefined);
+});
+
+test('A sign that is on goes into a take, unless the timeline has signs that play along', async () => {
+  const [FIST, PEACE] = [2, 4];
+  for (const source of ['camera', 'mouse']) {
+    const { e, run, set, keyframes } = await openTimeline(createCamera({ face: {} })),
+      signs = (row) => e.signs.children[row].children[1].children,
+      chosen = () => [0, 1].map((row) => signs(row).findIndex(({ attributes }) => attributes['aria-pressed'] === 'true'));
+    set(0, 'signL', 0);
+    set(100, 'signL', PEACE);
+    const before = await keyframes();
+    openTab(e, 'pose');
+    await (source === 'camera' ? e.modeCamera : e.modeMouse).onclick();
+    await settle();
+    signs(0)[FIST].onclick();
+    signs(1)[FIST].onclick();
+    run(1);
+    openTab(e, 'animation');
+    e.recordStart.onclick();
+    run(3 + 2 * STEP);
+    assert.deepEqual(chosen(), [FIST, 0], source);
+    run(2);
+    assert.equal(e.stage.classList.contains('is-recording'), true);
+    assert.deepEqual(chosen(), [FIST, PEACE], source);
+    e.recordStart.onclick();
+    const { signR, signL } = await keyframes();
+    assert.deepEqual({ signR, signL }, { signR: [[0, FIST]], ...before }, source);
+    // What only played along is gone again.
+    run(1);
+    assert.deepEqual(chosen(), [FIST, FIST], source);
+  }
+});
+
+test('A sign stays on when something else than the current mode is recorded', async () => {
+  const FIST = 2;
+  for (const [mode, source] of [['modeMouse', 'camera'], ['modeCamera', 'mouse']]) {
+    const { e, run, keyframes } = await openTimeline(createCamera({ face: {} })),
+      signs = e.signs.children[0].children[1].children,
+      isOn = () => signs[FIST].attributes['aria-pressed'] === 'true';
+    openTab(e, 'pose');
+    await e[mode].onclick();
+    await settle();
+    signs[FIST].onclick();
+    run(1);
+    openTab(e, 'animation');
+    choose(e, source);
+    e.recordStart.onclick();
+    await settle();
+    run(5);
+    assert.equal(e.stage.classList.contains('is-recording'), true, source);
+    assert.ok(isOn(), source);
+    e.recordStart.onclick();
+    assert.deepEqual((await keyframes()).signR, [[0, FIST]], source);
+  }
 });
 
 test('A camera that is on already stays on and keeps its calibration', async () => {

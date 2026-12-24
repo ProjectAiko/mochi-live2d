@@ -1,4 +1,4 @@
-import { duration, tracks, upperBody } from './keyframes.js';
+import { duration, tracks, untracked, upperBody } from './keyframes.js';
 import { Take, toTracks } from './take.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,15 +9,22 @@ const BY_MOUSE = ['yaw', 'pitch', 'roll', 'gaze', 'gazeY', 'breath'];
 const BY_CAMERA = tracks.map(([name]) => name);
 const BY_FACE = BY_CAMERA.filter((name) => !upperBody.includes(name));
 
-// What a source moves. The other tracks play along and keep their keys.
-export function movedBy(source, { hasBody = false } = {}) {
-  if (source === 'mouse') return BY_MOUSE;
-  return hasBody ? BY_CAMERA : BY_FACE;
+/**
+ * What a source moves. The other tracks play along and keep their keys.
+ * @param {'camera' | 'mouse'} source
+ * @param {{ hasBody?: boolean, hands?: string[] }} take
+ *   whether the camera has seen a body, and what stays as it was chosen by hand
+ * @returns {string[]} the names of the tracks
+ */
+export function movedBy(source, { hasBody = false, hands = [] } = {}) {
+  if (source === 'camera' && hasBody) return BY_CAMERA;
+  return [...(source === 'mouse' ? BY_MOUSE : BY_FACE), ...hands];
 }
 
 // Records what the camera or the mouse does and puts it on the timeline.
-// `prepare` makes room for a take and returns the way back, and `seesBody` tells
-// whether the camera shows somebody down to the shoulders.
+// `prepare` makes room for a take and returns the way back, which gets the names
+// of the tracks that the source has moved. `seesBody` tells whether the camera
+// shows somebody down to the shoulders.
 export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isReady, onChange, report }) {
   const button = $('recordStart'),
     sources = [...$('recordSources').children];
@@ -65,19 +72,23 @@ export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isRe
     turnOn(source);
   }
 
+  // What does not play along. A hand stays as it was chosen, unless the timeline has keys for it.
+  const listMoved = () => movedBy(source, { hasBody, hands: untracked.filter((name) => !read()?.[name]?.length) });
+
   // Returns whether there is a new take on the timeline.
   function finish(isKept) {
     const poses = isKept && phase === 'recording' ? take.poses : null;
     take = null;
     if (phase !== 'off') enter('off');
-    if (poses) save(toTracks(poses, movedBy(source, { hasBody }), read()));
+    if (poses) save(toTracks(poses, listMoved(), read()));
     return !!poses;
   }
 
   function stop(isKept = true) {
     if (phase === 'off') return;
-    const isNew = finish(isKept);
-    goBack();
+    const moved = listMoved(),
+      isNew = finish(isKept);
+    goBack(moved);
     if (isNew) report('rec.done');
   }
 
@@ -104,6 +115,9 @@ export function createRecorder({ tr, read, save, prepare, seesBody, turnOn, isRe
     // then on the take has it, also when it is out of view again.
     get hasBody() {
       return hasBody;
+    },
+    get moved() {
+      return listMoved();
     },
     get status() {
       return tr('rec.' + phase);

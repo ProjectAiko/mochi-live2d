@@ -1,15 +1,26 @@
+import { SIGNS } from './hands.js';
+
 // What the body does above the waist. The camera only moves it when it also
 // watches the body.
 const TORSO = [
   ['lean', -10, 10],
   ['armR', -10, 90],
   ['armL', -10, 90],
-  ['elbowR', -60, 130],
-  ['elbowL', -60, 130],
+  // Below 0 the forearm folds in front of the body.
+  ['elbowR', -140, 130],
+  ['elbowL', -140, 130],
+  ['wristR', -45, 45],
+  ['wristL', -45, 45],
+  ['signR', 0, SIGNS.length],
+  ['signL', 0, SIGNS.length],
   ['shrugR', 0, 1],
   ['shrugL', 0, 1],
 ];
 export const upperBody = TORSO.map(([name]) => name);
+/** These pick one of several pictures, so there is nothing between two of their values. */
+export const picked = ['signR', 'signL'];
+/** The camera sees where an arm is, but what its hand does is chosen by hand. */
+export const untracked = ['wristR', 'wristL', ...picked];
 export const controls = [
   ['yaw', -30, 30],
   ['pitch', -30, 30],
@@ -56,6 +67,12 @@ export const curves = {
   easeOut: [0, 0, 0.58, 1],
   smooth: [0.42, 0, 0.58, 1],
 };
+
+/** A value on its way from one to another. A picture changes halfway. */
+export function mixValue(key, from, to, share) {
+  if (picked.includes(key)) return share < 0.5 ? from : to;
+  return from + (to - from) * share;
+}
 
 function cubic(t, a, b) {
   const u = 1 - t;
@@ -105,7 +122,8 @@ export function readTracks(data) {
         time > ticks ||
         !Number.isFinite(value) ||
         value < track[1] ||
-        value > track[2]
+        value > track[2] ||
+        (picked.includes(key) && !Number.isInteger(value))
       )
         throw Error('error.frames');
       last = time;
@@ -176,7 +194,9 @@ export function sampleTracks(data, seconds, neutral) {
     else {
       const [a, x, curve] = points[lo - 1],
         [b, y] = points[lo];
-      pose[key] = x + (y - x) * progress((time - a) / (b - a), curve);
+      // A picture stays until the next one.
+      if (picked.includes(key)) pose[key] = time < b ? x : y;
+      else pose[key] = x + (y - x) * progress((time - a) / (b - a), curve);
     }
   }
   return pose;

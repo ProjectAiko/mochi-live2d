@@ -1,6 +1,6 @@
 import { SCENES } from './clips.js';
 import { EXPRESSIONS } from './expressions.js';
-import { controls, places } from './keyframes.js';
+import { controls, picked, places } from './keyframes.js';
 import { clamp, neutral } from './motion.js';
 
 // Messages from the editor and from other programs to the output page. In OBS
@@ -37,9 +37,15 @@ const PART_SIZE = 192 * 1024;
 const LARGEST_DOCUMENT = 96 * 1024 * 1024;
 const OPEN_DOCUMENTS = 3;
 
+// A value within the range of its control. There is no half of a picture.
+function clampValue(key, value) {
+  const inside = clamp(value, ...RANGES.get(key));
+  return picked.includes(key) ? Math.round(inside) : inside;
+}
+
 export function clampPose(pose) {
   const clean = { ...pose };
-  for (const [key, [min, max]] of RANGES) clean[key] = clamp(clean[key], min, max);
+  for (const key of RANGES.keys()) clean[key] = clampValue(key, clean[key]);
   return clean;
 }
 
@@ -47,10 +53,10 @@ export function clampPose(pose) {
 function readValues(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const values = {};
-  for (const [key, [min, max]] of RANGES) {
+  for (const key of RANGES.keys()) {
     if (raw[key] === undefined) continue;
     if (!Number.isFinite(raw[key])) return null;
-    values[key] = clamp(raw[key], min, max);
+    values[key] = clampValue(key, raw[key]);
   }
   return values;
 }

@@ -163,6 +163,26 @@ test('A pose from somewhere else is reached without a jump, and a face can move 
   }
 });
 
+test('A hand changes its sign at once, and never shows the signs in between', () => {
+  const { output, run } = open({ size: 8 }),
+    step = 1 / 60,
+    signsIn = (live) => {
+      const seen = [];
+      for (let i = 0; i < 40; i++) {
+        run(step, { live, step });
+        seen.push(output.pose.signR);
+      }
+      return seen;
+    };
+  // The arm goes on from where it moved by itself. Its hand follows when it is halfway.
+  run(0.1);
+  const first = signsIn({ elbowR: 100, signR: 1 });
+  assert.deepEqual([first[0], ...new Set(first)], [0, 0, 1]);
+  assert.deepEqual([...new Set(signsIn({ elbowR: 100, signR: 5 }))], [5]);
+  output.receive({ type: 'params', values: { signR: 3.4 }, seconds: 9 });
+  assert.deepEqual([...new Set(signsIn({ elbowR: 100, signR: 5 }))], [5, 3]);
+});
+
 test('Moves by itself in the way that was chosen for the character', async () => {
   const { output, run, send } = open({ size: 40 });
   const lids = () => {

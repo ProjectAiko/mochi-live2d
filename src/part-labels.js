@@ -7,12 +7,60 @@ const names = {
     'zh-TW': '尾巴或翅膀',
   },
   back: { ja: '後ろ髪', en: 'Back Hair', 'zh-CN': '后发', 'zh-TW': '後髮' },
-  arm: {
-    ja: '腕と手',
-    en: 'Arm and Hand',
-    'zh-CN': '手臂与手',
-    'zh-TW': '手臂與手',
+  cuff: {
+    ja: '袖の内側',
+    en: 'Sleeve Inside',
+    'zh-CN': '袖子内侧',
+    'zh-TW': '袖子內側',
   },
+  fore: { ja: '前腕', en: 'Forearm', 'zh-CN': '前臂', 'zh-TW': '前臂' },
+  hand: { ja: '手', en: 'Hand', 'zh-CN': '手', 'zh-TW': '手' },
+  palm: { ja: '手のひら', en: 'Open Palm', 'zh-CN': '手掌', 'zh-TW': '手掌' },
+  palmBack: {
+    ja: '手の甲',
+    en: 'Back of the Hand',
+    'zh-CN': '手背',
+    'zh-TW': '手背',
+  },
+  fist: { ja: '握りこぶし', en: 'Fist', 'zh-CN': '握拳', 'zh-TW': '握拳' },
+  fistBack: {
+    ja: '握りこぶし（甲）',
+    en: 'Fist (Back)',
+    'zh-CN': '握拳（手背）',
+    'zh-TW': '握拳（手背）',
+  },
+  point: {
+    ja: '指さし',
+    en: 'Pointing Finger',
+    'zh-CN': '食指',
+    'zh-TW': '食指',
+  },
+  pointBack: {
+    ja: '指さし（甲）',
+    en: 'Pointing Finger (Back)',
+    'zh-CN': '食指（手背）',
+    'zh-TW': '食指（手背）',
+  },
+  peace: { ja: 'ピース', en: 'Peace Sign', 'zh-CN': '比耶', 'zh-TW': '比 YA' },
+  peaceBack: {
+    ja: 'ピース（甲）',
+    en: 'Peace Sign (Back)',
+    'zh-CN': '比耶（手背）',
+    'zh-TW': '比 YA（手背）',
+  },
+  thumb: {
+    ja: 'サムズアップ',
+    en: 'Thumbs Up',
+    'zh-CN': '点赞',
+    'zh-TW': '比讚',
+  },
+  thumbBack: {
+    ja: 'サムズアップ（甲）',
+    en: 'Thumbs Up (Back)',
+    'zh-CN': '点赞（手背）',
+    'zh-TW': '比讚（手背）',
+  },
+  arm: { ja: '腕', en: 'Arm', 'zh-CN': '手臂', 'zh-TW': '手臂' },
   thigh: { ja: '太もも', en: 'Thigh', 'zh-CN': '大腿', 'zh-TW': '大腿' },
   calf: { ja: 'すね', en: 'Lower Leg', 'zh-CN': '小腿', 'zh-TW': '小腿' },
   shoe: { ja: '靴', en: 'Shoe', 'zh-CN': '鞋子', 'zh-TW': '鞋子' },
@@ -109,8 +157,16 @@ const names = {
   },
 };
 
-// Names used up to v0.4.1, kept so that older PSD files still import.
-const previousNames = {
+// Names used up to v0.7.1 and up to v0.4.1, kept so that older PSD files still import.
+const lastNames = {
+  arm: {
+    ja: '腕と手',
+    en: 'Arm and Hand',
+    'zh-CN': '手臂与手',
+    'zh-TW': '手臂與手',
+  },
+};
+const firstNames = {
   tail: { ja: 'しっぽ', en: 'Tail', 'zh-CN': '尾巴', 'zh-TW': '尾巴' },
   arm: {
     ja: '袖と手',
@@ -151,8 +207,8 @@ export function partLabel(id, lang = 'ja') {
 
 // Every name a PSD layer may use for this part in the given language.
 export function partLabelAliases(id, lang) {
-  const previous = labelFrom(previousNames, id, lang);
-  return previous ? [partLabel(id, lang), previous] : [partLabel(id, lang)];
+  const previous = [lastNames, firstNames].map((table) => labelFrom(table, id, lang));
+  return [partLabel(id, lang), ...previous.filter(Boolean)];
 }
 
 export function psdLayerName(id, lang) {

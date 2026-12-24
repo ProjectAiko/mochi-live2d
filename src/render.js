@@ -10,7 +10,8 @@ import { around, drawPicture } from './layer-picture.js';
 import { hairSurface, featureSurface } from './head-shape.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
 import { createArms } from './arms.js';
-import { defaults, layerMatrix, point, poseBones, skinTorso } from './skeleton.js';
+import { isSign } from './hands.js';
+import { ARMS, defaults, layerMatrix, point, poseBones, skinTorso } from './skeleton.js';
 import { grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
@@ -133,11 +134,13 @@ export function createRenderer(doc, textures, makeCanvas) {
     }
   }
   const arms = createArms(doc, textures, makeCanvas, skinSources.body);
-  // An arm has two bones that meet at its elbow. Where that is depends on its picture.
+  // An arm has two bones that meet at its elbow, and a third one if its hand is a layer. Where they are depends on its pictures.
   const skeletonOf = (layers) => doc.skeleton.flatMap((bone) => {
     if (!arms[bone.id]) return [bone];
-    const { elbow, hand } = arms[bone.id].jointsOf(layers[bone.id]);
-    return [{ ...bone, tip: elbow }, { id: bone.id.replace('arm', 'fore'), start: elbow, tip: hand }];
+    const { elbow, wrist, hand } = arms[bone.id].jointsOf(layers),
+      named = (name) => bone.id.replace('arm', name),
+      fore = { id: named('fore'), start: elbow, tip: wrist ?? hand };
+    return [{ ...bone, tip: elbow }, fore, ...(wrist ? [{ id: named('hand'), start: wrist, tip: hand }] : [])];
   });
   const faceLayers = [index.face, index.blush];
   let faceSheet, fc;
@@ -370,12 +373,15 @@ export function createRenderer(doc, textures, makeCanvas) {
     const matrices = poseBones(doc, p, motion, rig),
       meshes = {},
       armPoses = {};
-    for (const side of ['R', 'L']) {
-      const id = 'arm' + side;
-      armPoses[id] = arms[id].pose(matrices, p['elbow' + side] ?? 0, layers[id]);
-      matrices[id] = armPoses[id].arm;
-      matrices['fore' + side] = armPoses[id].fore;
+    for (const [i, side] of ['R', 'L'].entries()) {
+      const id = 'arm' + side,
+        [bend, wrist, sign] = ['elbow', 'wrist', 'sign'].map((name) => p[name + side] ?? 0),
+        cloth = { swing: motion.sleeves?.[i] ?? 0, sleeve: rig.sleeve ?? 1 };
+      armPoses[id] = arms[id].pose(matrices, { bend, wrist, sign }, layers, cloth);
+      for (const name of ['arm', 'fore', 'hand']) matrices[name + side] = armPoses[id][name];
     }
+    const rank = Array.isArray(layerOrder) && layerOrder.length ? new Map(layerOrder.map((id, idx) => [id, idx])) : null,
+      rankOf = (id) => rank?.get(id) ?? 999;
     // Visibility is persisted in settings and shared by preview and PNG export.
     const visible = doc.parts.filter((part) => layers[part.id]?.visible !== false);
     // A paired eye selection still needs one unmasked texture per eye.
@@ -433,9 +439,13 @@ export function createRenderer(doc, textures, makeCanvas) {
     };
     const body = bendTorso('body', layers.body);
     const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(doc.meshes.body, vertices));
+    const inFront = {};
     const drawArm = (id) => {
-      const mesh = arms[id].draw(c, armPoses[id], { chest: matrices.chest, layers, onTorso, onBody });
+      const { mesh, sleeve, drawFront } =
+        arms[id].draw(c, armPoses[id], { chest: matrices.chest, layers, rankOf, onTorso, onBody });
       if (mesh) meshes[id] = mesh;
+      if (sleeve) meshes[id.replace('arm', 'sleeve')] = sleeve;
+      inFront[id] = drawFront;
     };
     // The bone rotates around the crown. Only the free tip bends further.
     const ear = (id) => {
@@ -571,27 +581,31 @@ export function createRenderer(doc, textures, makeCanvas) {
         id: name,
         fn: () => hairPart(c, name),
       })),
+      // A sign belongs to the hands, but somebody may want to see it alone.
+      ...(isolated ?? []).filter(isSign).map((id) => ({ id, fn: () => part(id) })),
+      // Nothing is above a forearm that is in front of the body.
+      ...['armR', 'armL'].map((id) => ({ id: id + ' in front', fn: () => inFront[id]?.(c) })),
     ];
-    if (Array.isArray(layerOrder) && layerOrder.length) {
-      const rank = new Map(layerOrder.map((id, idx) => [id, idx]));
-      stages.sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
-    }
+    if (rank) stages.sort((a, b) => rankOf(a.id) - rankOf(b.id));
     for (const stage of stages) stage.fn();
     batch?.flush();
     if (debug.mesh || debug.bones || debug.warp)
       guides(target, skeletonOf(layers), matrices, meshes, debug, warps, p);
     if (contacts || debug.physicsGroup)
       drawPhysics(target, { contacts, group: debug.physicsGroup, pixelRatio: debug.pixelRatio, index, layers,
-        matrices, p, rig, turn, motion, hair, warpOf, pivots: A });
+        matrices, p, rig, turn, motion, hair, warpOf, pivots: A,
+        sleeves: ARMS.map((id) => ({ id, points: armPoses[id].sleeveLine?.() })) });
     return { matrices, meshes };
   }
-  /** Where the joints of an arm are as long as it rests: they belong to its picture, and go wherever its layer is put. */
-  render.jointsOf = (id, layers) => arms[id].jointsOf(layers[id]);
+  /** Where the joints of an arm are as long as it rests: they belong to its pictures, and go wherever its layers are put. */
+  render.jointsOf = (id, layers) => arms[id].jointsOf(layers);
+  /** The signs that the hand of an arm can make, by their numbers. */
+  render.signsOf = (id, layers) => arms[id].signsOf(layers);
   return render;
 }
 
 const meshGroups = {
-  body: ['armR', 'armL'],
+  body: ['armR', 'armL', 'sleeveR', 'sleeveL'],
   rear: ['back', 'midR', 'midL'],
   hair: ['bangs', 'sideR', 'sideL', 'flower'],
   eyes: ['eyeR', 'eyeL'],

@@ -1,8 +1,11 @@
 import { readFaces } from './faces.js';
 import { IDLE_STYLES } from './idle.js';
+import { isOptional } from './hands.js';
 import { readTracks } from './keyframes.js';
+import { completeOrder } from './layer-stage.js';
+import { withWholeArms } from './older-files.js';
 import { readWind, windAt } from './wind.js';
-import { ARMS, readRig } from './skeleton.js';
+import { JOINTS, rad, readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
 // Simulation time is independent of the display refresh rate. Angles in the UI are degrees.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,6 +23,7 @@ export const groupNames = {
   belt: '腰飾り・房',
   flower: '髪飾り',
   bust: '胸',
+  sleeves: '袖',
 };
 export const limits = [
   [0, 2],
@@ -56,6 +60,11 @@ export const neutral = {
   armL: 0,
   elbowR: 0,
   elbowL: 0,
+  wristR: 0,
+  wristL: 0,
+  // The signs of the hands are numbers, see hands.js.
+  signR: 0,
+  signL: 0,
   shrugR: 0,
   shrugL: 0,
   breath: 0,
@@ -237,6 +246,10 @@ const hairProfiles = {
   back: { frequency: 19, follow: 0.86 },
 };
 const skirtProfile = { follow: 0.91 };
+// A wide sleeve lags behind its forearm in the air. A step to the side counts like a turn by so many degrees, and the wind turns
+// the cloth by so many for each unit of its speed. A forearm that hangs down is painted at such an angle, and nothing turns over.
+const SLEEVE = { frequency: 8.5, step: 20, wind: 9, painted: 30, limit: 40 };
+const SIDES = [['R', -1], ['L', 1]];
 // Anchored hair and fabric resist bending at the root. Keep the static
 // tip gain near 0.84 across lengths for existing amplitude settings.
 const flexibleRate = [1.48, 1.04, 0.74];
@@ -277,7 +290,9 @@ function integrate(chain, input, stiffness, damping, h, profile) {
   }
 }
 const PHYSICS_STEP = 1 / 180;
-const inputs = ['yaw', 'pitch', 'roll', 'bodyX', 'bodyY', 'lean', 'breath', 'wind'];
+const inputs = [
+  'yaw', 'pitch', 'roll', 'bodyX', 'bodyY', 'lean', 'breath', 'wind', 'armR', 'armL', 'elbowR', 'elbowL',
+];
 
 // Each group integrates a chain of three damped joints. A fixed anchor keeps the roots at rest.
 export class Dynamics {
@@ -292,9 +307,12 @@ export class Dynamics {
     this.nodLag = 0;
     this.last = null;
     const chain = () => Array.from({ length: 3 }, () => ({ x: 0, v: 0 }));
+    const { sleeves, ...chained } = groupNames;
     this.links = Object.fromEntries(
-      Object.keys(groupNames).map((k) => [k, chain()]),
+      Object.keys(chained).map((k) => [k, chain()]),
     );
+    // The directions of both sleeves, which begin where their arms are, and how far they are ahead of them.
+    this.sleeves = SIDES.map(() => ({ x: null, v: 0, swing: 0 }));
     this.earSpread = chain();
     this.lifts = Object.fromEntries(LIFT_GROUPS.map((k) => [k, chain()]));
   }
@@ -342,6 +360,7 @@ export class Dynamics {
     this.clock += dt;
     const t = this.clock;
     const airflow = windAt(t, p.wind, windSettings);
+    this.swingSleeves(p, old, airflow, groups.sleeves, dt);
     for (const [key, chain] of Object.entries(this.links)) {
       const [gain, stiffness, damping, wind] = groups[key];
       const tail = key === 'tail',
@@ -392,6 +411,17 @@ export class Dynamics {
       }
     }
   }
+  swingSleeves(p, old, airflow, [gain, stiffness, damping, wind], dt) {
+    for (const [i, [name, side]] of SIDES.entries()) {
+      const turned = (pose) => (pose['arm' + name] ?? 0) + (pose['elbow' + name] ?? 0),
+        pointed = (pose) => turned(pose) - side * ((pose.lean ?? 0) - SLEEVE.step * (pose.bodyX ?? 0)),
+        push = side * airflow * wind * SLEEVE.wind * Math.cos((turned(p) + SLEEVE.painted) * rad),
+        sleeve = this.sleeves[i];
+      sleeve.x ??= pointed(old);
+      spring(sleeve, pointed(p) + push, SLEEVE.frequency * Math.sqrt(stiffness), damping, dt);
+      sleeve.swing = gain * (sleeve.x - pointed(p));
+    }
+  }
   positions() {
     const shape = (chains, limit) =>
       Object.fromEntries(
@@ -404,9 +434,19 @@ export class Dynamics {
       ...shape(this.links, SWING_LIMIT),
       earSpread: [0, ...this.earSpread.map((joint) => joint.x)],
       lift: shape(this.lifts, LIFT_LIMIT),
+      sleeves: this.sleeves.map(({ swing }) => SLEEVE.limit * Math.tanh(swing / SLEEVE.limit)),
     };
   }
 }
+// The order of the layers in a file, or nothing if it is the usual one. An older file does not know the optional layers.
+function readLayerOrder({ parts }, order) {
+  const base = parts.filter((p) => !p.mask).map((p) => p.id),
+    isKnown = Array.isArray(order) && new Set(order).size === order.length && order.every((id) => base.includes(id));
+  if (!isKnown || !base.every((id) => isOptional(id) || order.includes(id))) throw Error('error.layer');
+  const complete = completeOrder(order, base);
+  return complete.some((id, n) => id !== base[n]) ? complete : undefined;
+}
+
 export function readSettings(doc, raw, onWarpLimit) {
   const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (
@@ -423,7 +463,7 @@ export function readSettings(doc, raw, onWarpLimit) {
   for (const key of Object.keys(doc.groups)) {
     const rawValues = obj.groups?.[key];
     const values =
-      rawValues === undefined && ['bust', 'belt', 'flower'].includes(key)
+      rawValues === undefined && ['bust', 'belt', 'flower', 'sleeves'].includes(key)
         ? [...doc.groups[key]]
         : rawValues;
     if (
@@ -439,7 +479,7 @@ export function readSettings(doc, raw, onWarpLimit) {
   for (const { id } of doc.parts) {
     const layer = obj.layers?.[id];
     if (!layer) continue;
-    const { x, y, visible, scale, rotation, pivotX, pivotY, opacity, locked, elbow } =
+    const { x, y, visible, scale, rotation, pivotX, pivotY, opacity, locked } =
       layer;
     if (
       !Number.isFinite(x) ||
@@ -478,34 +518,23 @@ export function readSettings(doc, raw, onWarpLimit) {
       if (typeof locked !== 'boolean') throw Error('error.layer');
       if (locked) clean.locked = true;
     }
-    if (elbow !== undefined && ARMS.includes(id)) {
+    const joint = JOINTS[id],
+      place = layer[joint];
+    if (place !== undefined) {
       const isInside = (value, n) => Number.isFinite(value) && value >= 0 && value <= [doc.w, doc.h][n];
-      if (!Array.isArray(elbow) || elbow.length !== 2 || !elbow.every(isInside)) throw Error('error.layer');
-      clean.elbow = [...elbow];
+      if (!Array.isArray(place) || place.length !== 2 || !place.every(isInside)) throw Error('error.layer');
+      clean[joint] = [...place];
     }
     layers[id] = clean;
   }
-  const out = { groups, layers };
+  const out = { groups, layers: obj.hands ? layers : withWholeArms(doc, layers) };
   if (obj.keyframes !== undefined) out.keyframes = readTracks(obj.keyframes);
   if (obj.expressions !== undefined) out.expressions = readFaces(obj.expressions);
   if (IDLE_STYLES.includes(obj.idle)) out.idle = obj.idle;
   if (obj.wind !== undefined) out.wind = readWind(obj.wind);
   if (obj.layerOrder !== undefined) {
-    const baseIds = doc.parts.filter((p) => !p.mask).map((p) => p.id);
-    const valid = new Set(baseIds);
-    if (
-      !Array.isArray(obj.layerOrder) ||
-      obj.layerOrder.length !== baseIds.length
-    )
-      throw Error('error.layer');
-    const seen = new Set();
-    for (const id of obj.layerOrder) {
-      if (typeof id !== 'string' || !valid.has(id) || seen.has(id))
-        throw Error('error.layer');
-      seen.add(id);
-    }
-    if (obj.layerOrder.some((id, idx) => id !== baseIds[idx]))
-      out.layerOrder = [...obj.layerOrder];
+    const layerOrder = readLayerOrder(doc, obj.layerOrder);
+    if (layerOrder) out.layerOrder = layerOrder;
   }
   if (obj.rig !== undefined) out.rig = readRig(obj.rig);
   if (obj.warps != null) out.warps = readWarps(obj.warps, onWarpLimit);

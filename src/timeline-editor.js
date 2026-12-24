@@ -3,6 +3,7 @@ import {
   editPoint,
   hasKeys,
   motionFile,
+  picked,
   readMotion,
   ticks,
   tracks,
@@ -16,6 +17,7 @@ const percent = (time) => (time / ticks) * 100 + '%';
 
 export function createTimelineEditor({
   tr,
+  nameOfSign,
   read,
   save,
   seek,
@@ -36,6 +38,16 @@ export function createTimelineEditor({
   const points = () => read()?.[key] || [];
   const current = () => points().find(([at]) => at === time);
   const go = (at) => seek(at / 100);
+  // The number of a sign says nothing.
+  const textOf = (name, v, digits) =>
+    picked.includes(name) ? nameOfSign(v) : digits === undefined ? String(v) : v.toFixed(digits);
+  function showNumber(v) {
+    const text = textOf(key, v, 2);
+    $('keyNumber').textContent = text;
+    // Without this, a slider would read out the number of a sign.
+    if (picked.includes(key)) value.setAttribute('aria-valuetext', text);
+    else value.removeAttribute('aria-valuetext');
+  }
   const curveEditor = createCurveEditor({
     pause: () => go(time),
     apply([at, v], curve) {
@@ -64,7 +76,7 @@ export function createTimelineEditor({
     dot.className = 'key-dot';
     dot.style.left = percent(at);
     dot.textContent = '◆';
-    dot.title = tr('ctrl.' + name) + ' · ' + (at / 100).toFixed(2) + 's · ' + v;
+    dot.title = tr('ctrl.' + name) + ' · ' + (at / 100).toFixed(2) + 's · ' + textOf(name, v);
     dot.setAttribute('aria-label', dot.title);
     dot.onclick = (event) => {
       event.stopPropagation();
@@ -138,7 +150,7 @@ export function createTimelineEditor({
     const v = +value.value;
     audition(key, v, time / 100);
     value.value = v;
-    $('keyNumber').textContent = v.toFixed(2);
+    showNumber(v);
   };
   $('keySet').onclick = () => change(time, +value.value);
   $('keyRemove').onclick = () => change(time, null);
@@ -202,10 +214,13 @@ export function createTimelineEditor({
     if (configured !== key) {
       configured = key;
       select.value = key;
-      Object.assign(value, { min, max, step: 0.01 });
+      const isPicked = picked.includes(key);
+      Object.assign(value, { min, max, step: isPicked ? 1 : 0.01 });
+      // A sign lasts until the next key, so there is nothing to bend.
+      $('curvePanel').hidden = isPicked;
     }
     value.value = pose[key];
-    $('keyNumber').textContent = pose[key].toFixed(2);
+    showNumber(pose[key]);
     curveEditor.sync(points(), time);
     const here = current();
     $('keySet').textContent = tr(here ? 'kf.update' : 'kf.add');

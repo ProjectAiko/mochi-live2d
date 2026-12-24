@@ -2073,7 +2073,7 @@ section.files-page {
   gap: 6px;
 }
 .edit-actions button { padding: 5px 10px; }
-.edit-actions button:disabled, .key-tools button:disabled, #findElbow:disabled { opacity: .42; cursor: default; }
+.edit-actions button:disabled, .key-tools button:disabled, #findJoint:disabled { opacity: .42; cursor: default; }
 #editStatus { margin-left: auto; color: var(--mochi-teal); font-size: 11px; }
 #editStatus.temporary { color: var(--mochi-gold); }
 .layer-coordinates {
@@ -2100,12 +2100,12 @@ section.files-page {
 }
 .placement input[type=number]:focus { outline: 1px solid var(--mochi-accent); }
 .placement input:disabled { opacity: 0.45; cursor: not-allowed; }
-#elbowTools {
+#jointTools {
   margin: 8px 0;
   padding: 8px 0 2px;
   border-block: 1px dashed var(--mochi-border);
 }
-#elbowTools p { margin: 6px 0; }
+#jointTools p { margin: 6px 0; }
 #alignmentOptions .check-row { flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 #screen:focus-visible { outline: 1px solid var(--mochi-teal); outline-offset: -1px; }
 

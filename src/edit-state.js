@@ -1,5 +1,7 @@
+import { isOptional } from './hands.js';
 import { readSettings } from './motion.js';
 import { compactLayer } from './layer-stage.js';
+import { wasBuiltIn } from './replaced-art.js';
 import { defaults } from './skeleton.js';
 import { emptyWarps } from './warp.js';
 
@@ -12,8 +14,9 @@ export function initialEdits(doc) {
   };
 }
 
+// The mark tells that the settings of an arm are not meant for its hand, which has a layer of its own now.
 export function settingsFile(doc, state) {
-  return { format: 'mochi-project/1', id: doc.id, ...state };
+  return { format: 'mochi-project/1', id: doc.id, hands: true, ...state };
 }
 
 // Keep the small editable settings separate from the immutable Aiko artwork
@@ -61,7 +64,12 @@ const REQUIRED_PART = /^(face|neck|body|smile|round|cavity|(white|iris|upper|shu
 export function missingParts(doc, importedIds) {
   const imported = new Set(importedIds);
   const missing = doc.parts.map((p) => p.id).filter((id) => !imported.has(id));
-  return { missing, required: missing.filter((id) => REQUIRED_PART.test(id)) };
+  return {
+    missing,
+    // Nobody has to hear about the layers that a character can do without.
+    expected: missing.filter((id) => !isOptional(id)),
+    required: missing.filter((id) => REQUIRED_PART.test(id)),
+  };
 }
 
 export function withVisibility(state, ids, visible) {
@@ -125,11 +133,13 @@ export function projectFile(doc, name, state) {
 }
 
 // Older mixed projects baked absent parts into the backup as exact copies
-// of Aiko's PNGs. Do not strip a complete backup of Aiko herself.
-export function fallbackDetector(originals, parts) {
+// of Aiko's PNGs. Do not strip a complete backup of Aiko herself, which may
+// have pictures that were replaced later.
+export function fallbackDetector(originals, parts, replaced) {
   const byId = new Map(originals.map((p) => [p.id, p.url]));
-  const mixed = parts.some((p) => !p.missing && p.url !== byId.get(p.id));
-  return (id, url) => mixed && url === byId.get(id);
+  const isAiko = (id, url) => url === byId.get(id) || (!!url && wasBuiltIn(id, url, replaced));
+  const mixed = parts.some((p) => !p.missing && !isAiko(p.id, p.url));
+  return (id, url) => mixed && isAiko(id, url);
 }
 
 export function readProject(doc, raw) {
@@ -137,7 +147,6 @@ export function readProject(doc, raw) {
   if (
     project?.format !== 'mochi-character/1' ||
     !Array.isArray(project.parts) ||
-    project.parts.length !== doc.parts.length ||
     typeof project.name !== 'string' ||
     !project.name.trim()
   )
@@ -158,6 +167,8 @@ export function readProject(doc, raw) {
     )
       throw Error('error.layer');
   }
+  // A backup may be older than the optional layers.
+  if (![...ids].every(isOptional)) throw Error('edit.invalid');
   const isFallback = fallbackDetector(doc.parts, project.parts);
   const updates = project.parts.filter((p) => !p.missing && !isFallback(p.id, p.url));
   return {

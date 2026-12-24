@@ -82,6 +82,7 @@ test('Whatever a hand holds leaves the elbow where it is', () => {
     'a staff that points down': limb([[528, 1150], [600, 1700]], 12),
     'a sword that points outwards': limb([[528, 1150], [1100, 1300]], 12),
     'a sword that points inwards': limb([[528, 1190], [100, 1240]], 18),
+    'a whip that turns up again, but not as far as the elbow': limb([[530, 1190], [600, 1600], [700, 1000]], 14),
   })) {
     const { at, isWhole } = elbowIn(together(arm, thing));
     near(apart(at, usual), 0, 15, name);
@@ -102,8 +103,11 @@ test('An arm whose hand holds something up next to it turns in one piece, or tha
     'a pole next to the arm': limb([[530, 1190], [640, 700]], 14),
     'a staff that points both ways': limb([[660, 640], [480, 1500]], 14),
     'an umbrella': together(limb([[530, 1190], [680, 800]], 14), limb([[580, 740], [820, 860]], 90)),
-  }))
-    assert.equal(elbowIn(together(arm, thing)).isWhole, true, name);
+  })) {
+    const { at, isWhole } = elbowIn(together(arm, thing));
+    assert.equal(isWhole, true, name);
+    near(apart(at, usual), 0, 15, `the elbow next to ${name}`);
+  }
   // It has to come up to the elbow.
   assert.equal(elbowIn(together(arm, limb([[530, 1190], [650, 1040]], 14))).isWhole, false);
   // A few places are dirt, wherever they are.
@@ -144,6 +148,7 @@ test('An arm bends exactly where somebody wants it to, whatever it looks like', 
 test('An elbow is somewhere, however small or far away its picture is', () => {
   for (const [name, picture] of Object.entries({
     'nothing at all': [],
+    'nothing but the shoulder': [joint],
     'a single place': [[498, 600]],
     'a stub': limb([joint, [504, 640]], 40),
     'a picture far away': limb([[500, 1700], [530, 2300]], 50),
@@ -153,6 +158,7 @@ test('An elbow is somewhere, however small or far away its picture is', () => {
       const { at, down, half, hand } = elbowIn(picture, chosen);
       for (const value of [...at, ...down, half, ...hand]) assert.ok(Number.isFinite(value), `${name}: ${value}`);
       near(Math.hypot(...down), 1, 1e-9, name);
+      if (chosen) assert.deepEqual(at, chosen, name);
     }
   assert.equal(elbowIn([]).isWhole, true, 'nothing at all has nothing to bend');
 });
@@ -176,6 +182,26 @@ test('The two pieces of an arm show all of it together', () => {
         if (below > 90) assert.deepEqual([upper, fore], [0, 1], text);
       }
   }
+});
+
+test('On the inner side of an elbow, the forearm goes on above it for a bit and fades out softly', () => {
+  for (const [half, end] of [[20, 9], [40, 18], [200, 30]])
+    for (const way of [-1, 1]) {
+      const { foreAt } = cutAt({ ...elbow, half }, way),
+        at = (inwards, above) => foreAt(...around(way, -inwards, -above)),
+        text = `${way}, half ${half}`;
+      near(at(0.8 * half, end / 2), 0.5, 0.05, text);
+      let last = 1;
+      for (let above = 0; above <= 60; above += 0.5) {
+        const now = at(0.8 * half, above);
+        assert.ok(now <= last && last - now < 1 / end, `${text}: ${last} to ${now} at ${above}`);
+        assert.equal(now > 1e-9, above < end, `${text} at ${above}`);
+        last = now;
+      }
+      // It is narrower next to the elbow, where the outer side goes on without it.
+      const [close, away] = [1, 0.3 * half].map((inwards) => at(inwards, Math.max(5, end / 3)));
+      assert.ok(close < 0.15 && away > 4 * close, `${text}: ${close} and ${away}`);
+    }
 });
 
 test('Only the skin on the outer side of an elbow opens, bit by bit and in one direction', () => {

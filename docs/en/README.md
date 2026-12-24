@@ -16,7 +16,7 @@
   <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio in use: adjusting the layers of 伏見アイコ in the editor and playing her motions" width="840">
 </p>
 
-Mochi Live2D Studio is a 2D character editor that runs in your browser. The built-in character, **伏見アイコ(Aiko)**, has 46 layers, so you can try head turns, expressions and hair physics as soon as the page opens. You can also import your own PSD as a new character. Editing and saving happen in your browser.
+Mochi Live2D Studio is a 2D character editor that runs in your browser. The built-in character, **伏見アイコ(Aiko)**, has 62 layers, so you can try head turns, expressions and hair physics as soon as the page opens. You can also import your own PSD as a new character. Editing and saving happen in your browser.
 
 ## Get started
 
@@ -44,17 +44,18 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Layer editing.** Drag parts on the canvas and adjust position, scale, rotation, opacity and stacking order, or lock a layer to protect it. The original PNGs never change. See [Adjust layers](#adjust-layers).
 - **Your own characters.** Import a layered PSD as a new character. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration).
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
-- **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt and other parts.
+- **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt, sleeves and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
+- **Hand signs.** Switch each hand between an open palm, a fist, a pointing finger, a peace sign and thumbs up, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
-- **Keyframe timeline.** Record the camera or the mouse, or add keys on 31 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
+- **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face, body and arms with a webcam, and drive the mouth with your voice. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
 - **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
 
 ## Inspect physics
 
-1. Open **Phys** and choose one of the ten groups. Try **Soft**, **Springy** or **Firm**. A preset changes only the selected group.
+1. Open **Phys** and choose one of the eleven groups. Try **Soft**, **Springy** or **Firm**. A preset changes only the selected group. How far the sleeves hang down is up to **Sleeve Hang** in the **Rig** tab.
 2. Use **Wind settings** to adjust direction, strength, gusts and turbulence. Choose **Follow motion** to use the original pose or clip wind.
 3. At 0.25× or 0.5× speed, enable **Physics bones** and **Collisions**. Yellow highlights the selected bones. Pink shows the fixed collision zone for Aiko’s side locks along the cheeks, shoulders and torso. Orange dots mark contact. These guides stay out of exported PNGs.
 
@@ -88,7 +89,7 @@ Sections 5 and 6 of the prompt file cover PSD assembly and the full checklist.
 2. Drag the part or type a value. The solid teal lines mark the canvas center. The dashed pink lines mark the center of the layer bounds.
 3. Check **Original** to compare with the unedited artwork, then switch to **Live preview** to check head turns and physics.
 
-When you select an arm, an orange dot shows where it bends. If that is not at the elbow, drag the dot there. **Find Elbow Automatically** puts it back.
+When you select an arm, an orange dot shows where it bends. When you select a hand, the dot shows where it turns. If that is not at the elbow or the wrist, drag the dot there. **Find Elbow Automatically** and **Find Wrist Automatically** put it back.
 
 | To do this | Use |
 | --- | --- |
@@ -133,9 +134,21 @@ Each eye is tracked on its own, so the character winks when you do. If you do no
 2. Move back until both of your shoulders are in the picture. To use your arms, keep your hands in the picture as well.
 3. Sit comfortably with your arms down. The character takes this as its resting pose. If you change how you sit, select **Zero** again.
 
-The character leans, shrugs, raises its arms and bends its elbows with you. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. Wrists and fingers do not move yet.
+The character leans, shrugs, raises its arms and bends its elbows with you. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. The camera does not track wrists and fingers, but the character shows its palm or the back of its hand to suit the arm, and you can [pick a hand sign](#make-a-hand-sign).
 
 Blue lines in the camera window show the shoulders and arms it has found. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body & Arms** off. Your face is still tracked.
+
+### Make a hand sign
+
+Under **Hand Signs** in the **Pose** tab, each hand can show an open palm, a fist, a pointing finger, a peace sign or thumbs up. The buttons also work while the camera or the mouse moves the character, which keeps following.
+
+- **Auto.** The hand depends on where the arm points. You see the palm when the arm is out to the side, the back of the hand when it is in front of the body, and the hand of the original illustration when the arm is down.
+- **Wrists.** Turn a hand with its **Wrist Bend** slider. A hand that gives a thumbs up leans by itself, so that the thumb points up.
+- **A hand in front of the body.** Move an **Elbow Bend** slider to the left, and the forearm folds in front of the body.
+
+To switch with a hotkey, [save the sign as an expression](#make-your-own-expressions).
+
+A character you imported needs layers for its hands and for the signs. Their names are in the [layer separation prompts](../../prompts/layer-separation.md). Without these layers, a hand moves together with its arm.
 
 ### Make your own expressions
 
@@ -143,11 +156,11 @@ Blue lines in the camera window show the shoulders and arms it has found. When a
 2. Select **＋ Add** to save it, then type a name.
 3. Press the button of an expression to show it. In the Idle, Mouse and Cam modes it goes on top of the movement, and pressing it again takes it off.
 
-With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running, and your head angle, gaze, body and arms are left out.
+With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running. Hand signs and wrist angles are saved, while your head angle, gaze, body and arms are left out.
 
 To change an expression, choose it and select **Adjust**, move the sliders, then select **Update**.
 
-Each character can have 50 expressions. They are saved with the character and included in settings JSON files and project backups. An expression made with the sliders includes the head angle and can include the arms. Eyebrows, mouth, gaze and arms that you did not touch keep following the camera.
+Each character can have 50 expressions. They are saved with the character and included in settings JSON files and project backups. An expression made with the sliders includes the head angle and can include the arms and hand signs. Eyebrows, mouth, gaze and arms that you did not touch keep following the camera.
 
 ### Set hotkeys
 
@@ -157,7 +170,7 @@ The keys are stored in this browser and only work while you use the editor. To s
 
 ## Make a motion
 
-Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 31 tracks include head turns, gaze, eyes, mouth, eyebrows, lean, arms, blush, breathing and the position of the body.
+Use the timeline in the **Keys** tab to make a 10-second looping motion. You can record it with the camera or the mouse, or add keyframes by hand. The 35 tracks include head turns, gaze, eyes, mouth, eyebrows, lean, arms, hand signs, blush, breathing and the position of the body.
 
 ### Record with the camera or the mouse
 
@@ -165,15 +178,15 @@ Use the timeline in the **Keys** tab to make a 10-second looping motion. You can
 2. Recording starts after a 3-second countdown and ends by itself after 10 seconds. To stop earlier and keep the take, press Space or click the character. Press Esc to discard it. On a touch screen, **Mouse** follows your finger, so select **Stop** instead.
 3. Select **▶ Play** to check the motion. The take is already made of keys, so you can edit it like any other motion. Undo removes the whole take in one step.
 
-The camera records every track and replaces the keys that were there. It records the seven tracks for the lean, the arms, the elbows and the shoulders only if **Body & Arms** is on and both of your shoulders show during the take. Otherwise their keys stay. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
+The camera records every track and replaces the keys that were there. It records the 11 tracks for the lean, the arms, the elbows, the wrists, the hand signs and the shoulders only if **Body & Arms** is on and both of your shoulders show during the take. Otherwise their keys stay. The mouse records only head turns, gaze and breathing, and the keys on the other tracks stay. You can record your face with the camera first, then redo just the head with the mouse. If the Blink track has no keys, a take with the mouse also gets natural blinks.
 
-Expressions you select during a take are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
+Hand signs you chose before the take and expressions you select during it are recorded too. The motion returns to its first pose at the end, so it does not jump when it loops.
 
 ### Add keys by hand
 
 1. Click a track to choose what moves and when.
 2. Drag the value slider and watch the character change. Select **◆ Add** to save the value as a key. If that time already has a key, the button reads **◆ Update**.
-3. Add another key at a different time. The editor fills in the movement between them.
+3. Add another key at a different time. The editor fills in the movement between them. A hand sign changes when the next key is reached.
 4. Move to a time between the two keys and choose the pace of that segment under **Interpolation**. You can also drag the handles or type values.
 5. Select **▶ Play** to check the motion. It keeps looping, and the hair, tail and clothes move with it. For a smooth loop, give the first and last keys on each track the same value.
 
@@ -197,7 +210,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 
 | Goal | In **Characters & Files** |
 | --- | --- |
-| Continue on another computer | **Back up project** exports a `.mochi.json` with all 46 images, your keyframes and every adjustment. Load it with **Restore as new**. |
+| Continue on another computer | **Back up project** exports a `.mochi.json` with all 62 images, your keyframes and every adjustment. Load it with **Restore as new**. |
 | Try other settings on the same artwork | **Save Settings JSON** saves the settings, expressions and keyframes without the images. |
 | Redraw a part | **Export Layered PSD**, edit it, then load it with **Update PSD**. Position and opacity are written to the PSD layers. Scale and rotation stay in the project only. |
 | Get a still image | **Export PNG** saves a full-size image with a transparent background. The button is also at the top right of the editor. |
@@ -228,7 +241,7 @@ When you rename a layer, **keep the ID and separator at the start**. Import matc
 
 **Can I open Live2D Cubism models?** No. The editor reads layered PSDs and its own `.mochi.json` files. It cannot import or export `.moc3`.
 
-**Do I need all 46 layers?** No. Skip the parts your character does not have, but include the ones needed for movement, such as the eyes and mouth.
+**Do I need all 62 layers?** No. Skip the parts your character does not have, but include the ones needed for movement, such as the eyes and mouth.
 
 **Why does it say "No matching parts"?** The layer names do not match. Use the PNG file names, such as `Hair_Back`, or keep the ID at the start of each exported name.
 
@@ -259,7 +272,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-Next is v0.8, with motion recording, custom expressions, and expanded face and body tracking. See the [full roadmap](./ROADMAP.md).
+Next is v0.8, with motion recording, custom expressions, hand signs, and expanded face and body tracking. See the [full roadmap](./ROADMAP.md).
 
 ## License
 

@@ -1,7 +1,7 @@
 import { clipFor } from './clips.js';
 import { NO_EXPRESSION } from './expressions.js';
 import { findFace, isSameFace } from './faces.js';
-import { places, upperBody } from './keyframes.js';
+import { picked, places, upperBody } from './keyframes.js';
 import { clampPose } from './live-protocol.js';
 import { neutral } from './motion.js';
 
@@ -17,17 +17,23 @@ const OUTSIDE_FOLLOW = 0.03;
 const TURNS = ['yaw', 'pitch', 'roll', 'lean'];
 const GAZE = ['gaze', 'gazeY'];
 const BODY = [...places.map(([key]) => key), ...upperBody];
-// Whatever moves one half of an arm decides about the other one as well.
-const ARMS = [['armR', 'elbowR'], ['armL', 'elbowL']];
+// Whatever moves one half of an arm decides about the other one as well, and about the hand. A hand on its own can turn or make a
+// sign without the arm.
+const ARMS = ['R', 'L'].map((side) => ({ arm: ['arm' + side, 'elbow' + side], hand: ['wrist' + side, 'sign' + side] }));
 const MOUTH = ['open', 'round', 'mouthForm', 'mouthW', 'mouthX'];
 const BROWS = ['brow', 'browR', 'browL'];
 // Natural blinks go on under these, so the larger value wins.
 const ADDED = ['blink', 'wink', 'winkL', 'eyeWide', 'cheekPuff', 'blush', 'shrugR', 'shrugL'];
 // This picks one of two drawings and has no values in between.
 const SWITCHED = 'happyEye';
-const EASED = Object.keys(neutral).filter((key) => key !== SWITCHED);
+const EASED = Object.keys(neutral).filter((key) => key !== SWITCHED && !picked.includes(key));
 
 const smooth = (x) => x * x * (3 - 2 * x);
+// What has to be moved by something that decides about a control.
+function decidersOf(key) {
+  const own = ARMS.find(({ arm, hand }) => arm.includes(key) || hand.includes(key));
+  return own ? [key, ...own.arm] : [key];
+}
 
 // Puts expressions, actions and outside values on top of a moving pose. Both
 // the editor and the output page run one, so a command looks the same in each.
@@ -127,6 +133,8 @@ export class Performer {
       for (const key of EASED) pose[key] += this.offset[key] * left;
       // The eyes are still opening. Changing the drawing now would show.
       if (left > 0) pose[SWITCHED] = Math.max(target[SWITCHED], this.last[SWITCHED]);
+      // An arm is quickest halfway, so nobody sees that its hand is another one.
+      if (left > 0.5) for (const key of picked) pose[key] = this.last[key];
     }
     this.last = pose;
     return pose;
@@ -174,7 +182,7 @@ export class Performer {
       const { sample, duration, start, moves } = this.clip;
       Object.assign(pose, sample((this.time - start) % duration));
       // The body goes on doing what the streamer does, unless the timeline moves it.
-      const isMoved = (key) => !!moves && (ARMS.find((arm) => arm.includes(key)) ?? [key]).some(moves);
+      const isMoved = (key) => !!moves && decidersOf(key).some(moves);
       for (const key of BODY) if (!isMoved(key)) pose[key] = base[key];
     }
     if (this.face) this.applyFace(pose, this.face.values);
@@ -182,7 +190,7 @@ export class Performer {
       for (const key of MOUTH) pose[key] += (base[key] - pose[key]) * this.speech;
     const follow = 1 - Math.exp(-dt / OUTSIDE_FOLLOW);
     for (const [key, item] of this.outside) {
-      item.shown += (item.value - item.shown) * follow;
+      item.shown = picked.includes(key) ? item.value : item.shown + (item.value - item.shown) * follow;
       pose[key] = item.shown;
     }
     return clampPose(pose);
@@ -192,9 +200,11 @@ export class Performer {
     for (const key of TURNS) pose[key] += face[key] ?? 0;
     for (const key of ADDED) pose[key] = Math.max(pose[key], face[key] ?? 0);
     // These only make sense together. A face without any of them leaves them alone.
-    for (const group of [BROWS, MOUTH, ...ARMS])
-      if (group.some((key) => Object.hasOwn(face, key)))
-        for (const key of group) pose[key] = face[key] ?? 0;
+    const has = (key) => Object.hasOwn(face, key);
+    for (const group of [BROWS, MOUTH, ...ARMS.map(({ arm }) => arm)])
+      if (group.some(has)) for (const key of group) pose[key] = face[key] ?? 0;
+    for (const { arm, hand } of ARMS)
+      for (const key of hand) pose[key] = face[key] ?? (arm.some(has) ? 0 : pose[key]);
     for (const key of [...GAZE, SWITCHED]) pose[key] = face[key] ?? pose[key];
   }
 }

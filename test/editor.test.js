@@ -365,7 +365,7 @@ test('Character backup restores an independent copy and PSD updates apply placem
   e.backupProject.onclick();
   const backup = downloads.pop();
   const data = JSON.parse(await backup.text());
-  assert.equal(data.parts.length, 46);
+  assert.equal(data.parts.length, 62);
   assert.equal(data.parts.find((p) => p.id === 'back').x, 419);
   assert.equal(data.settings.layers.back.x, -8);
   await e.projectFile.onchange({ target: { files: [Object.assign(backup, { name: 'Aiko.mochi.json' })] } });
@@ -417,7 +417,16 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
   };
 
   assert.equal(e.hideMissingParts, undefined);
+  const offered = () => e.part.children.filter(({ hidden }) => !hidden).map(({ value }) => value);
+  assert.equal(offered().length, 62);
+  assert.equal(visible('handR'), true);
   await e.psdFile.onchange({ target: { files: [psdFile('back', 'nose')] } });
+  // It can do without hands, so nobody has to know about them. A tail would be missed.
+  assert.ok(offered().includes('tail') && offered().includes('armR'));
+  for (const id of ['handR', 'foreL', 'cuffR', 'fist', 'thumbBack']) assert.ok(!offered().includes(id), id);
+  // Safari also shows the options that are only hidden.
+  assert.ok(e.part.children.every(({ hidden, disabled }) => hidden === disabled), 'what is not offered cannot be chosen');
+  assert.ok(offered().includes(e.part.value), `${e.part.value} is still chosen`);
   assert.equal(visible('back'), true, e.filesFeedback.textContent);
   assert.equal(visible('tail'), false);
   assert.equal(visible('glintR'), false);
@@ -453,7 +462,7 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
   assert.deepEqual(await exportedIds(), ['back']);
   e.backupProject.onclick();
   const partial = JSON.parse(await downloads.pop().text());
-  assert.equal(partial.parts.filter((p) => p.missing).length, 45);
+  assert.equal(partial.parts.filter((p) => p.missing).length, 61);
   const base = JSON.parse(e.model.textContent);
   assert.ok(!partial.parts.some((p) => base.parts.some((b) => b.url === p.url)));
   // Older backups stored Aiko's original PNGs in place of missing parts.
@@ -465,7 +474,7 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
   assert.deepEqual(await exportedIds(), ['back']);
   e.backupProject.onclick();
   const cleaned = JSON.parse(await downloads.pop().text());
-  assert.equal(cleaned.parts.filter((p) => p.missing).length, 45);
+  assert.equal(cleaned.parts.filter((p) => p.missing).length, 61);
   assert.ok(!cleaned.parts.some((p) => base.parts.some((b) => b.url === p.url)));
 });
 
@@ -505,7 +514,7 @@ test('Auto system language on first run, manual override, live layer names and P
   const psd = readPsd(await downloads.pop().arrayBuffer(), {
     skipLayerImageData: true, skipCompositeImageData: true, skipThumbnail: true,
   });
-  assert.equal(psd.children.length, 46);
+  assert.equal(psd.children.length, 62);
   assert.ok(psd.children.some((p) => p.name === 'back · Back Hair'));
   change('zh-CN');
   const { elements: restored } = await openEditor({ localStorage, navigator });

@@ -1,3 +1,5 @@
+import { isOptional, isSign, sideOfSign } from './hands.js';
+
 // Alignment uses unposed PSD coordinates. The preview renderer still owns
 // all animated geometry, so dragging never modifies a warp or a texture.
 const clampOffset = (value) => Math.max(-150, Math.min(150, Math.round(value)));
@@ -39,8 +41,9 @@ export const offsetOf = (layers, id) => {
     pivotY: patch?.pivotY ?? 0.5,
     opacity: patch?.opacity ?? 1,
     locked: patch?.locked ?? false,
-    // Where somebody wants the elbow of an arm to be in its picture.
+    // Where somebody wants the elbow of an arm or the wrist of a hand to be in its picture.
     elbow: patch?.elbow ?? null,
+    wrist: patch?.wrist ?? null,
   };
 };
 
@@ -75,15 +78,16 @@ export function compactLayer(layer) {
   if (pivotY !== 0.5) out.pivotY = pivotY;
   if (opacity !== 1) out.opacity = opacity;
   if (locked) out.locked = true;
-  if (layer?.elbow) out.elbow = layer.elbow.map(Math.round);
+  for (const joint of ['elbow', 'wrist']) if (layer?.[joint]) out[joint] = layer[joint].map(Math.round);
   return out;
 }
 
 /** What is left of the settings of a layer once its offset has become a part of the picture. */
 export function withoutOffset(layer, { w, h }) {
-  const { x, y, elbow } = layer,
-    settled = { ...layer, x: 0, y: 0 };
-  return elbow ? { ...settled, elbow: [clampRange(elbow[0] + x, 0, w), clampRange(elbow[1] + y, 0, h)] } : settled;
+  const { x, y } = layer,
+    settle = ([u, v]) => [clampRange(u + x, 0, w), clampRange(v + y, 0, h)],
+    joints = ['elbow', 'wrist'].filter((joint) => layer[joint]).map((joint) => [joint, settle(layer[joint])]);
+  return { ...layer, x: 0, y: 0, ...Object.fromEntries(joints) };
 }
 
 export function baseLayerOrder(doc) {
@@ -134,23 +138,35 @@ export function resolveLayerOrder(doc, layerOrder) {
   return out;
 }
 
+/** Puts whatever an order lacks right below the layer that is above it by default. */
+export function completeOrder(order, base) {
+  return base.reduceRight((ids, id, i) => {
+    if (ids.includes(id)) return ids;
+    const at = i + 1 < base.length ? ids.indexOf(base[i + 1]) : ids.length;
+    return [...ids.slice(0, at), id, ...ids.slice(at)];
+  }, order);
+}
+
+/** Whether a character is meant to have a layer. It can do without some, and then nobody has to know about them. */
+export const isListed = (part) => !part.missing || !isOptional(part.id);
+
 export function moveLayerOrder(doc, layerOrder, id, delta) {
   const byId = new Map(doc.parts.map((p) => [p.id, p]));
   const part = byId.get(id);
   if (!part)
     return isDefaultLayerOrder(doc, layerOrder) ? undefined : [...layerOrder];
   const baseId = part.mask || part.id;
-  const current = resolveLayerOrder(doc, layerOrder)
-    .filter((p) => !p.mask)
+  const listed = resolveLayerOrder(doc, layerOrder)
+    .filter((p) => !p.mask && isListed(p))
     .map((p) => p.id);
-  const index = current.indexOf(baseId);
+  const index = listed.indexOf(baseId);
   const nextIndex = index + delta;
-  if (index < 0 || nextIndex < 0 || nextIndex >= current.length) {
-    return isDefaultLayerOrder(doc, current) ? undefined : current;
+  if (index >= 0 && nextIndex >= 0 && nextIndex < listed.length) {
+    const [moved] = listed.splice(index, 1);
+    listed.splice(nextIndex, 0, moved);
   }
-  const [moved] = current.splice(index, 1);
-  current.splice(nextIndex, 0, moved);
-  return isDefaultLayerOrder(doc, current) ? undefined : current;
+  const next = completeOrder(listed, baseLayerOrder(doc));
+  return isDefaultLayerOrder(doc, next) ? undefined : next;
 }
 
 export function placement(part, layers) {
@@ -247,9 +263,12 @@ export function createLayerStage(doc, textures, makeCanvas) {
       (enabled.length === 2 &&
         enabled[0].id.endsWith('R') &&
         enabled[1].id === enabled[0].id.slice(0, -1) + 'L');
+    // A sign takes the place of the hand that it is painted for, as long as it can be seen.
+    const { visible, opacity } = offsetOf(layers, selected),
+      replaced = isSign(selected) && visible && opacity > 0 ? 'hand' + sideOfSign(byId.get(selected), doc.w) : null;
     const parts = [];
     for (const p of enabled) {
-      if (!solo && p.hidden && p.id !== selected) continue;
+      if (!solo && ((p.hidden && p.id !== selected) || p.id === replaced)) continue;
       const item = placement(p, layers);
       if (p.mask && !solo) {
         const base = byId.get(p.mask);

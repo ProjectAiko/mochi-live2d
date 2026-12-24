@@ -341,6 +341,12 @@
         </div>
 
         <div class="card-box">
+          <h2 data-i18n="hand.title">手のサイン</h2>
+          <div id="signs"></div>
+          <p id="signHint"></p>
+        </div>
+
+        <div class="card-box">
           <div class="line"><h2 data-i18n="pose.paramsTitle">頭部・表情パラメーター</h2></div>
           <div id="poses"></div>
         </div>
@@ -424,10 +430,10 @@
           <select id="part" data-i18n-aria="left.title" aria-label="パーツ一覧"></select>
           <div class="layer-coordinates mono"><span data-i18n="edit.base">基準位置</span><span id="baseXY"></span></div>
           <div id="offsets" class="placement"></div>
-          <div id="elbowTools" hidden>
-            <div id="elbow" class="placement"></div>
-            <button id="findElbow" data-i18n="layer.findElbow">ひじを自動で探す</button>
-            <p id="elbowHint"></p>
+          <div id="jointTools" hidden>
+            <div id="joint" class="placement"></div>
+            <button id="findJoint"></button>
+            <p id="jointHint"></p>
           </div>
           <div class="layer-coordinates mono"><span data-i18n="edit.result">調整後</span><span id="resultXY"></span></div>
           <div class="loops">

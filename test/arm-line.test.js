@@ -69,6 +69,7 @@ test('Neither dirt nor a gap makes an arm shorter', () => {
     'the cuff is missing': without(1050, 1074),
     'the elbow is missing': without(820, 890),
     'the upper arm is missing': without(0, 850),
+    'most of the upper arm is missing': without(660, 850),
   })) {
     near(follow(picture).length, usual.length, 12, name);
     near(apart(follow(picture).hand, usual.hand), 0, 12, `the hand if ${name}`);
@@ -91,8 +92,8 @@ test('Only a place between the shoulder and the hand can be the corner of an elb
     assert.equal(corner.sure, 0, `a joint that is ${down} pixels further down`);
   }
   // An arm that is bent far below its shoulder, or right next to it, is no arm with an elbow there.
-  for (const corner of [[520, 640], [560, 1130]])
-    assert.equal(follow(limb([joint, corner, [corner[0] - 60, 1200]], 50)).corner.sure, 0, `a corner at ${corner}`);
+  for (const [corner, hand] of [[[520, 640], [460, 1200]], [[560, 1130], [500, 1200]], [[610, 1040], [560, 1280]]])
+    assert.equal(follow(limb([joint, corner, hand], 50)).corner.sure, 0, `a corner at ${corner}`);
 });
 
 test('A hand in front of the chest is back at the shoulder', () => {
@@ -100,8 +101,8 @@ test('A hand in front of the chest is back at the shoulder', () => {
     const { isFolded } = follow(limb([joint, [560, 900], hand], 50));
     assert.equal(isFolded, true, `a hand at ${hand}`);
   }
-  // A few places at the end do not count.
-  assert.equal(follow(arm, limb([[560, 1190], [590, 1190]], 4)).isFolded, false);
+  // Only the tips of these fingers are that close, or none of them.
+  for (const picture of [limb([joint, [560, 900], [420, 960]], 50), arm]) assert.equal(follow(picture).isFolded, false);
 });
 
 test('An arm has a length and a hand, however small or far away its picture is', () => {
@@ -109,6 +110,7 @@ test('An arm has a length and a hand, however small or far away its picture is',
     'a single place': [[498, 600]],
     'three places': [[498, 600], [504, 606], [900, 900]],
     'a stub': limb([joint, [504, 640]], 40),
+    'a speck with a thread': together(limb([joint, [504, 604]], 30), limb([[504, 606], [506, 660]], 4)),
     'a picture far away': limb([[500, 1700], [530, 2300]], 50),
     'a speck far away': [[498, 2400]],
   })) {

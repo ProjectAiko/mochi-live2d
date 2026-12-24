@@ -20,15 +20,14 @@ export function physicsChains({
   hair,
   warpOf,
   pivots,
+  sleeves,
 }) {
-  const chains = [];
+  const isHidden = (id) => layers[id]?.visible === false || layers[id]?.opacity === 0;
+  const chains = sleeves
+    .filter(({ id, points }) => points && !isHidden(id))
+    .map(({ points }) => ({ group: 'sleeves', points }));
   const add = (group, id, samples, project) => {
-    if (
-      !index[id] ||
-      layers[id]?.visible === false ||
-      layers[id]?.opacity === 0
-    )
-      return;
+    if (!index[id] || isHidden(id)) return;
     const layer = placement(index[id], layers);
     const place = (x, y) =>
       transformPoint(layer, x + (layers[id]?.x || 0), y + (layers[id]?.y || 0));

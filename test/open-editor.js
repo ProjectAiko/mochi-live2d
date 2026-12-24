@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createCanvas, Image } from '@napi-rs/canvas';
+import { controls, picked } from '../src/keyframes.js';
 
 const BARS = {
   views: 'view',
@@ -154,6 +155,13 @@ export function createWindow(page, saved = {}) {
   };
 }
 export const TextUrl = Object.assign(class extends URL {}, { createObjectURL: (blob) => blob });
+
+/** The rows of the pose tab by the names of their controls. The signs have buttons in a place of their own. */
+export const poseRows = ({ poses }) =>
+  Object.fromEntries(controls.filter(([name]) => !picked.includes(name)).map(([name], i) => [name, poses.children[i]]));
+/** Where the sliders of the pose tab are. */
+export const sliderValues = (elements) =>
+  Object.fromEntries(Object.entries(poseRows(elements)).map(([name, row]) => [name, +row.children[1].value]));
 
 // Collects event handlers, so that a test can call root.mouseleave() or similar.
 export function listeners(events) {

@@ -2,7 +2,7 @@
 
 // An arm is looked at every few pixels, wherever its alpha is at least this high.
 export const SAMPLE = 6;
-const VISIBLE = 16;
+export const VISIBLE = 16;
 // There is some room around a picture, as painters leave out its last row and its last column.
 export const PAD = 2;
 
@@ -37,6 +37,12 @@ export function readPicture(part, texture, makeCanvas) {
   const source = ctx.getImageData(0, 0, sheet.width, sheet.height);
   return { left, top, source, ink: inksOf(source), samples: samplesOf(source, left, top) };
 }
+
+/** How much can be seen at a place of a picture, from 0 to 255. */
+export const alphaIn = ({ left, top, source: { width, height, data } }) => (x, y) => {
+  const [column, row] = [Math.floor(x - left), Math.floor(y - top)];
+  return column >= 0 && row >= 0 && column < width && row < height ? data[(row * width + column) * 4 + 3] : 0;
+};
 
 /** The same picture with only a share of what there is at each place. */
 export function onlyA({ left, top, source: { width, height, data } }, shareAt) {

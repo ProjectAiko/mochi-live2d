@@ -82,7 +82,7 @@ test('A face can raise an arm, straight or bent, and leaves the body to the came
   assert.deepEqual(upperBodyOf(settle(performer, waving)), upperBodyOf(waving));
   performer.expression('Wave');
   assert.deepEqual(upperBodyOf(settle(performer, waving)), {
-    lean: 2, armR: 80, armL: 30, elbowR: 0, elbowL: 100, shrugR: 0.2, shrugL: 0.6,
+    ...upperBodyOf(waving), lean: 2, armR: 80, elbowR: 0, shrugL: 0.6,
   });
   const bent = new Performer({ own: () => [{ id: 'my-bent', name: 'Bent', values: { elbowL: 90 } }] });
   bent.expression('Bent');

@@ -1,4 +1,4 @@
-import { controls, duration, hasKeys, places, sampleTracks } from './keyframes.js';
+import { controls, duration, hasKeys, mixValue, picked, places, sampleTracks } from './keyframes.js';
 import { clamp, neutral } from './motion.js';
 
 // What the character does while nobody moves it. Each motion depends on the time
@@ -247,7 +247,7 @@ function playTimeline(seconds, tracks, base) {
   const pose = sampleTracks(tracks, t, base);
   if (!back) return pose;
   const first = sampleTracks(tracks, 0, base);
-  return Object.fromEntries(Object.keys(pose).map((key) => [key, mix(pose[key], first[key], back)]));
+  return Object.fromEntries(Object.keys(pose).map((key) => [key, mixValue(key, pose[key], first[key], back)]));
 }
 
 export function idlePose(seconds, style = 'natural', tracks) {
@@ -262,6 +262,7 @@ const ENTER = 6;
 const EYES_OPEN = 0.1;
 export function createIdler() {
   let gap = null,
+    before = null,
     left = 0;
   return {
     // The motion has changed, or the pose comes from somewhere else.
@@ -273,12 +274,14 @@ export function createIdler() {
       if (gap) left *= Math.exp(-dt * ENTER);
       else {
         gap = Object.fromEntries(Object.keys(neutral).map((key) => [key, (pose[key] ?? 0) - target[key]]));
+        before = pose;
         left = 1;
       }
       if (left < 1e-3) return target;
       const next = Object.fromEntries(Object.keys(neutral).map((key) => [key, target[key] + gap[key] * left]));
       // This one has no values in between. It waits until the lids are open.
       next.happyEye = left > EYES_OPEN ? Math.max(target.happyEye, target.happyEye + gap.happyEye) : target.happyEye;
+      for (const key of picked) next[key] = mixValue(key, target[key], before[key] ?? 0, left);
       return next;
     },
   };

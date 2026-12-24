@@ -7,7 +7,7 @@ import { exportPsdBuffer, importPsdLayers } from '../src/psd.js';
 
 const makeCanvas = (w, h) => createCanvas(w, h);
 
-test('PSD export and import round-trip preserves all 46 layers and offsets', async () => {
+test('PSD export and import round-trip preserves all 62 layers and offsets', async () => {
   const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
   const textures = {};
   await Promise.all(
@@ -23,7 +23,7 @@ test('PSD export and import round-trip preserves all 46 layers and offsets', asy
   layers.flower = { x: 18, y: -12, visible: true };
   const buf = exportPsdBuffer(doc, textures, layers, makeCanvas);
   const psd = readPsd(buf, { useImageData: true });
-  assert.equal(psd.children.length, 46);
+  assert.equal(psd.children.length, 62);
   for (const part of doc.parts) {
     const layer = psd.children.find((p) => p.name === part.id + ' · ' + part.label);
     assert.ok(layer?.imageData.data.length, part.id);
@@ -95,7 +95,7 @@ test('All four PSD languages preserve IDs and can be read into a Japanese projec
     assert.ok(names.includes('earR · ' + right));
     assert.deepEqual(names.map((name) => name.split(' · ')[0]).sort(), Object.keys(textures).sort());
     const { updates, unmatched } = importPsdLayers(buf, doc, makeCanvas);
-    assert.equal(updates.length, 46);
+    assert.equal(updates.length, 62);
     assert.deepEqual(unmatched, []);
   }
 });
@@ -105,7 +105,7 @@ test('Build PSD has Japanese labels and legacy label-only PSDs still load', () =
   const built = readPsd(readFileSync('dist/Mochi.psd'), {
     skipLayerImageData: true, skipCompositeImageData: true, skipThumbnail: true,
   });
-  assert.equal(built.children.length, 46);
+  assert.equal(built.children.length, 62);
   for (const part of doc.parts)
     assert.ok(built.children.some((layer) => layer.name === part.id + ' · ' + part.label));
   initializeCanvas(makeCanvas);

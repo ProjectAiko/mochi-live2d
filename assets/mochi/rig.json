@@ -118,6 +118,12 @@
       0.88,
       0.38,
       0.22
+    ],
+    "sleeves": [
+      1,
+      1,
+      0.3,
+      0.5
     ]
   },
   "exclude": [
@@ -137,14 +143,94 @@
       "後ろ髪"
     ],
     [
+      "Sleeve_Inside_LR",
+      "cuffR",
+      "袖の内側"
+    ],
+    [
+      "Forearm_LR",
+      "foreR",
+      "前腕"
+    ],
+    [
+      "Hand_Palm",
+      "palm",
+      "手のひら"
+    ],
+    [
+      "Hand_Palm_Back",
+      "palmBack",
+      "手の甲"
+    ],
+    [
+      "Hand_Fist",
+      "fist",
+      "握りこぶし"
+    ],
+    [
+      "Hand_Fist_Back",
+      "fistBack",
+      "握りこぶし（甲）"
+    ],
+    [
+      "Hand_Point",
+      "point",
+      "指さし"
+    ],
+    [
+      "Hand_Point_Back",
+      "pointBack",
+      "指さし（甲）"
+    ],
+    [
+      "Hand_Peace",
+      "peace",
+      "ピース"
+    ],
+    [
+      "Hand_Peace_Back",
+      "peaceBack",
+      "ピース（甲）"
+    ],
+    [
+      "Hand_Thumb",
+      "thumb",
+      "サムズアップ"
+    ],
+    [
+      "Hand_Thumb_Back",
+      "thumbBack",
+      "サムズアップ（甲）"
+    ],
+    [
+      "Hand_LR",
+      "handR",
+      "手"
+    ],
+    [
       "Arm_R",
       "armR",
-      "右腕と手"
+      "右腕"
+    ],
+    [
+      "Sleeve_Inside_LR",
+      "cuffL",
+      "袖の内側"
+    ],
+    [
+      "Forearm_LR",
+      "foreL",
+      "前腕"
+    ],
+    [
+      "Hand_LR",
+      "handL",
+      "手"
     ],
     [
       "Arm_L",
       "armL",
-      "左腕と手"
+      "左腕"
     ],
     [
       "Leg_Thigh_LR",

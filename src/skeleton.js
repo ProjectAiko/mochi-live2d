@@ -4,6 +4,8 @@ import { crownReveal, EAR_REVEAL } from './skull.js';
 // A local rotation is expressed around its joint in the bind pose.
 export const rad = Math.PI / 180;
 export const ARMS = ['armR', 'armL'];
+// The joints that the settings of a layer can place in its picture.
+export const JOINTS = { armR: 'elbow', armL: 'elbow', handR: 'wrist', handL: 'wrist' };
 export const rigControls = [
   ['depth', '顔の立体感', 0, 1.25, 1],
   ['rear', '後髪の視差', 0, 1.25, 1],
@@ -17,6 +19,7 @@ export const rigControls = [
   ['jawShadow', '顎下の陰影', 0, 1, 0.85],
   ['jawFade', '輪郭のぼかし', 0, 1, 0.68],
   ['crownCover', '後髪カバー', 0, 1, 1],
+  ['sleeve', '袖の垂れ', 0, 1, 1],
 ];
 export const defaults = Object.fromEntries(
   rigControls.map(([key, , , , v]) => [key, v]),
@@ -24,7 +27,7 @@ export const defaults = Object.fromEntries(
 export function readRig(input) {
   const result = {};
   for (const [key, , min, max] of rigControls) {
-    const added = ['rear','shade','jawLift','jawShadow','jawFade','crownCover'].includes(key);
+    const added = ['rear','shade','jawLift','jawShadow','jawFade','crownCover','sleeve'].includes(key);
     // Older saves used one slider for all three effects.
     if ((key === 'jawShadow' || key === 'jawFade') && input?.[key] === undefined) {
       result[key] = defaults[key] * (input?.jawLift ?? 1);
@@ -47,7 +50,13 @@ export function pointBefore([a, b, c, d, e, f], x, y) {
   const size = a * d - b * c;
   return [(d * (x - e) - c * (y - f)) / size, (a * (y - f) - b * (x - e)) / size];
 }
-function compose([a, b, c, d, e, f], [u, v, w, z, x, y]) {
+/** The matrix that leads from places before one matrix to the ones before another. */
+export function between(from, to) {
+  const [[e, f], [a, b], [c, d]] = [[0, 0], [1, 0], [0, 1]].map((place) => pointBefore(to, ...point(from, ...place)));
+  return [a - e, b - f, c - e, d - f, e, f];
+}
+/** One matrix that does what the second one does, and then the first one. */
+export function compose([a, b, c, d, e, f], [u, v, w, z, x, y]) {
   return [
     a * u + c * v,
     b * u + d * v,
@@ -68,6 +77,11 @@ function local([x, y], [angle = 0, dx = 0, dy = 0, sx = 1, sy = 1] = []) {
 }
 /** A bone after it has turned about a place of the picture. */
 export const turnedAbout = (bone, place, degrees) => compose(bone, local(place, [degrees * rad]));
+/** A bone on which everything has become narrower on both sides of a line, which leads through a place in some direction. */
+export const narrowedAlong = (bone, [x, y], [dx, dy], share) => {
+  const [a, b, d] = [share + (1 - share) * dx * dx, (1 - share) * dx * dy, share + (1 - share) * dy * dy];
+  return compose(bone, [a, b, b, d, x - a * x - b * y, y - b * x - d * y]);
+};
 // The settings of a layer move its picture before any bone does.
 export function layerMatrix({ x, y, width, height }, patch) {
   const scale = patch?.scale ?? 1;

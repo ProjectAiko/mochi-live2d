@@ -1,3 +1,4 @@
+import { lines, spanOf, withInk } from './ink-mesh.js';
 import { grid } from './mesh.js';
 import { clamp, mix, ramp } from './motion.js';
 import { point, rad } from './skeleton.js';
@@ -26,11 +27,10 @@ const SHOULDER = [120, 160];
 const DIRT = 0.01;
 // The two pieces of an arm overlap by so many rows, or their edges would show when the picture is made smaller or larger.
 const OVERLAP = 12;
-// The size of the cells of a mesh, and how many of them it may have along a side. Those of stiff rows may be higher, but long
-// slivers would take much longer to draw without a graphics card.
+// The size of the cells of a mesh. Those of stiff rows may be higher, but long slivers would take much longer to draw without a
+// graphics card.
 const STEP = 5;
 const STIFF_STEP = 15;
-const MOST_CELLS = 48;
 
 // Goes from 0 to 1 at an even pace, with a soft start and a soft end.
 const SOFT = 0.35;
@@ -82,11 +82,6 @@ export function holdOf({ left, top, ink, samples }, placed, joint, side) {
   return 1 - ramp(reaches.sort().at(-1 - Math.floor(DIRT * reaches.length)) ?? Infinity, ...SHOULDER);
 }
 
-function lines(from, to, step = STEP) {
-  const count = clamp(Math.ceil((to - from) / step), 1, MOST_CELLS);
-  return Array.from({ length: count + 1 }, (_, i) => from + (i * (to - from)) / count);
-}
-
 // Cuts an arm in two pieces, which both have the rows of the overlap. The bending one lies on top and fades out there, before the
 // last row, which painters leave out. The other one is as strong as it takes for both to look like the picture, even if they can
 // be seen through.
@@ -117,11 +112,6 @@ function skinOf({ uv }, bendOf, [jx, jy], side, holdAt, shareAt = () => 0) {
   });
 }
 
-const spanOf = (ink) => {
-  const columns = ink.flatMap((row) => row ?? []);
-  return [Math.min(...columns) - 1, Math.max(...columns) + 1];
-};
-
 /**
  * Prepares an arm that is straight. The skin around its shoulder bends, and all rows below the seam move in one piece.
  * @returns nothing if there is no such skin
@@ -134,7 +124,8 @@ export function layOutArm({ left, top, source, ink }, held, placed, joint, side,
   if (!seam) return null;
   const { upper, lower } = cut(source, seam, opacity),
     [from, to] = spanOf(ink.slice(0, upper.height)),
-    mesh = grid({ xs: lines(left + from, left + to), ys: [...lines(top + 1, top + seam), top + upper.height] }),
+    xs = lines(left + from, left + to, STEP),
+    mesh = grid({ xs, ys: [...lines(top + 1, top + seam, STEP), top + upper.height] }),
     // Where the stiff part lies below the seam, the empty corners of its cells have to be stiff as well.
     end = ink.slice(seam).some(Boolean) ? top + seam : Infinity;
   return { seam, upper, lower, mesh, skin: skinOf(mesh, bendOf, joint, side, (v) => (v < end ? held : 0)) };
@@ -151,22 +142,6 @@ function rowsBetween(first, last, isStiff) {
   return rows;
 }
 
-// The part of a mesh that has something to show. An arm stands off, so there is much space around it.
-function withInk({ uv, triangles }, ink, [left, top]) {
-  const isInked = (corners) => {
-    const [us, vs] = [0, 1].map((n) => corners.map((i) => uv[i][n])),
-      // A soft edge reaches a little further than its pixels.
-      [from, to] = [Math.min(...us) - left - 1, Math.max(...us) - left + 1];
-    return ink
-      .slice(Math.max(0, Math.floor(Math.min(...vs) - top) - 1), Math.ceil(Math.max(...vs) - top) + 1)
-      .some((row) => row && row[0] < to && row[1] > from);
-  };
-  const inked = triangles.filter(isInked),
-    used = [...new Set(inked.flat())].sort((a, b) => a - b),
-    place = new Map(used.map((i, n) => [i, n]));
-  return { uv: used.map((i) => uv[i]), triangles: inked.map((corners) => corners.map((i) => place.get(i))) };
-}
-
 /**
  * Prepares the upper arm of an arm that bends, from the shoulder to the skin that opens at the elbow. In between, it is stiff.
  * @param {(x: number, y: number) => number} shareAt how much of the turn of the forearm a place takes part in
@@ -179,7 +154,7 @@ export function layOutUpperArm({ left, top, ink }, held, placed, joint, side, sh
     stiff = ink.map((row, v) => !!row && row.every((u) => bendOf(left + u, top + v).share === 1 && !shareAt(left + u, top + v))),
     [from, to] = spanOf(ink),
     ys = rowsBetween(1, last + 1, (v) => !!stiff[v]).map((v) => top + v),
-    mesh = withInk(grid({ xs: lines(left + from, left + to), ys }), ink, [left, top]);
+    mesh = withInk(grid({ xs: lines(left + from, left + to, STEP), ys }), ink, [left, top]);
   return { mesh, skin: skinOf(mesh, bendOf, joint, side, () => held, shareAt) };
 }
 

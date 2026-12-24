@@ -2,16 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOST_FACES } from '../src/faces.js';
 import { IDLE_STYLES } from '../src/idle.js';
-import { controls } from '../src/keyframes.js';
 import { ACTIONS, EXPRESSION_NAMES, VIEWS } from '../src/live-protocol.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
-import { TextUrl, createWindow, openEditor } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
 
 const STEP = 0.05;
-// Where the sliders are.
 const [YAW, PITCH, BLINK, HAPPY_EYE, OPEN, BLUSH, BROW, BREATH] = [
   'yaw', 'pitch', 'blink', 'happyEye', 'open', 'blush', 'brow', 'breath',
-].map((name) => controls.findIndex(([key]) => key === name));
+];
 
 // The editor with everything around the faces of a character. Nothing moves
 // until a test lets time pass.
@@ -38,9 +36,9 @@ async function openFaces({ camera, saved = {} } = {}) {
   const read = async () => (e.save.onclick(), JSON.parse(await downloads.pop().text()));
   return {
     ...editor, e, page, saved, run, read, document,
-    slider: (index) => +e.poses.children[index].children[1].value,
-    slide(index, value) {
-      const input = e.poses.children[index].children[1];
+    slider: (key) => +poseRows(e)[key].children[1].value,
+    slide(key, value) {
+      const input = poseRows(e)[key].children[1];
       input.value = value;
       input.oninput();
     },
@@ -378,7 +376,7 @@ test('Faces and the idle motion travel with the settings, and damaged ones are r
 test('Every character has faces and an idle motion of its own', async () => {
   const { elements: e, downloads } = await openEditor({ localStorage: createWindow({}).localStorage });
   e.charGrid.replaceChildren = (...cards) => { e.charGrid.children = cards; };
-  const brow = e.poses.children[BROW].children[1];
+  const brow = poseRows(e)[BROW].children[1];
   brow.value = 1;
   brow.oninput();
   e.faceNew.onclick();

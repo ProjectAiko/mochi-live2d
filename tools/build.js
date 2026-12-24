@@ -1,3 +1,4 @@
+import { isSign } from '../src/hands.js';
 import { partLabel, psdLayerName } from '../src/part-labels.js';
 import { readFile, writeFile, mkdir, access, readdir } from 'node:fs/promises';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
@@ -38,7 +39,9 @@ for (const [file, key, name] of layers) {
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(image, (w - image.width) / 2, 0);
   const { data } = ctx.getImageData(0, 0, w, h);
-  for (const side of key.includes('*') ? ['R', 'L'] : ['']) {
+  // A picture of both sides makes two layers. They have an entry each if something else lies between them.
+  const sides = key.includes('*') ? ['R', 'L'] : [file.endsWith('_LR') ? key.at(-1) : ''];
+  for (const side of sides) {
     const id = key.replace('*', side),
       min = side === 'L' ? splitX : 0,
       max = side === 'R' ? splitX : w;
@@ -69,7 +72,7 @@ for (const [file, key, name] of layers) {
     const [dx, dy] = layerOffsets[id] ?? [0, 0];
     x += dx;
     y += dy;
-    const hidden = /^(shut|round|cavity|tongue|teeth|lip)/.test(id);
+    const hidden = /^(shut|round|cavity|tongue|teeth|lip)/.test(id) || isSign(id);
     const mask = /^(iris|glint)/.test(id)
       ? 'white' + side
       : ['teeth', 'tongue'].includes(id)

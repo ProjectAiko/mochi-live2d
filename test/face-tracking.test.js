@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { DICT } from '../src/i18n.js';
-import { controls } from '../src/keyframes.js';
 import { Dynamics, neutral } from '../src/motion.js';
 import { createRenderer } from '../src/render.js';
 import { defaults } from '../src/skeleton.js';
 import { BROW, OPEN, SHUT, attachVideo, createCamera, paintFace, settle } from './fake-camera.js';
-import { createWindow, openEditor } from './open-editor.js';
+import { createWindow, openEditor, sliderValues } from './open-editor.js';
 
 // The editor behind a camera. `look` shows it a face, long enough for the
 // smoothing to settle, and returns the pose of the character. The first face is
@@ -25,7 +24,7 @@ async function openCamera({ first = {}, ...globals } = {}) {
   const look = (face = {}, seconds = 2) => {
     seen.face = face;
     for (let i = 0; i < seconds * 10; i++) tick((now += 100));
-    return Object.fromEntries(controls.map(([name], i) => [name, +e.poses.children[i].children[1].value]));
+    return sliderValues(e);
   };
   look(first);
   return { e, look };
@@ -215,12 +214,11 @@ async function openPainted(load) {
   show();
   await e.modeCamera.onclick();
   await settle();
-  const yaw = controls.findIndex(([name]) => name === 'yaw');
   let now = 0;
   // Returns where the head points after so many pictures.
   const run = (pictures) => {
     for (let i = 0; i < pictures; i++) tick((now += 100));
-    return +e.poses.children[yaw].children[1].value;
+    return sliderValues(e).yaw;
   };
   return { e, saved, show, run, says: (key) => assert.equal(e.camLabel.textContent, DICT.ja[key]) };
 }

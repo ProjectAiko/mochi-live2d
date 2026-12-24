@@ -8,7 +8,8 @@ const read = (...rows) =>
   rows.flatMap((row, y) => [...row].flatMap((letter, x) => (letter === '.' ? [] : [{ letter, place: [x * STEP, y * STEP] }])));
 const placesOf = (...rows) => read(...rows).map(({ place }) => place);
 // How many steps it is from somewhere to all places of a picture.
-const stepsFrom = (from, ...rows) => createMap(placesOf(...rows), STEP).waysFrom(from.map((n) => n * STEP)).map((way) => way / STEP);
+const stepsFrom = (from, ...rows) =>
+  createMap(placesOf(...rows), STEP).waysFrom(from.map((n) => n * STEP)).map((way) => way / STEP);
 const assertNear = (values, wanted, text) => {
   assert.equal(values.length, wanted.length, text);
   for (const [i, value] of values.entries())
@@ -49,7 +50,8 @@ test('Places with the same label that hang together are one piece', () => {
   const picture = read('aab.a', 'abb..', '..bca', 'b...a'),
     map = createMap(picture.map(({ place }) => place), STEP),
     pieces = map.piecesOf(picture.map(({ letter }) => letter));
-  const wordsOf = (piece) => piece.map((i) => `${picture[i].letter}${picture[i].place.map((n) => n / STEP).join('')}`).sort().join(' ');
+  const wordOf = (i) => `${picture[i].letter}${picture[i].place.map((n) => n / STEP).join('')}`,
+    wordsOf = (piece) => piece.map(wordOf).sort().join(' ');
   assert.deepEqual(pieces.map(wordsOf), ['a00 a01 a10', 'b11 b20 b21 b22', 'a40', 'c32', 'a42 a43', 'b03']);
 });
 
