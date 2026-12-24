@@ -1126,12 +1126,16 @@ async function main() {
     return (ctx) => drawOffline(ctx, seen, camTarget, tr, shapeOf(video));
   }
 
+  // How the forearms of the character are painted, so that they can point where those of a person do.
+  const paintedArms = () =>
+    Object.fromEntries(['armR', 'armL'].map((id) => [id, render.jointsOf(id, state.layers).painted]));
+
   function updateCameraTracking(now) {
     const video = $('camVideo');
     if (!camStream || !video || video.readyState < 2 || now - camLastSample < CAMERA_GAP) return;
     const seconds = Math.min(LONGEST_GAP, (now - camLastSample) / 1000);
     camLastSample = now;
-    const news = camOpts.body && bodyCam.watch(video, now, camOpts);
+    const news = camOpts.body && bodyCam.watch(video, now, { ...camOpts, painted: paintedArms() });
     if (news && !calibration.isAsking) showCamHint('cam.body.' + news);
     const mark = mpState === 'ready' ? followModel(video, now, seconds) : followOffline(video);
     if (mark) {

@@ -140,7 +140,7 @@ test('A sign can be see-through, and is narrow while its hand turns over', () =>
       seen = (elbow, patches) => sumOf(look(letter, { elbow, sign: 2 }, { patches: { ...others, ...patches } })),
       wide = seen(60);
     near(seen(60, { fist: { opacity: 0.5 } }) / wide, 0.5, 0.02, letter);
-    near(seen(12) / wide, 0.35, 0.05, letter);
+    near(seen(30) / wide, 0.35, 0.05, letter);
   }
 });
 
@@ -184,6 +184,27 @@ test('A forearm that bends inwards lies in front of the body, and its upper arm 
     assert.ok(below.body > 400 && below.arm === 0, `${letter} upper arm: ${JSON.stringify(below)}`);
     assert.ok(across.arm > 4000 && across.body === 0, `${letter} forearm: ${JSON.stringify(across)}`);
   }
+});
+
+test('A raised forearm is never covered, from where it is level until its hand is next to the head or over it', () => {
+  const below = ['fore', 'cuff', 'palm', 'palmBack'];
+  for (const letter of letters)
+    for (const up of [96, 104, 112, 122, 150, 180, 196, 206, 218, 245]) {
+      // The forearm is painted 35 degrees off the body. The shoulder helps as soon as the elbow cannot bend any further.
+      const arm = Math.max(10, up - 35 - 130),
+        pose = { ['arm' + letter]: arm, ['elbow' + letter]: up - 35 - arm },
+        [alone, all] = [showing([...allOf(letter), ...signs]), {}].map((layers) => stage(pose, layers, { draw, rig: defaults }));
+      let seen = 0,
+        covered = 0;
+      for (let y = 60; y < 1300; y += 4)
+        for (let x = 60; x < 1700; x += 4) {
+          const name = below.find((one) => isColor(alone.at(x, y), one));
+          if (!name) continue;
+          seen++;
+          if (!isColor(all.at(x, y), name)) covered++;
+        }
+      assert.ok(seen > 900 && covered < 10, `${letter} at ${up}: ${covered} of ${seen} places are covered`);
+    }
 });
 
 test('An arm is as dense as before while its forearm comes in front of the body', () => {
@@ -271,9 +292,10 @@ test('An arm that can be seen without its sleeve or through it keeps its round e
   }
   const sheer = { opacity: 0.01 },
     rest = foreIn({}, sheer);
-  for (const pose of [{ elbow: -10 }, { arm: 30, elbow: 70 }]) near(foreIn(pose, sheer), rest, 0.03 * rest, JSON.stringify(pose));
+  for (const pose of [{ elbow: -10 }, { arm: 30, elbow: 30 }]) near(foreIn(pose, sheer), rest, 0.03 * rest, JSON.stringify(pose));
   // In front of the body, it would lie on the upper arm.
-  assert.ok(foreIn({ elbow: -100 }, sheer) < 0.95 * rest);
+  for (const pose of [{ elbow: -100 }, { arm: 30, elbow: 70 }])
+    assert.ok(foreIn(pose, sheer) < 0.95 * rest, JSON.stringify(pose));
 });
 
 test('The round end of an arm in a sleeve that is see-through fades out while the arm comes in front of the body', () => {
@@ -283,7 +305,7 @@ test('The round end of an arm in a sleeve that is see-through fades out while th
   for (const opacity of [1, 0.5])
     for (const [from, to, poseOf] of [
       [-12, -24, (elbow) => ({ elbow })],
-      [66, 94, (arm) => ({ arm, elbow: 112 })],
+      [0, 28, (arm) => ({ arm, elbow: 62 })],
     ]) {
       // How much of the forearm there is in all
       const seenAt = (value) => {

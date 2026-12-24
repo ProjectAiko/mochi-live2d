@@ -25,16 +25,16 @@ test('A hand counts as soon as it comes into the picture, and no longer than it 
   const see = openModel(),
     scoreOf = (points) => points[LEFT_WRIST].visibility;
   near(scoreOf(repeat(20, () => see(0.1))), 0.1, 1e-6);
-  assert.ok(scoreOf(repeat(3, () => see(1))) > 0.85, 'three pictures are enough');
-  assert.ok(scoreOf(repeat(3, () => see(0.1))) < 0.25, 'and three are to let go of it');
+  assert.ok(scoreOf(repeat(2, () => see(1))) > 0.85, 'two pictures are enough');
+  assert.ok(scoreOf(repeat(2, () => see(0.1))) < 0.25, 'and two are to let go of it');
 });
 
-test('One picture alone does not change much', () => {
+test('One picture alone does not change everything', () => {
   const see = openModel();
   repeat(20, () => see(0.1));
-  assert.ok(see(1)[LEFT_WRIST].visibility < 0.6);
+  assert.ok(see(1)[LEFT_WRIST].visibility < 0.8);
   repeat(20, () => see(1));
-  assert.ok(see(0.1)[LEFT_WRIST].visibility > 0.5);
+  assert.ok(see(0.1)[LEFT_WRIST].visibility > 0.3);
 });
 
 test('Whatever does not come and go keeps the score of the model', () => {

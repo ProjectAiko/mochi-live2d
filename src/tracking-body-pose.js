@@ -1,5 +1,5 @@
 import { clamp, mix, ramp } from './motion.js';
-import { HANGING, HIDDEN, createArm } from './tracking-arm.js';
+import { ELBOW, HANGING, HIDDEN, createArm } from './tracking-arm.js';
 import { createKeeper } from './tracking-keeper.js';
 
 // So many seconds show how somebody sits when a camera starts, and as many of the
@@ -18,7 +18,6 @@ const AT_REST = [-20, 45];
 // How far the picture can go without tearing apart.
 const MOST_LEAN = 10;
 const ARM = [-10, 90];
-const ELBOW = [-60, 130];
 // The shoulders of somebody who talks move up and down by less than this share
 // of their width, and in a shrug by more than that.
 const SHRUG = [0.055, 0.13];
@@ -140,10 +139,10 @@ export function createBodyTracker() {
 
   // The left side of the person is on the left of a mirror, where the character
   // has its right side.
-  function move(body, gain, seconds) {
+  function move(body, { bodyGain: gain, painted }, seconds) {
     const see = (of) => (body ? of(body) : null),
-      arm = (part, side) => part(body ? armOf(body, side) : HIDDEN, rest['lift' + side], seconds),
-      [left, right] = [arm(parts.armR, 'Left'), arm(parts.armL, 'Right')],
+      arm = (key, side) => parts[key](body ? armOf(body, side) : HIDDEN, rest['lift' + side], seconds, painted?.[key]),
+      [left, right] = [arm('armR', 'Left'), arm('armL', 'Right')],
       raised = see((b) => raisedOf(b, rest, { left: left.lift, right: right.lift })),
       shrug = (part, side) => clamp(part(see((b) => shrugOf(b, rest, side, raised)), seconds) * gain, 0, 1);
     const lean = clamp(parts.lean(see((b) => leanOf(b, rest, raised)), seconds) * gain, -MOST_LEAN, MOST_LEAN);
@@ -176,15 +175,16 @@ export function createBodyTracker() {
     },
     /**
      * @param {ReturnType<typeof import('./tracking-body.js').measureBody>} body
-     * @param {{ bodyGain: number }} options
+     * @param {{ bodyGain: number, painted?: { armR: number, armL: number } }} options in which
+     *   directions the forearms of the character are painted
      * @param {number} seconds since the picture before
      */
-    step(body, { bodyGain }, seconds) {
+    step(body, options, seconds) {
       remember(body, seconds);
       missing = body ? 0 : missing + seconds;
       if (!rest) find();
       take();
-      if (rest && missing <= GONE) move(body, bodyGain, seconds);
+      if (rest && missing <= GONE) move(body, options, seconds);
       else if (pose) letGo();
     },
   };

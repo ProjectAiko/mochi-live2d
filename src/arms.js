@@ -22,9 +22,10 @@ const UNCOVERED = [0.03, 0.08];
 // An arm that is raised by so many degrees points up. Turned any further, it would go over the head.
 const MOST_RAISED = 90;
 // A forearm comes in front of the body while its elbow bends by these degrees: whenever it bends inwards, and if it bends
-// outwards once it lies over the head, between these directions. The upper arm stays behind.
+// outwards while it begins to point up. It touches nothing there that is in front of the body, so nobody can see the change, and
+// a hand next to the head is not lost in the hair. The upper arm stays behind.
 const IN_FRONT = [14, 22];
-const OVER_HEAD = [215, 235];
+const POINTS_UP = [100, 120];
 
 // An arm that is straight: the skin around its shoulder, if it has one, and a picture of all that is stiff.
 function createStraightArm({ side, limb: { part, texture, picture }, joint, holdOn, makeCanvas }) {
@@ -154,10 +155,13 @@ function createArm({ letter, side, limbs, joint, jointsOf, hands, armpit, makeCa
 
   return {
     signsOf: (layers) => hands.signsOf(letter, layers),
-    /** Where the joints of an arm are on the stage as long as it rests, and whether it can only turn as a whole. */
+    /**
+     * Where the joints of an arm are on the stage as long as it rests, in which direction its forearm is `painted`, and whether
+     * it can only turn as a whole.
+     */
     jointsOf(layers) {
-      const { at, wrist, tip, isWhole } = jointsOf(layers);
-      return { shoulder: joint, elbow: at, wrist, hand: tip, isWhole };
+      const { at, wrist, tip, painted, isWhole } = jointsOf(layers);
+      return { shoulder: joint, elbow: at, wrist, hand: tip, painted, isWhole };
     },
     /**
      * Bends the elbow and the wrist by so many degrees, and tells where all bones of the arm are then.
@@ -186,7 +190,7 @@ function createArm({ letter, side, limbs, joint, jointsOf, hands, armpit, makeCa
         degrees: isWhole ? 0 : -side * bend,
         hand: joints.wrist ? turnedAbout(fore, joints.wrist, -side * (wrist + leanOf(shown, up))) : fore,
         shown,
-        front: isWhole ? 0 : ramp(Math.abs(bend), ...IN_FRONT) * (bend < 0 ? 1 : ramp(up, ...OVER_HEAD)),
+        front: isWhole ? 0 : ramp(Math.abs(bend), ...IN_FRONT) * (bend < 0 ? 1 : ramp(up, ...POINTS_UP)),
         hang,
         sleeveLine: () => cloth && lineOf(cloth, hang, fore),
       };

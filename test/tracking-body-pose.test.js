@@ -93,11 +93,20 @@ test('A raised hand bends the elbow, on the same side as in a mirror', () => {
   const { show } = openTracker();
   const goal = show({ arms: { Left: { upper: 90, fore: 180 } } }, 0.5);
   near(goal.armR, 71, 1e-6);
-  near(goal.elbowR, 90, 1e-6);
+  // The forearm of the character is painted 35 degrees off the body, and points straight up now.
+  near(goal.elbowR, 180 - 35 - 71, 1e-6);
   near(goal.elbowL, 0, 1e-6);
   const hips = show({ arms: { Right: { upper: 50, fore: -40 } } }, 0.8);
   assert.equal(hips.elbowL, -60, 'no further than the picture allows');
   near(hips.elbowR, 0, 1e-6);
+});
+
+test('A character whose arms are painted in another way points to the same places', () => {
+  const up = { arms: { Left: { upper: 40, fore: 170 }, Right: { upper: 90, fore: 180 } } },
+    painted = { armR: 10, armL: 50 },
+    pose = openTracker({ options: { bodyGain: 1, painted } }).show(up, 0.5);
+  near(painted.armR + pose.armR + pose.elbowR, 170, 1e-6);
+  near(painted.armL + pose.armL + pose.elbowL, 180, 1e-6);
 });
 
 test('What the shoulder of the character cannot do is left to its elbow', () => {

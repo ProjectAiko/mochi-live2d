@@ -15,8 +15,23 @@ test('A hand shows its palm to the side, its back in front of the body, and the 
   assert.deepEqual(shown(0, 100), { id: 'palm', wide: 1 });
   assert.deepEqual(shown(0, -80), { id: 'palmBack', wide: 1 });
   assert.deepEqual(shown(0, 205), { id: 'palmBack', wide: 1 }, 'over the head');
-  // A breath or a camera that is not sure moves an arm a little.
-  for (const turned of from(-2, 2, 0.5)) assert.deepEqual(shown(0, turned), { id: null, wide: 1 }, String(turned));
+});
+
+test('A hand keeps its picture and its width where a camera holds it for long', () => {
+  const always = (sign, first, last, id) => {
+    for (const turned of from(first, last)) {
+      const now = shown(sign, turned);
+      assert.equal(now.id, id, `${sign} at ${turned}`);
+      assert.ok(now.wide > 0.9, `${sign} is ${now.wide} wide at ${turned}`);
+    }
+  };
+  // An arm that hangs down moves with every lean of the body, and with a camera that is not sure.
+  always(0, -10, 20, null);
+  always(2, -10, 20, 'fistBack');
+  // With the hands on the hips, the camera bends the elbows as far as it may.
+  always(0, -60, -26, 'palmBack');
+  // Whoever waves gets from the side to the head. The hand stays next to it.
+  always(0, 60, 185, 'palm');
 });
 
 test('A sign turns over with its arm, and shows its back as long as the arm hangs down', () => {
@@ -38,9 +53,9 @@ test('A hand is narrowest when it changes its picture, and never jumps to anothe
       last = now;
     }
     const wanted = sign
-      ? [[12, 'fistBack', 'fist', 0.35], [190, 'fist', 'fistBack', 0.35]]
+      ? [[30, 'fistBack', 'fist', 0.35], [197, 'fist', 'fistBack', 0.35]]
       // The hand of the picture and the painted palm are the same side.
-      : [[-12, 'palmBack', null, 0.35], [12, null, 'palm', 1], [190, 'palm', 'palmBack', 0.35]];
+      : [[-19, 'palmBack', null, 0.35], [30, null, 'palm', 1], [197, 'palm', 'palmBack', 0.35]];
     assert.deepEqual(changes, wanted);
   }
 });
@@ -89,7 +104,7 @@ test('A hand does without the pictures that a character does not have', () => {
   assert.equal(shown(0, -80, only('palm')).id, null);
   assert.equal(shown(0, -80, only('palmBack')).id, 'palmBack');
   // Whoever has only the back sees it turn over to the hand of the picture.
-  assert.ok(shown(0, -12, only('palmBack')).wide < 0.4);
+  assert.ok(shown(0, -19, only('palmBack')).wide < 0.4);
 });
 
 test('A sign of the other hand is mirrored, with its wrist and its forearm in place', () => {

@@ -7,9 +7,10 @@ const JOINTS = [13, 14, 15, 16];
 // is how MediaPipe 0.10.14 does it, so another version needs another look.
 const SMOOTHED = 0.1;
 // Here it is this share, because a single picture may still be wrong. A slow computer
-// needs as many of them as a fast one, or it would raise an arm that hangs down two
-// or three times as often.
-const SHARE = 0.5;
+// needs as many of them as a fast one, or it would raise an arm that hangs down more
+// often. A quick hand is lost from one picture to the next, though, and the model then
+// puts it somewhere else. So nobody may take its word for longer.
+const SHARE = 0.7;
 
 /**
  * Tells how sure the model is about the arms at this moment. Its own scores are

@@ -44,6 +44,9 @@ const between = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, score: Ma
  *   bendLeft: number | null, bendRight: number | null,
  *   trustLeft: number, trustRight: number,
  *   handLeft: number | null, handRight: number | null,
+ *   isSeenLeft: boolean, isSeenRight: boolean,
+ *   isLowLeft: boolean, isLowRight: boolean,
+ *   highLeft: number, highRight: number,
  *   neckLeft: number | null, neckRight: number | null,
  * } | null} `size` is the width of the shoulders and `head` the middle of the head,
  *   both by the width of the picture. `tilt` is the lean by the shoulders, `axis`
@@ -52,7 +55,10 @@ const between = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, score: Ma
  */
 export function measureBody(points, aspect = 0.75) {
   if (points?.length !== POINTS) return null;
-  const at = (id) => ({ x: points[id].x, y: points[id].y * aspect, score: points[id].visibility ?? 1 });
+  const at = (id) => {
+    const { x, y, visibility } = points[id];
+    return { x, y: y * aspect, score: visibility ?? 1, above: 1 - y };
+  };
   const [left, right] = SHOULDERS.map(at),
     top = between([left, right]),
     bottom = between(HIPS.map(at)),

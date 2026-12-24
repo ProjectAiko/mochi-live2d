@@ -4,6 +4,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { DICT } from '../src/i18n.js';
 import { sampleTracks } from '../src/keyframes.js';
 import { neutral } from '../src/motion.js';
+import { render } from './arm-stage.js';
 import { bodySeen } from './fake-body.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { createPoseLibrary, createWorkers } from './fake-watcher.js';
@@ -81,7 +82,8 @@ test('The arms follow once somebody asks for it, and the next visit still knows'
   near(pose.elbowR, 0, 1);
   const bent = await first.look(HAND_UP);
   near(bent.armR, 71, 1);
-  near(bent.elbowR, 90, 1);
+  // The forearm of Aiko is painted 35 degrees off the body, and points straight up now.
+  near(bent.elbowR, 180 - 35 - 71, 1);
   near(bent.elbowL, 0, 1);
   assert.equal(JSON.parse(first.saved[OPTIONS]).body, true);
 
@@ -90,7 +92,7 @@ test('The arms follow once somebody asks for it, and the next visit still knows'
   assert.equal(next.workers.length, 0, 'there is no camera yet');
   await next.openCamera();
   await next.look();
-  near((await next.look(HAND_UP)).elbowR, 90, 1);
+  near((await next.look(HAND_UP)).elbowR, 74, 1);
   // Without it the arms hang down again.
   await next.choose(false);
   const without = await next.look(HAND_UP);
@@ -98,6 +100,21 @@ test('The arms follow once somebody asks for it, and the next visit still knows'
   near(without.elbowR, 0, 0.5);
   assert.equal(next.workers[0].isStopped, true);
   assert.equal(JSON.parse(next.saved[OPTIONS]).body, false);
+});
+
+test('A raised forearm points where that of the person does, also if somebody has moved the hand of the character', async () => {
+  const { e, look, openCamera } = await openEditorWithBody({ options: { body: true } });
+  e.part.value = 'handR';
+  e.part.onchange();
+  const [{ children: [, x] }] = e.offsets.children;
+  x.value = -60;
+  x.oninput();
+  await openCamera();
+  await look();
+  const { armR, elbowR } = await look(HAND_UP),
+    { painted } = render.jointsOf('armR', { handR: { x: -60, y: 0 } });
+  assert.ok(painted > 41, `${painted}`);
+  near(painted + armR + elbowR, 180, 1);
 });
 
 test('Raised arms get a wide picture, and a camera that cannot give one is still used', async () => {
@@ -220,7 +237,7 @@ test('A take waits for the body, and then has the arms and a lean instead of a s
   e.recordStart.onclick();
   const { armR, elbowR, lean, bodyX } = sampleTracks(keyframes(), 3, neutral);
   near(armR, 66, 2);
-  near(elbowR, 90, 2);
+  near(elbowR, 74, 2);
   near(lean, 5, 0.3);
   near(bodyX, 0, 0.05);
 });
@@ -330,7 +347,7 @@ test('The mouse finds the arms down and the body upright after the camera had th
   await openCamera();
   await look();
   const shown = await look({ lean: 5, ...HAND_UP }, { face: { mouth: { gap: 0.2 } } });
-  assert.ok(shown.armR > 60 && shown.elbowR > 80 && shown.lean > 4 && shown.open > 0.5, JSON.stringify(shown));
+  assert.ok(shown.armR > 60 && shown.elbowR > 65 && shown.lean > 4 && shown.open > 0.5, JSON.stringify(shown));
   e.modeMouse.onclick();
   const { armR, armL, elbowR, lean, open } = await look({}, { seconds: 0.2 });
   assert.deepEqual([armR, armL, elbowR, lean, open], [0, 0, 0, 0, 0]);

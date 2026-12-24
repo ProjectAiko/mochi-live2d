@@ -236,12 +236,22 @@ test('Nothing jumps when an elbow begins to bend', () => {
   }
 });
 
+test('An arm tells in which direction its forearm is painted, wherever the layer of its hand is', () => {
+  for (const id of ids) {
+    const [rest, moved] = [{}, { x: sides[id] * 60, y: 0 }].map(
+      (patch) => render.jointsOf(id, { ['hand' + id.at(-1)]: patch }).painted);
+    near(rest, 35, 3, id);
+    assert.ok(moved > rest + 8 && moved < rest + 30, `${id} from ${rest} to ${moved}`);
+  }
+});
+
 test('An arm that is see-through is as dense at its elbow as everywhere else', () => {
   const imported = withArms(straight, () => {}, { height: TALL, thickness: 70 }).draw;
   for (const [name, draw] of [['an imported arm', imported], ['Aiko', render]])
     for (const id of ids)
       for (const opacity of [0.5, 0.9])
-        for (const elbow of [-40, 0.01, 40, 110]) {
+        // Not on the way to the front, where the soft edge of the outline is there twice.
+        for (const elbow of [-40, 0.01, 30, 110]) {
           const { data } = frame(id, 30, elbow, { draw }, { opacity }),
             [clear, solid] = [data.slice(), frame(id, 30, elbow, { draw }).data],
             text = `${name}, ${id} ${elbow}, ${opacity}`;

@@ -6,15 +6,16 @@ import { ramp } from './motion.js';
 // than it is painted shows the palm, and one that lies in front of the body shows the back of the hand. Only its direction
 // decides, so that a pose always looks the same.
 
-// These are the directions in degrees at which it turns over, compared with how the forearm is painted. In between is the hand of
-// the picture.
-const INWARDS = -12;
-const OUTWARDS = 12;
-// A forearm that points up by more than this lies over the head and shows the back of the hand again. 0 is straight down.
-const OVER_HEAD = 225;
-// A hand gets narrow while it turns over, down to this share, and does so within so many degrees on both sides.
+// It turns over between these directions in degrees, compared with how the forearm is painted. In between is the hand of the
+// picture. A hand is narrow on the way, so nobody should hold it there for long: an arm that hangs down gets as far as 10 degrees
+// inwards with a lean of the body, and hands on the hips start at 26.
+const INWARDS = [-27, -11];
+const OUTWARDS = [22, 38];
+// A forearm that points up by more than this lies over the head and shows the back of the hand again. 0 is straight down. A wave
+// next to the head gets as far as 220.
+const OVER_HEAD = [224, 240];
+// How narrow a hand gets while it turns over.
 const EDGE_ON = 0.35;
-const TURNING = 10;
 
 // A thumb that is up sticks out to the side of its hand. It points up if the forearm goes in this direction, or in the same one
 // on the other side, where the back of the hand shows. In all others, the hand leans that way, as far as a wrist can bend.
@@ -22,8 +23,8 @@ const THUMB_UP = { thumb: 102, thumbBack: -102 };
 const LEAN = 35;
 
 /** How far a hand has turned over at a direction: whether it is past the middle, and how wide it looks. */
-function turnOver(value, middle) {
-  const t = ramp(value, middle - TURNING, middle + TURNING);
+function turnOver(value, between) {
+  const t = ramp(value, ...between);
   return { isOver: t >= 0.5, width: Math.max(EDGE_ON, Math.abs(Math.cos(Math.PI * t))) };
 }
 
