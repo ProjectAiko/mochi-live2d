@@ -34,10 +34,11 @@ Latest release [v0.8.0](./README.md) · 2026-12-25
 - [x] Arm and elbow tracking (experimental)
 - [x] Separate layers for hands and forearms, hand signs, bending wrists, and swinging sleeves
 
-## v0.9 AI Voice & Interaction (Planned)
+## v0.9 AI Voice & Interaction
 
-- [ ] Voice synthesis, dialogue, and lip-sync integration
+- [x] Voice synthesis, with a mouth and a head that move along
 - [ ] Emotion- and speech-driven expressions and gestures
+- [ ] AI dialogue
 
 ## v1.0 General Character Creation
 

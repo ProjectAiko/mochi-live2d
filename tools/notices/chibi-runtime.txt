@@ -1,0 +1,43 @@
+Its WebAssembly programs were built from these Rust programs as well, and contain parts of them.
+
+Under the Apache License 2.0, whose text stands above:
+
+- wasm-bindgen 0.2.130, Copyright (c) 2014 Alex Crichton
+- serde_json 1.0.157 and serde_core 1.0.229, by Erick Tryzelaar and David Tolnay
+- itoa 1.0.19, by David Tolnay
+- the Rust standard library, Copyright (c) The Rust Project Contributors
+- dlmalloc 0.2.11, Copyright (c) 2014 Alex Crichton
+- hashbrown 0.16.1, Copyright (c) 2016 Amanieu d'Antras
+
+Under the MIT License, whose text follows:
+
+- zmij 1.0.23, by David Tolnay
+- memchr 2.8.3, Copyright (c) 2015 Andrew Gallant
+- compiler-builtins, by the contributors of the Rust project, with parts of compiler-rt,
+  Copyright (c) 2009-2016 by the contributors listed in CREDITS.TXT of LLVM
+- libm, Copyright (c) 2018 Jorge Aparicio, with parts of musl, Copyright (c) 2005-2020 Rich Felker, et al.
+  Much of the math library code in musl is
+  Copyright (c) 1993,2004 Sun Microsystems or
+  Copyright (c) 2003-2011 David Schultz or
+  Copyright (c) 2003-2009 Steven G. Kargl or
+  Copyright (c) 2003-2009 Bruce D. Evans or
+  Copyright (c) 2008 Stephen L. Moshier or
+  Copyright (c) 2017-2018 Arm Limited
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

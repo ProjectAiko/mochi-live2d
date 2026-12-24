@@ -34,7 +34,7 @@ export async function openEditor(globals = {}) {
   const html = readFileSync('dist/index.html', 'utf8');
   assert.doesNotMatch(
     html,
-    /MODEL_DATA|\/\*PROGRAM\*\/|<script[^>]+src=|<link[^>]+href=/,
+    /MODEL_DATA|VOICE_PROGRAM|LICENSES|\/\*PROGRAM\*\/|<script[^>]+src=|<link[^>]+href=/,
   );
   const elements = {},
     downloads = [],
@@ -86,7 +86,8 @@ export async function openEditor(globals = {}) {
     for (const [, value] of bar.matchAll(new RegExp('data-' + key + '="([^"]+)"', 'g')))
       elements[id].append(Object.assign(new Element(), { dataset: { [key]: value } }));
   }
-  elements.model.textContent = html.match(/id="model">([^<]+)<\/script>/)[1];
+  for (const id of ['model', 'voiceProgram'])
+    elements[id].textContent = html.match(new RegExp(`id="${id}">([^]+?)</script>`))[1];
   elements.enabled.checked = true;
   elements.screen = Object.assign(createCanvas(640, 640), {
     clientWidth: 640,

@@ -2,7 +2,7 @@
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mochi Live2D v0.8.0</title>
+<title>Mochi Live2D v0.9.0-dev</title>
 <script id="boot">if (new URLSearchParams(location.search).has('mochi-output')) document.documentElement.classList.add('is-output');</script>
 <style>/*STYLE*/</style>
 </head>
@@ -12,7 +12,7 @@
   <div class="bar-left">
     <div class="brand">
       <h1>Mochi Live2D</h1>
-      <span class="pro-badge mono">v0.8.0</span>
+      <span class="pro-badge mono">v0.9.0-dev</span>
     </div>
     <button id="toggleLeft" class="icon-btn on" data-i18n-title="top.toggleLeft" title="左のレイヤーパネルを開閉" data-i18n-aria="top.toggleLeft" aria-label="左のレイヤーパネルを開閉">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
@@ -196,6 +196,13 @@
           </div>
           <button id="faceAdd" data-i18n-title="face.addTitle" data-i18n-aria="face.addTitle" title="今の表情を保存" aria-label="今の表情を保存">＋</button>
         </div>
+        <form id="sayForm" class="clips-row say-row">
+          <label class="dock-label" for="sayText" data-i18n="dock.say">セリフ</label>
+          <input id="sayText" type="text" autocomplete="off" enterkeyhint="send" maxlength="2000" data-i18n-placeholder="say.placeholder" placeholder="話すセリフを入力して Enter">
+          <button id="sayGo" type="button"></button>
+          <button id="sayVoice" type="button" data-i18n-title="say.voiceTitle" title="声と話し方の設定を開く"></button>
+        </form>
+        <p id="sayMessage" class="say-message" role="status"></p>
       </div>
 
       <div class="bottom-mode-bar">
@@ -233,6 +240,7 @@
       <button data-tab="rig" data-i18n="tab.rig">骨格</button>
       <button data-tab="warp" data-i18n="tab.warp">9軸</button>
       <button data-tab="animation" data-i18n="kf.tab">動作</button>
+      <button data-tab="speech" data-i18n="tab.speech">ボイス</button>
       <button data-tab="live" data-i18n="tab.live">配信</button>
     </nav>
 
@@ -507,6 +515,21 @@
         <p id="warpHint" data-i18n="warp.hint">上の9方向を選び、キャンバス上の3×3制御点をドラッグして造形できます。保存JSONに含まれます。</p>
       </section>
 
+      <section id="speech" hidden>
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="speech.voice">声</h2><button id="speechTry" data-i18n="speech.try">試しに話す</button></div>
+          <select id="speechVoice" data-i18n-aria="speech.voice" aria-label="声"></select>
+          <p id="speechAbout"></p>
+          <div id="speechSliders"></div>
+        </div>
+        <div class="card-box">
+          <h2 data-i18n="speech.motion">口と頭の動き</h2>
+          <div id="speechMouth"></div>
+          <label class="live-check"><input id="speechSways" type="checkbox"> <span data-i18n="speech.sways">話すときに頭を自然に動かす</span></label>
+          <p data-i18n="speech.swaysHint">待機モードとマウスモードで動きます。</p>
+        </div>
+      </section>
+
       <section id="live" hidden>
         <div class="card-box">
           <div class="line">
@@ -737,6 +760,8 @@
 </div>
 
 <script type="application/json" id="model">MODEL_DATA</script>
+<script type="text/plain" id="licenses">LICENSES</script>
+<script type="text/plain" id="voiceProgram">VOICE_PROGRAM</script>
 <script>/*PROGRAM*/</script>
 </body>
 </html>

@@ -44,6 +44,7 @@ import { createAssetBuilder } from './character-assets.js';
 import { startOutput } from './output.js';
 import { createLivePanel } from './live-panel.js';
 import { Performer } from './performer.js';
+import { createSpeechPanel } from './speech-panel.js';
 import { createTicker } from './ticker.js';
 import { exportPsdBuffer, importPsdLayers } from './psd.js';
 import {
@@ -1607,6 +1608,12 @@ async function main() {
     [...$('tabs').children].find(({ dataset }) => dataset.tab === name).onclick();
   }
   if ($('liveBtn')) $('liveBtn').onclick = () => openTab('live');
+  const speech = createSpeechPanel({
+    $, tr, storage,
+    slider: range,
+    browser: typeof window === 'undefined' ? globalThis : window,
+    editor: { lang: resolveLang, openTab },
+  });
 
   for (const style of IDLE_STYLES) $('idleStyle').add(new Option(tr('idle.' + style), style));
   $('idleStyle').onchange = () => {
@@ -3283,7 +3290,8 @@ async function main() {
       if (recorder.hasBody !== hasBody || recorder.hasArms !== hasArms) cut();
     }
     const hasMoved = movePose(now, realDt);
-    const base = needsBlinks() ? withBlinks() : pose;
+    speech.step(realDt);
+    const base = speech.cover(needsBlinks() ? withBlinks() : pose, mode);
     const covered = performer.step(realDt, base);
     const shown = performer.active ? covered : base;
     // One more picture without the overlay follows its last one.
@@ -3348,6 +3356,7 @@ async function main() {
     updateModeStatus();
     renderCharacterGrid();
     faces.sync();
+    speech.translate();
     live?.translate();
   }
   if ($('langSelect')) {

@@ -1,0 +1,111 @@
+import { mix } from './motion.js';
+import { CLOSED } from './mouth-shapes.js';
+import { linesOf } from './speech-lines.js';
+
+// The mouth goes over to a voice in so long (s), and back to what it did before.
+const TAKE_OVER = 0.06;
+const LET_GO = 0.12;
+// It does not jump where a voice turns out to be further than expected.
+const FOLLOW = 0.02;
+// Nobody reads the rest of a text that is longer. The field of the page takes far less.
+const LONGEST_TEXT = 10000;
+// A voice has said this about a line that is not in its language. The next one may be.
+const UNREADABLE = 'unreadable';
+
+/**
+ * Says texts line by line and moves the mouth along.
+ *
+ * @param {{
+ *   say: (line: string, events: { onStart: () => void, onEnd: () => void, onFail: (reason: string) => void }) =>
+ *     { mouth: () => { open: number, round: number, mouthW: number }, stop: () => void },
+ *   onChange: () => void,
+ *   onFail: (reason: string) => void,
+ * }} means `say` starts a voice, and `onChange` tells that `state` or `text` is another one
+ */
+export function createSpeaker({ say, onChange, onFail }) {
+  let waiting = [],
+    current = null,
+    // How much of the mouth belongs to the voice.
+    share = 0,
+    mouth = CLOSED;
+
+  function stop() {
+    const voice = current?.voice;
+    waiting = [];
+    current = null;
+    voice?.stop();
+    onChange();
+  }
+
+  function next() {
+    const [text, ...others] = waiting,
+      line = text === undefined ? null : { text, isHeard: false, voice: null };
+    waiting = others;
+    current = line;
+    onChange();
+    if (!line) return;
+    // A line may tell something after it has been stopped.
+    const whenCurrent = (act) => (reason) => line === current && act(reason);
+    line.voice = say(text, {
+      onStart: whenCurrent(() => {
+        line.isHeard = true;
+        onChange();
+      }),
+      onEnd: whenCurrent(next),
+      onFail: whenCurrent((reason) => {
+        if (reason === UNREADABLE) next();
+        else stop();
+        onFail(reason);
+      }),
+    });
+  }
+
+  return {
+    /** @returns {'quiet' | 'preparing' | 'speaking'} */
+    get state() {
+      if (!current) return 'quiet';
+      return current.isHeard ? 'speaking' : 'preparing';
+    },
+    /** The line that is said. */
+    get text() {
+      return current?.text ?? '';
+    },
+    /** How far the voice opens the mouth. */
+    get open() {
+      return mouth.open;
+    },
+    /**
+     * Says a text after those that wait already.
+     *
+     * @param {string} text
+     * @param {number} pace the speed of the voice
+     * @returns {boolean} whether there is anything to say in it
+     */
+    say(text, pace = 1) {
+      const lines = linesOf(text.slice(0, LONGEST_TEXT), pace).map(({ spoken }) => spoken).filter(Boolean);
+      waiting = [...waiting, ...lines];
+      if (!current && waiting.length) next();
+      return lines.length > 0;
+    },
+    stop,
+    /** @param {number} dt the seconds that have passed */
+    step(dt) {
+      const isHeard = !!current?.isHeard,
+        target = isHeard ? current.voice.mouth() : CLOSED,
+        follow = 1 - Math.exp(-dt / FOLLOW);
+      share = isHeard ? Math.min(1, share + dt / TAKE_OVER) : Math.max(0, share - dt / LET_GO);
+      mouth = Object.fromEntries(Object.entries(mouth).map(([key, value]) => [key, mix(value, target[key], follow)]));
+    },
+    /**
+     * Lays the mouth over a pose. It is the same object while nobody speaks.
+     *
+     * @param {object} pose
+     * @param {number} opening makes the mouth larger or smaller
+     */
+    cover(pose, opening = 1) {
+      if (!share) return pose;
+      const lips = { ...mouth, open: Math.min(1, mouth.open * opening) };
+      return { ...pose, ...Object.fromEntries(Object.entries(lips).map(([key, value]) => [key, mix(pose[key], value, share)])) };
+    },
+  };
+}

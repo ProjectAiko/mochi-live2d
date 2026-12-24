@@ -1,0 +1,57 @@
+/* The line that makes the character speak */
+.say-row {
+  overflow: visible;
+}
+/* As wide as the names above it, so that the field begins where their buttons do. */
+.say-row .dock-label {
+  min-width: 4em;
+}
+#sayText {
+  flex: 1;
+  min-width: 0;
+  max-width: 640px;
+  padding: 4px 10px;
+}
+#sayGo {
+  flex: none;
+  min-width: 68px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+#sayVoice {
+  flex: 0 1 auto;
+  display: block;
+  max-width: 15em;
+  padding: 4px 10px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mochi-muted);
+}
+#sayVoice:hover {
+  color: var(--mochi-text);
+}
+.say-message {
+  margin: 0;
+  font-size: 11px;
+  color: var(--mochi-gold-ink);
+}
+/* It stays there while it is empty, because screen readers only tell what changes. This takes back the gap above it. */
+.say-message:empty {
+  margin-top: -7px;
+}
+/* Safari on a phone enlarges the whole page for a field with smaller letters. */
+@media (pointer: coarse) {
+  #sayText {
+    font-size: 16px;
+  }
+}
+
+/* Its tab */
+#speech .control {
+  color: var(--mochi-text);
+}
+#speechAbout {
+  min-height: 3em;
+}

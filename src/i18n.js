@@ -1,5 +1,6 @@
 import { FACE_TEXT } from './face-text.js';
 import { LIVE_TEXT } from './live-text.js';
+import { SPEECH_TEXT } from './speech-text.js';
 
 export const LANGS = [
   { id: 'ja', label: '日本語', sub: 'Japanese' },
@@ -40,6 +41,7 @@ export const DICT = {
   'ja': {
     ...LIVE_TEXT.ja,
     ...FACE_TEXT.ja,
+    ...SPEECH_TEXT.ja,
     'top.toggleLeft': '左のレイヤーパネルを開閉',
     'top.toggleRight': '右のパラメーターパネルを開閉',
     'top.mesh': 'メッシュ',
@@ -557,6 +559,7 @@ export const DICT = {
   'en': {
     ...LIVE_TEXT.en,
     ...FACE_TEXT.en,
+    ...SPEECH_TEXT.en,
     'top.toggleLeft': 'Toggle Left Layers Panel',
     'top.toggleRight': 'Toggle Right Inspector Panel',
     'top.mesh': 'Mesh',
@@ -1074,6 +1077,7 @@ export const DICT = {
   'zh-TW': {
     ...LIVE_TEXT['zh-TW'],
     ...FACE_TEXT['zh-TW'],
+    ...SPEECH_TEXT['zh-TW'],
     'top.toggleLeft': '收合 / 展開左側圖層面板',
     'top.toggleRight': '收合 / 展開右側參數面板',
     'top.mesh': '網格',
@@ -1591,6 +1595,7 @@ export const DICT = {
   'zh-CN': {
     ...LIVE_TEXT['zh-CN'],
     ...FACE_TEXT['zh-CN'],
+    ...SPEECH_TEXT['zh-CN'],
     'top.toggleLeft': '收起 / 展开左侧图层面板',
     'top.toggleRight': '收起 / 展开右侧参数面板',
     'top.mesh': '网格',

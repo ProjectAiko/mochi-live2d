@@ -1,6 +1,6 @@
 {
   "name": "mochi-live2d-project",
-  "version": "0.8.0",
+  "version": "0.9.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,6 +16,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",
     "ag-psd": "31.0.3",
+    "chibi-runtime": "0.6.0",
     "esbuild": "0.25.12",
     "prettier": "3.6.2"
   }

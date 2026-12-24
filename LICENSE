@@ -10,6 +10,12 @@ See [`LICENSE-CODE`](./LICENSE-CODE) for the full text.
 
 > Note: Models, PSD files, settings, images, and videos that **you** create using your own artwork in Mochi Live2D Studio remain your own property and are not covered by GPL-3.0.
 
+## Third-Party Software — Their Own Licenses
+
+The built page (`dist/index.html`) contains ag-psd and base64-js (MIT), pako (MIT and Zlib), and chibi-runtime (Apache License 2.0), which itself contains parts of several Rust programs (Apache License 2.0 or MIT). The full texts of their licenses are part of that page, in the element with the ID `licenses`.
+
+The speech models chibi-yomi and chibi-tts (Apache License 2.0) are not part of this repository or of the built page. Browsers download them from Hugging Face when somebody uses these voices for the first time.
+
 ## Character Artwork & Media Assets — All Rights Reserved
 
 Copyright (c) 2026 ProjectAiko. All Rights Reserved.

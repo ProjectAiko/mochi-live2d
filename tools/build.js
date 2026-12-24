@@ -3,7 +3,7 @@ import { partLabel, psdLayerName } from '../src/part-labels.js';
 import { readFile, writeFile, mkdir, access, readdir } from 'node:fs/promises';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { writePsdBuffer } from 'ag-psd';
-import { build } from 'esbuild';
+import { bundle, inScript, licensesOf } from './bundle.js';
 
 const dir = 'assets/mochi',
   spec = JSON.parse(await readFile(dir + '/rig.json', 'utf8'));
@@ -140,18 +140,18 @@ await writeFile(
     imageData: paint.getImageData(0, 0, w, h),
   }),
 );
-const bundle = await build({
-  entryPoints: ['src/app.js'],
-  bundle: true,
-  write: false,
-  minify: true,
-  platform: 'browser',
-});
-const styles = ['theme', 'live', 'faces'].map((name) => readFile(`src/${name}.css`, 'utf8'));
+const [program, voiceProgram] = await Promise.all([
+  bundle('src/app.js'),
+  bundle('src/japanese-worker.js', { loader: { '.wasm': 'binary' } }),
+]);
+const licenses = await licensesOf([...program.packages, ...voiceProgram.packages]);
+const styles = ['theme', 'live', 'faces', 'speech'].map((name) => readFile(`src/${name}.css`, 'utf8'));
 const css = (await Promise.all(styles)).join('');
 const html = (await readFile('src/index.html', 'utf8'))
   .replace('/*STYLE*/', () => css)
-  .replace('/*PROGRAM*/', () => bundle.outputFiles[0].text)
+  .replace('LICENSES', () => inScript(licenses))
+  .replace('VOICE_PROGRAM', () => inScript(voiceProgram.text))
+  .replace('/*PROGRAM*/', () => program.text)
   .replace('MODEL_DATA', () => JSON.stringify(doc));
 await writeFile(dist + 'index.html', html);
 console.log(

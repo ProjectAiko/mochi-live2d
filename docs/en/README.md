@@ -46,6 +46,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt, sleeves and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
+- **Speech.** Type a line, and the character says it out loud while its mouth and head move along. See [Let the character speak](#let-the-character-speak).
 - **Hand signs.** Switch each hand between an open palm, a fist, a pointing finger, a peace sign and thumbs up, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
@@ -141,6 +142,19 @@ The character leans and shrugs with you. With **Arms** on, it also raises its ar
 
 Blue lines in the camera window show the shoulders and arms that it follows. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body** off. Your face is still tracked.
 
+### Let the character speak
+
+Type a line into **Say** below the stage and press Enter. The character says it out loud, and its mouth and head move along. You can type the next line while it is still speaking, and it will take its turn. **Stop** ends everything, including the lines that wait.
+
+Choose a voice in the **Voice** tab, where you can also set the speed, pitch, volume and mouth size. Until you choose one, the editor picks a voice for your interface language that only works on your own computer, or the Japanese voice Mio if there is none.
+
+- **Voices of your browser and system.** There are voices for English, Japanese, Chinese and many other languages. Which ones you have depends on your computer and browser. The mouth is estimated from the text and from the words as they are read. If you choose a voice marked **(online)**, what it says is sent to the company that provides it, usually the maker of your browser.
+- **Mio and Yamato.** These speak Japanese only. Your computer makes the sound itself, so the mouth fits every single sound. The first time downloads about 10 MB from Hugging Face. You cannot change their pitch.
+
+The head moves naturally while the character speaks. This works in the **Idle** and **Mouse** modes, and you can turn it off in the **Voice** tab. In the other modes only the mouth moves.
+
+The sound comes from the tab with the editor and is not part of the browser source in OBS. If your viewers should hear it, capture the sound of your browser in OBS as well.
+
 ### Make a hand sign
 
 Under **Hand Signs** in the **Pose** tab, each hand can show an open palm, a fist, a pointing finger, a peace sign or thumbs up. The buttons also work while the camera or the mouse moves the character, which keeps following.
@@ -228,9 +242,12 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Camera video | Analyzed in your browser. The editor does not upload it |
 | Camera calibration | Proportions of your face, as numbers. They stay in localStorage and are not part of character files, settings JSON or backups |
 | Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
+| What the character says | Turned into sound on your computer and not kept. It only goes to the company that provides a voice, usually the maker of your browser, if you choose one marked **(online)** |
 | Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
 When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
+
+The first time you use the voice of Mio or Yamato, the editor downloads the speech models from Hugging Face (`huggingface.co`), about 10 MB in all, and keeps them in your browser. What the character says is not sent there.
 
 Separating layers with AI happens outside the editor. Your illustration is uploaded to the AI service you choose, so check its terms first.
 
@@ -284,6 +301,7 @@ The code and the character artwork have different licenses. See [LICENSE](../../
 | What | License |
 | --- | --- |
 | Code and layer separation prompts (`src/`, `tools/`, `test/`, `.github/`, `prompts/`) | [GNU GPL v3.0](../../LICENSE-CODE) |
+| Other programs in the built files (ag-psd, base64-js, pako, chibi-runtime) | Their own licenses (MIT, Zlib, Apache-2.0), included in the built page |
 | 伏見アイコ(Aiko)'s artwork and media (`assets/mochi/`, `docs/media/`, and built files containing them) | [All Rights Reserved](../../LICENSE-ASSETS) |
 | Models and exports you make with your own artwork | Yours |
 

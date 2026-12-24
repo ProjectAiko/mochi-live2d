@@ -2,6 +2,36 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.9.0] — 未公開 / Unreleased
+
+### 日本語
+- キャラクターが話せるようになりました。画面の下の「セリフ」に文を入力して Enter を押すと、声に出して話し、口と頭も一緒に動きます。話している間に入力した文は、順番に続けて話します。
+- 声は新しい「ボイス」タブで選びます。ブラウザやシステムに入っている声のほか、このパソコンの中で作る日本語の声（Mio と Yamato）が使えます。この 2 つの声では、口の形が一音ずつ合います。初めて使うときに、Hugging Face から約 10 MB をダウンロードします。
+- 話す速さ、声の高さ、音量、口の開きを調整できます。待機モードとマウスモードでは、話すときに頭も自然に動きます。この動きはオフにできます。
+- オンラインの声には、名前に「（オンライン）」と付けました。話す文章が声の提供元（多くはブラウザの提供元）に送られるので、自分で選んだときだけ使います。
+- 組み込んでいるほかのプログラムのライセンスを、ビルドしたページに入れました。
+
+### English
+- The character can now speak. Type a line into Say below the stage and press Enter, and the character says it out loud while its mouth and head move along. Lines that you type while it speaks take their turn.
+- Choose a voice in the new Voice tab. Besides the voices of your browser and system, there are two Japanese ones, Mio and Yamato, that your own computer makes. With these the mouth fits every single sound. The first time downloads about 10 MB from Hugging Face.
+- You can adjust the speed, the pitch, the volume and the size of the mouth. In the Idle and Mouse modes the head moves naturally while the character speaks, unless you turn that off.
+- Online voices are marked as such. They send what they say to the company that provides them, usually the maker of your browser, so the editor only uses one if you choose it.
+- The built page now includes the licenses of the other programs in it.
+
+### 繁體中文
+- 角色可以說話了。在畫面下方的「說話」輸入一句話，按 Enter，角色就會說出來，嘴巴和頭部會跟著動。角色還在說話時輸入的句子，會排在後面依序說完。
+- 聲音在新的「說話」分頁選擇。除了瀏覽器和系統內建的聲音，還有兩個在這台電腦裡產生的日文聲音 Mio 和 Yamato，嘴形會對上每一個音。第一次使用要從 Hugging Face 下載約 10 MB。
+- 可以調整語速、音高、音量和張嘴幅度。在待機和滑鼠模式，說話時頭也會自然擺動，不想要時可以關掉。
+- 線上語音的名稱後面會標「（線上）」。這種聲音會把要說的文字傳給提供聲音的公司，通常是瀏覽器的廠商，所以只有你自己選了才會使用。
+- 建置出來的網頁附上內含的其他程式的授權。
+
+### 简体中文
+- 角色可以说话了。在画面下方的“说话”输入一句话，按 Enter，角色就会说出来，嘴巴和头部会跟着动。角色还在说话时输入的句子，会排在后面依次说完。
+- 声音在新的“说话”标签页选择。除了浏览器和系统自带的声音，还有两个在这台电脑里生成的日语声音 Mio 和 Yamato，嘴形会对上每一个音。第一次使用要从 Hugging Face 下载约 10 MB。
+- 可以调整语速、音高、音量和张嘴幅度。在待机和鼠标模式，说话时头也会自然摆动，不想要时可以关掉。
+- 在线语音的名称后面会标“（在线）”。这种声音会把要说的文字发送给提供声音的公司，通常是浏览器的厂商，所以只有你自己选了才会使用。
+- 构建出来的网页附上内含的其他程序的许可。
+
 ## [0.8.0] - 2026-12-25
 
 ### 日本語

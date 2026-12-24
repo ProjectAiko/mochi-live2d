@@ -1,3 +1,4 @@
+import { chance } from './chance.js';
 import { controls, duration, hasKeys, mixValue, picked, places, sampleTracks } from './keyframes.js';
 import { clamp, neutral } from './motion.js';
 
@@ -16,13 +17,6 @@ const settle = (x) => (x > 0 ? 1 - (1 + 6 * x) * Math.exp(-6 * x) : 0);
 const hold = (t, from, to, fade = 0.4) => smooth((t - from) / fade) * smooth((to - t) / fade);
 const bump = (t, length) => (t > 0 && t < length ? Math.sin((Math.PI * t) / length) : 0);
 
-// Looks like chance, but the same moment gives the same number in every window.
-function chance(n, salt = 0) {
-  let x = Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b);
-  x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d);
-  x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
-  return ((x ^ (x >>> 15)) >>> 0) / 2 ** 32;
-}
 const sideOf = (n, salt) => (chance(n, salt) < 0.5 ? -1 : 1);
 
 // Nobody blinks to a beat. A blink starts somewhere in the first part of each
