@@ -44,10 +44,14 @@ test('It brings its programs along, and nothing else comes from the network', ()
 
 test('The page brings the licenses of everything in it along', () => {
   const licenses = textOf('licenses');
-  for (const name of ['ag-psd', 'base64-js', 'pako', 'chibi-runtime']) assert.match(licenses, new RegExp(`^${name} [\\d.]+ — `, 'm'));
+  for (const name of ['ag-psd', 'base64-js', 'pako', 'chibi-runtime', '@anthropic-ai/sdk', '@opentelemetry/api'])
+    assert.match(licenses, new RegExp(`^${name} [\\d.]+ — `, 'm'));
   assert.match(licenses, /Apache License\s+Version 2\.0/);
   // pako is made from zlib, whose authors its own license does not name.
   assert.match(licenses, /Jean-loup Gailly and Mark Adler/);
+  // The program for Claude has parts of two others in it.
+  assert.match(licenses, /partial-json-parser/);
+  assert.match(licenses, /neoqs/);
 });
 
 test('The page names everything that its WebAssembly programs were built from', () => {

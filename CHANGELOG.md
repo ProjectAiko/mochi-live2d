@@ -10,6 +10,9 @@
 - 話す速さ、声の高さ、音量、口の開きを調整できます。待機モードとマウスモードでは、話すときに頭も自然に動きます。この動きはオフにできます。
 - 話す文の気持ちに合わせて、表情と動作が変わるようになりました。「やったー！」では笑ってぴょんと跳ね、「だめだよ」では首を振り、お礼やあいさつではおじぎをします。日本語、英語、中国語に対応し、顔文字と絵文字も手がかりにします（声には出しません）。`[嬉しい]` のようなタグを文に入れると、自分で決められます。「ボイス」タブでオフにできます。
 - オンラインの声には、名前に「（オンライン）」と付けました。話す文章が声の提供元（多くはブラウザの提供元）に送られるので、自分で選んだときだけ使います。
+- AI と会話できるようになりました。画面の下の「セリフ」を「会話」に切り替えると、入力した文に AI が答え、キャラクターが声、表情、動作で話します。返事がすべて届くのを待たず、できた文から話し始めます。途中で止めることもできます。
+- 会話には Claude、OpenAI、Gemini のほか、自分のパソコンで動く AI（Ollama や LM Studio など）を使えます。Claude、OpenAI、Gemini には自分の API キーが必要で、料金はそのサービスから請求されます。キーは、保存を選ばないかぎりページを閉じると消え、バックアップにも OBS にも入りません。
+- キャラクターごとに性格と話し方を書けるようになりました。設定 JSON とバックアップにも入りますが、v0.8 以前で開いて保存し直すと失われます。会話そのものは保存しません。
 - 組み込んでいるほかのプログラムのライセンスを、ビルドしたページに入れました。
 
 ### English
@@ -18,6 +21,9 @@
 - You can adjust the speed, the pitch, the volume and the size of the mouth. In the Idle and Mouse modes the head moves naturally while the character speaks, unless you turn that off.
 - The face and the gestures follow what the character says. It laughs and hops at "We did it!", shakes its head at "No, you can't", and bows when it says thank you. This works for Japanese, English and Chinese, and smileys and emoji count as well, although they are not read out. To decide yourself, put tags such as `[Happy]` into the text. You can turn this off in the Voice tab.
 - Online voices are marked as such. They send what they say to the company that provides them, usually the maker of your browser, so the editor only uses one if you choose it.
+- You can now chat with an AI. Switch Say below the stage to Chat, and an AI answers what you type, while the character says it with a voice, faces and gestures. It starts with the first sentence instead of waiting for the whole answer, and you can stop it at any time.
+- The chat works with Claude, OpenAI and Gemini, and with an AI on your own computer, such as Ollama or LM Studio. The first three need your own API key, and they bill you for what you use. A key is gone once you close the page, unless you choose to keep it, and it never goes into a backup or to OBS.
+- You can describe the personality of each character. It is part of settings JSON files and backups, and is lost if you open and save them in v0.8 or earlier. Conversations are not saved.
 - The built page now includes the licenses of the other programs in it.
 
 ### 繁體中文
@@ -26,6 +32,9 @@
 - 可以調整語速、音高、音量和張嘴幅度。在待機和滑鼠模式，說話時頭也會自然擺動，不想要時可以關掉。
 - 角色會依句子的心情換表情和動作。說「太好了！」會笑著跳一下，說「不行」會搖頭，道謝和打招呼會鞠躬。中文、日文和英文都看得懂，也會參考顏文字和表情符號，但不會念出來。想自己決定時，在句子裡加上 `[開心]` 這樣的標記。可以在「說話」分頁關掉。
 - 線上語音的名稱後面會標「（線上）」。這種聲音會把要說的文字傳給提供聲音的公司，通常是瀏覽器的廠商，所以只有你自己選了才會使用。
+- 可以和角色聊天了。把畫面下方的「說話」切到「聊天」，你打的字會由 AI 回答，再由角色用聲音、表情和動作說出來。不用等整段寫完，寫好一句就會先說一句，也可以隨時停止。
+- 聊天可以用 Claude、OpenAI、Gemini，也可以用自己電腦上的 AI，例如 Ollama 和 LM Studio。前三個需要你自己的金鑰，費用由那個服務收取。沒有選擇記住時，關掉頁面金鑰就會消失，也不會放進備份或傳給 OBS。
+- 每個角色都可以寫個性和說話方式，設定 JSON 和備份也會包含。用 v0.8 以前的版本打開再存檔，這一欄會消失。對話不會存檔。
 - 建置出來的網頁附上內含的其他程式的授權。
 
 ### 简体中文
@@ -34,6 +43,9 @@
 - 可以调整语速、音高、音量和张嘴幅度。在待机和鼠标模式，说话时头也会自然摆动，不想要时可以关掉。
 - 角色会根据句子的心情换表情和动作。说“太好了！”会笑着跳一下，说“不行”会摇头，道谢和打招呼会鞠躬。中文、日语和英文都看得懂，也会参考颜文字和表情符号，但不会念出来。想自己决定时，在句子里加上 `[开心]` 这样的标记。可以在“说话”标签页关掉。
 - 在线语音的名称后面会标“（在线）”。这种声音会把要说的文字发送给提供声音的公司，通常是浏览器的厂商，所以只有你自己选了才会使用。
+- 可以和角色聊天了。把画面下方的“说话”切到“聊天”，你输入的文字会由 AI 回答，再由角色用声音、表情和动作说出来。不用等整段写完，写好一句就会先说一句，也可以随时停止。
+- 聊天可以用 Claude、OpenAI、Gemini，也可以用自己电脑上的 AI，例如 Ollama 和 LM Studio。前三个需要你自己的密钥，费用由那个服务收取。没有选择记住时，关闭页面密钥就会消失，也不会放进备份或发送给 OBS。
+- 每个角色都可以写性格和说话方式，设置 JSON 和备份也会包含。用 v0.8 以前的版本打开再保存，这一栏会消失。对话不会保存。
 - 构建出来的网页附上内含的其他程序的许可。
 
 ## [0.8.0] - 2026-12-25

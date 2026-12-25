@@ -16,6 +16,8 @@ const BREAK = 400;
 const STOPPED = ['interrupted', 'canceled'];
 
 const languageOf = ({ lang }) => lang.replace('_', '-');
+// An iPad says that it is a Mac, but no Mac has a screen to touch.
+const isPhone = ({ platform, maxTouchPoints } = {}) => /^iP|^Mac/.test(platform) && maxTouchPoints > 1;
 
 // A line ends once: by itself, because somebody stops it, or because it takes too long.
 function createEnding(browser, giveUp) {
@@ -60,7 +62,8 @@ export function createBrowserVoice({ onChange }, browser = globalThis) {
   // Chrome forgets an utterance that nobody holds, and never tells its end.
   let held = null,
     stoppedAt = -Infinity,
-    questions = speechSynthesis ? QUESTIONS : 0;
+    questions = speechSynthesis ? QUESTIONS : 0,
+    isAwake = !speechSynthesis || !isPhone(browser.navigator);
 
   function beQuiet() {
     stoppedAt = now();
@@ -138,7 +141,15 @@ export function createBrowserVoice({ onChange }, browser = globalThis) {
     };
   }
 
+  // Safari on a phone does not let a page speak later, unless it has done so during a click. Nobody hears this.
+  function wake() {
+    if (isAwake) return;
+    isAwake = true;
+    speechSynthesis.speak(Object.assign(new browser.SpeechSynthesisUtterance(' '), { volume: 0 }));
+  }
+
   return {
+    wake,
     /** Whether the browser may still find its voices. They are not there right after a page has been opened. */
     get isSearching() {
       return questions > 0 && !voices().length;

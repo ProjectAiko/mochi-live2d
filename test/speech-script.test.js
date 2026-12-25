@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scriptOf } from '../src/speech-script.js';
+import { createScript, scriptOf } from '../src/speech-script.js';
 import { createTagReader } from '../src/speech-tags.js';
 
 const readTag = createTagReader();
@@ -63,4 +63,15 @@ test('A long text is ready at once', () => {
   const begin = performance.now();
   assert.equal(scriptOf('今天真的好開心，謝謝大家！'.repeat(770), { voice: 'zh-TW', readTag }).length, 770);
   assert.ok(performance.now() - begin < 400, `${performance.now() - begin} ms`);
+});
+
+test('A text can come in pieces, and a face stays until another one comes', () => {
+  const read = createScript(),
+    facesIn = (text) => read(text, { voice: 'zh-TW', readTag }).map(({ face }) => face);
+  assert.deepEqual(facesIn('好開心！'), ['happy']);
+  assert.deepEqual(facesIn('[生氣]今天天氣很好。'), ['angry']);
+  assert.deepEqual(facesIn('好開心！'), ['angry']);
+  assert.deepEqual(facesIn('明天見。[普通]真的。'), ['angry', 'none']);
+  assert.deepEqual(facesIn('好開心！'), ['none']);
+  assert.deepEqual(createScript()('好開心！', { voice: 'zh-TW', readTag }).map(({ face }) => face), ['happy'], 'another text');
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linesOf } from '../src/speech-lines.js';
+import { linesOf, withoutTags } from '../src/speech-lines.js';
 
 const spoken = (text) => linesOf(text).map((line) => line.spoken);
 
@@ -154,4 +154,13 @@ test('Other words between brackets are said, and nobody can write a mark in secr
   assert.deepEqual(tagged('[1] 陣列 a[i] 和 [happy birthday]。'), [['[1] 陣列 a[i] 和 [happy birthday]。', '']]);
   assert.deepEqual(tagged('\ue000你好\uf123。'), [['你好。', '']]);
   assert.deepEqual(linesOf('[happy]你好。').map((line) => line.spoken), ['[happy]你好。'], 'without a reader nothing is a mark');
+});
+
+test('A text can be shown without its marks', () => {
+  const shown = (text) => withoutTags(text, readTag);
+  assert.equal(shown('[happy] 你好！[nod]今天[1]很好。'), '你好！今天[1]很好。');
+  assert.equal(shown('Hi! [sad] It rains.\n【happy】Bye.'), 'Hi! It rains.\nBye.');
+  assert.equal(shown('你好！[hap'), '你好！', 'one that is still being written');
+  assert.equal(shown('你好！[happy]'), '你好！');
+  assert.equal(shown('[nod]'), '');
 });

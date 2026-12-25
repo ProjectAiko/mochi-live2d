@@ -11,7 +11,8 @@ import { createSoundPlayer } from './sound-player.js';
 export function createVoices(events, { program, browser = globalThis }) {
   const player = createSoundPlayer(browser),
     own = createJapaneseVoice(events, { player, program, browser }),
-    others = createBrowserVoice(events, browser);
+    others = createBrowserVoice(events, browser),
+    isOwn = (voice) => own.list().some(({ id }) => id === voice);
   return {
     /** @returns {import('./voice-list.js').Voice[]} */
     list: () => [...own.list().map((voice) => ({ ...voice, isMade: true })), ...others.list()],
@@ -21,11 +22,8 @@ export function createVoices(events, { program, browser = globalThis }) {
     },
     /** The download of the voices that the page makes. */
     download: own.maker,
-    /** Call this while a click is handled, before a voice of the page says something. Browsers do not let it do so by itself. */
-    wake: player.wake,
-    say(text, options, told) {
-      const isOwn = own.list().some(({ id }) => id === options.id);
-      return (isOwn ? own : others).say(text, options, told);
-    },
+    /** Call this while a click is handled, before that voice says something. Browsers do not let a page do so by itself. */
+    wake: (id) => (isOwn(id) ? player : others).wake(),
+    say: (text, options, told) => (isOwn(options.id) ? own : others).say(text, options, told),
   };
 }

@@ -120,10 +120,11 @@ export async function openEditor(globals = {}) {
     Blob,
     devicePixelRatio: 1,
     Image,
-    console: { error: fail },
-    Option: class {
+    console: { error: fail, warn() {}, info() {}, debug() {} },
+    Option: class extends Element {
       constructor(name, value) {
-        this.value = value;
+        super();
+        Object.assign(this, { textContent: name, value });
       }
     },
     ResizeObserver: class {

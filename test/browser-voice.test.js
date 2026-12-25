@@ -219,3 +219,20 @@ test('A voice that is gone, and a browser without any, say so', () => {
   mute.say('你好', { id: 'nobody' }, { onFail: (why) => heard.push(why) }).stop();
   assert.deepEqual(heard, ['no-voice']);
 });
+
+test('A phone only lets a page speak after it has done so during a click', () => {
+  const wakeOn = (navigator) => {
+    const speech = createSpeech(VOICES),
+      browser = { ...speech.globals, navigator, performance, setTimeout() {}, clearTimeout() {} },
+      voice = createBrowserVoice({ onChange() {} }, browser);
+    voice.wake();
+    voice.wake();
+    return speech.said.map(({ text, volume }) => [text.trim(), volume]);
+  };
+  assert.deepEqual(wakeOn({ platform: 'iPhone', maxTouchPoints: 5 }), [['', 0]]);
+  assert.deepEqual(wakeOn({ platform: 'MacIntel', maxTouchPoints: 5 }), [['', 0]], 'a tablet that says it is a computer');
+  assert.deepEqual(wakeOn({ platform: 'MacIntel', maxTouchPoints: 0 }), []);
+  assert.deepEqual(wakeOn({ platform: 'Win32', maxTouchPoints: 10 }), []);
+  assert.deepEqual(wakeOn(undefined), []);
+  createBrowserVoice({ onChange() {} }, { navigator: { platform: 'iPhone', maxTouchPoints: 5 } }).wake();
+});

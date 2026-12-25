@@ -6,8 +6,9 @@ const LONGEST = 100;
 const SYLLABIC = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
 const SYLLABLES = new RegExp(`[${SYLLABIC}\\p{N}]`, 'gu');
 
-const END = '。．！？!?…\\n';
-const CLOSING = '」』）)】》〉”’"\'';
+/** What ends a sentence, and what can stand behind that. Both go between the brackets of a pattern. */
+export const END = '。．！？!?…\\n';
+export const CLOSING = '」』）)】》〉”’"\'';
 // A mark such as [happy] says how a sentence is acted. Until the text is cut, a sign that no font has keeps the place of each.
 const TAG = /[[［【]([^[\]［］【】\n]{1,30})[\]］】]/gu;
 const PLACES = '\\ue000-\\uf8ff';
@@ -29,8 +30,17 @@ const MARK = /([⁉‼❓❔❗❕])[\ufe0e\ufe0f]?/g;
 // Marks of a text format in one line. A star between two numbers is none of them.
 const FORMAT = /(\d\s?\*+(?=\s?\d))|\*+|`+|~~|^\s*(?:#+|[>+-])\s+(?:#+\s+)*|(\s)(?:#+\s+)+/g;
 
+// A mark with the blank behind it, and one at the end of a text that somebody is still writing.
+const SHOWN_TAG = new RegExp(TAG.source + '[ \\u3000]?', 'gu');
+const OPEN_TAG = /[[［【][^[\]［］【】\n]{0,30}$/u;
+
+/** How a text looks without the marks that mean something. */
+export const withoutTags = (text, readTag) =>
+  text.replace(SHOWN_TAG, (all, name) => (readTag(name.trim()) ? '' : all)).replace(OPEN_TAG, '');
+
 const hasWords = (text) => /[\p{L}\p{N}]/u.test(text);
-const lengthOf = (text) => [...text].length + (text.match(SYLLABLES)?.length ?? 0);
+/** How long it takes to say a text: about a tenth of a second for each of these. */
+export const lengthOf = (text) => [...text].length + (text.match(SYLLABLES)?.length ?? 0);
 
 // What a voice reads of a line.
 const speakable = (text) => withoutSmileys(text).replace(FORMAT, '$1$2').replace(/\s+/g, ' ').trim();

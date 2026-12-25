@@ -2,12 +2,16 @@
 .say-row {
   overflow: visible;
 }
-/* As wide as the names above it, so that the field begins where their buttons do. */
-.say-row .dock-label {
-  min-width: 4em;
+#sayModes {
+  flex: none;
 }
+#sayModes button {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+/* The button behind it gives way first when there is little room. */
 #sayText {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   max-width: 640px;
   padding: 4px 10px;
@@ -19,8 +23,9 @@
   font-size: 11px;
 }
 #sayVoice {
-  flex: 0 1 auto;
+  flex: 0 100 auto;
   display: block;
+  min-width: 0;
   max-width: 15em;
   padding: 4px 10px;
   overflow: hidden;
@@ -37,9 +42,19 @@
   font-size: 11px;
   color: var(--mochi-gold-ink);
 }
+/* How far a download is. The button above does not tell on a phone, or while an AI answers. */
+.say-message:not(:empty)::after {
+  content: ' ' attr(data-progress);
+}
 /* It stays there while it is empty, because screen readers only tell what changes. This takes back the gap above it. */
 .say-message:empty {
   margin-top: -7px;
+}
+/* Its tab is right below then. */
+@media (max-width: 680px) {
+  #sayVoice {
+    display: none;
+  }
 }
 /* Safari on a phone enlarges the whole page for a field with smaller letters. */
 @media (pointer: coarse) {

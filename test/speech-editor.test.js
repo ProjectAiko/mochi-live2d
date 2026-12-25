@@ -1,67 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPRESSIONS } from '../src/expressions.js';
-import { readMessage } from '../src/live-protocol.js';
-import { attachVideo } from './fake-camera.js';
-import { createVoiceWorkers } from './fake-chibi.js';
-import { createSound } from './fake-sound.js';
-import { VOICES, createSpeech } from './fake-speech.js';
-import { TextUrl, createWindow, openEditor, poseRows, sliderValues } from './open-editor.js';
+import { VOICES } from './fake-speech.js';
+import { poseRows, sliderValues } from './open-editor.js';
+import { SPEECH_KEY, openSpeech } from './open-speech.js';
 
-const KEY = 'mochi-speech-v1';
-const STEP = 0.02;
 // A browser gets a moment after a voice was stopped, before the next one begins.
 const moment = () => new Promise((resolve) => setTimeout(resolve, 200));
-
-// The editor with everything that a voice needs, and a window that shows the character to viewers. Nothing moves until a test
-// lets time pass.
-async function openSpeech({ voices = VOICES, saved = {}, lang = 'zh-TW', heard = {}, globals = {} } = {}) {
-  const page = {},
-    speech = createSpeech(voices),
-    sound = createSound(),
-    workers = createVoiceWorkers(heard),
-    messages = [];
-  let now = 0;
-  const performance = { now: () => now },
-    timers = {
-      setTimeout: (act, ms) => setTimeout(act, ms).unref(), clearTimeout,
-      setInterval: (act, ms) => setInterval(act, ms).unref(), clearInterval,
-    };
-  const window = {
-    ...createWindow(page, saved), ...speech.globals, ...workers.globals, ...timers,
-    AudioContext: sound.AudioContext, performance, Promise, ...globals,
-  };
-  const editor = await openEditor({
-    window, performance, localStorage: window.localStorage, URL: TextUrl, navigator: { languages: [lang] }, ...timers,
-  });
-  const { elements: e } = editor,
-    output = { postMessage: (message) => messages.push(message) };
-  attachVideo(e);
-  e.filesPage.hidden = e.settingsModal.hidden = true;
-  Object.defineProperty(e.screen, 'clientHeight', { value: 0 });
-  page.message({ source: output, origin: 'https://example.com', data: { type: 'mochi-output', fresh: true } });
-  // An output that has not answered yet gets no more poses.
-  const run = async (seconds) => {
-    for (let i = 0; i < Math.round(seconds / STEP); i++) {
-      editor.tick((now += STEP * 1000));
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-  };
-  editor.tick(now);
-  return {
-    ...editor, e, page, saved, speech, sound, workers, run, heard, messages,
-    // What viewers see.
-    pose: () => readMessage(messages.findLast(({ type }) => type === 'pose')).pose,
-    type(text) {
-      e.sayText.value = text;
-      e.sayForm.onsubmit({ preventDefault() {} });
-    },
-    settings: () => JSON.parse(saved[KEY]),
-    async load() {
-      for (let i = 0; i < 4; i++) await workers.settle();
-    },
-  };
-}
 
 test('A line that is typed is spoken by the voice for the language of the page', async () => {
   const { e, speech, type, run } = await openSpeech();
@@ -188,7 +133,7 @@ test('The head moves along in the modes in which nobody else moves it, unless th
 });
 
 test('What was chosen is there again, and a voice that is gone is replaced', async () => {
-  const saved = { [KEY]: JSON.stringify({ voice: '婷婷', rate: 1.5, pitch: 0.8, volume: 0.4, opening: 1, sways: true }) };
+  const saved = { [SPEECH_KEY]: JSON.stringify({ voice: '婷婷', rate: 1.5, pitch: 0.8, volume: 0.4, opening: 1, sways: true }) };
   const { e, speech, type } = await openSpeech({ saved });
   assert.equal(e.speechVoice.value, '婷婷');
   type('你好。');
@@ -225,7 +170,7 @@ test('Lines that are typed before the browser has found its voices wait for the 
   japanese.type('こんにちは。');
   assert.equal(japanese.workers.workers.length, 1);
   // Somebody who has chosen another voice does not get that one for a moment.
-  const chosen = await openSpeech({ voices: [], lang: 'ja', saved: { [KEY]: JSON.stringify({ voice: 'Kyoko' }) } });
+  const chosen = await openSpeech({ voices: [], lang: 'ja', saved: { [SPEECH_KEY]: JSON.stringify({ voice: 'Kyoko' }) } });
   chosen.type('こんにちは。');
   assert.equal(chosen.workers.workers.length, 0);
   chosen.speech.bring(VOICES);
@@ -315,7 +260,7 @@ test('The page says what a voice needs from the network', async () => {
 });
 
 test('A slow voice gets shorter lines', async () => {
-  const saved = { [KEY]: JSON.stringify({ rate: 0.5 }) },
+  const saved = { [SPEECH_KEY]: JSON.stringify({ rate: 0.5 }) },
     { speech, type } = await openSpeech({ saved });
   type('好'.repeat(40));
   assert.equal(speech.said[0].text.length, 25);

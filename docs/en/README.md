@@ -47,6 +47,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt, sleeves and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
 - **Speech.** Type a line, and the character says it out loud while its mouth and head move along. See [Let the character speak](#let-the-character-speak).
+- **AI chat.** Connect Claude, OpenAI, Gemini or an AI on your own computer, and talk with the character. It answers with a voice, faces and gestures. See [Chat with the character](#chat-with-the-character).
 - **Hand signs.** Switch each hand between an open palm, a fist, a pointing finger, a peace sign and thumbs up, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
@@ -167,6 +168,29 @@ Faces and gestures also only appear in the **Idle** and **Mouse** modes, and a f
 
 The sound comes from the tab with the editor and is not part of the browser source in OBS. If your viewers should hear it, capture the sound of your browser in OBS as well.
 
+### Chat with the character
+
+Switch the row below the stage to **Chat**. An AI answers what you type, and the character says the answer with a voice, faces and gestures. It starts with the first sentence instead of waiting for the whole answer. **Stop** ends it.
+
+First choose a service under **Chat with an AI** in the **Voice** tab:
+
+- **Claude, OpenAI and Gemini.** You need your own API key. The link below the key field leads to the page where you can get one. The service bills you for what you use, so a separate key with a spending limit is a good idea.
+- **An AI on your own computer.** Choose **Another one (such as Ollama)**. It usually needs no key. The address is already right for Ollama. For LM Studio, change it to `http://localhost:1234/v1`. Other services that are compatible with the OpenAI API work too, with their address and key.
+
+The character answers in the language of its voice, which is Japanese for Mio and Yamato. To chat in another language, choose another voice.
+
+Under **Personality**, describe the character, its favorite phrases and what it should call you. This is saved with each character. Conversations are not saved. They start over when you reload the page, change the character or press **Clear the conversation**.
+
+A key is gone once you close or reload the page. To keep it, turn on **Keep the key in this browser**. A key that is kept is not encrypted, and other pages on the same website as the editor can read it, so please do not keep it on a shared computer. If you open `dist/index.html` directly, it cannot be kept.
+
+To use Ollama from the online version, set the environment variable `OLLAMA_ORIGINS` to `https://projectaiko.github.io` and start Ollama again. Your own build on `localhost` does not need this.
+
+- **Mac.** Run `launchctl setenv OLLAMA_ORIGINS "https://projectaiko.github.io"` in the terminal. Run it again after you restart the Mac.
+- **Windows.** Search for "environment variables" in the Windows settings and add it to those of your account.
+- **Linux.** Run `systemctl edit ollama.service`, add `Environment="OLLAMA_ORIGINS=https://projectaiko.github.io"` under `[Service]`, and restart the service.
+
+In LM Studio, turn on CORS in the server settings. If Chrome asks whether the page may connect to your computer, allow it. Safari cannot reach an AI on your computer from the online version, so use Chrome or Firefox. Ollama does not accept a page that was opened from a file.
+
 ### Make a hand sign
 
 Under **Hand Signs** in the **Pose** tab, each hand can show an open palm, a fist, a pointing finger, a peace sign or thumbs up. The buttons also work while the camera or the mouse moves the character, which keeps following.
@@ -255,11 +279,15 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Camera calibration | Proportions of your face, as numbers. They stay in localStorage and are not part of character files, settings JSON or backups |
 | Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
 | What the character says | Turned into sound on your computer and not kept. It only goes to the company that provides a voice, usually the maker of your browser, if you choose one marked **(online)** |
+| Conversations with an AI | What you type, the recent conversation, the name and personality of the character, and the names of the faces that you made go straight to the AI service you choose. The conversation is not saved. If you choose an online voice, the answers also go to the company that provides it. With an AI on your own computer nothing leaves it, except with the cloud models of Ollama |
+| API keys for AI services | Only sent to that service. They are kept in localStorage, without encryption, only if you turn that on. They are not part of character files, settings JSON or backups, and do not go to OBS |
 | Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
 When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
 
 The first time you use the voice of Mio or Yamato, the editor downloads the speech models from Hugging Face (`huggingface.co`), about 10 MB in all, and keeps them in your browser. What the character says is not sent there.
+
+Anthropic keeps conversations with Claude Opus 5.6 for 30 days. If Claude declines to answer, another Claude model may answer instead. The terms of the other services say what they do with your conversations.
 
 Separating layers with AI happens outside the editor. Your illustration is uploaded to the AI service you choose, so check its terms first.
 
@@ -313,7 +341,7 @@ The code and the character artwork have different licenses. See [LICENSE](../../
 | What | License |
 | --- | --- |
 | Code and layer separation prompts (`src/`, `tools/`, `test/`, `.github/`, `prompts/`) | [GNU GPL v3.0](../../LICENSE-CODE) |
-| Other programs in the built files (ag-psd, base64-js, pako, chibi-runtime) | Their own licenses (MIT, Zlib, Apache-2.0), included in the built page |
+| Other programs in the built files (ag-psd, base64-js, pako, chibi-runtime, @anthropic-ai/sdk, @opentelemetry/api) | Their own licenses (MIT, Zlib, Apache-2.0), included in the built page |
 | 伏見アイコ(Aiko)'s artwork and media (`assets/mochi/`, `docs/media/`, and built files containing them) | [All Rights Reserved](../../LICENSE-ASSETS) |
 | Models and exports you make with your own artwork | Yours |
 

@@ -4,15 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import { patternFor } from '../src/patterns.js';
 import { VOICES, createSpeech } from './fake-speech.js';
+import { OlderRegExp } from './older-regexp.js';
 import { TextUrl, createWindow, openEditor } from './open-editor.js';
-
-// Safari before 16.4 stops at every pattern that looks behind.
-class OlderRegExp extends RegExp {
-  constructor(source, flags) {
-    if (/\(\?<[=!]/.test(source)) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
-    super(source, flags);
-  }
-}
 
 test('A browser that can look behind gets the pattern as it is', () => {
   assert.equal(patternFor('(?<!a)b', 'gu').source, '(?<!a)b');

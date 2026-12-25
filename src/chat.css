@@ -1,0 +1,74 @@
+/* The card for talking with an AI. It is one line until somebody wants to. */
+#speech #chatCard > summary {
+  font-size: 12px;
+  font-weight: 700;
+}
+#speech #chatCard .live-label {
+  margin-bottom: 0;
+}
+/* A new line at the end stays in sight, unless somebody has scrolled up. */
+#chatLog {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 240px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--mochi-border);
+  border-radius: 8px;
+  background: var(--mochi-panel);
+}
+#speech #chatLines p {
+  color: var(--mochi-text);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#speech #chatLines p + p {
+  margin-top: 7px;
+}
+#chatLines b {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--mochi-muted);
+}
+#chatLines [data-role='assistant'] b {
+  color: var(--mochi-accent);
+}
+#chatKeyPage {
+  align-self: flex-start;
+  font-size: 11px;
+}
+#speech #chatMessage {
+  color: var(--mochi-text);
+}
+#speech #chatMessage:empty {
+  display: none;
+}
+.chat-persona {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#chatPersona {
+  width: 100%;
+  min-height: 72px;
+  padding: 7px 9px;
+  resize: vertical;
+  border: 1px solid var(--mochi-border);
+  border-radius: 7px;
+  outline: none;
+  background: var(--mochi-card);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+}
+#chatPersona:focus {
+  border-color: var(--mochi-accent);
+}
+#speech #chatCard details p {
+  margin-top: 6px;
+}

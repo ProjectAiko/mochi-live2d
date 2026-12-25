@@ -197,10 +197,13 @@
           <button id="faceAdd" data-i18n-title="face.addTitle" data-i18n-aria="face.addTitle" title="今の表情を保存" aria-label="今の表情を保存">＋</button>
         </div>
         <form id="sayForm" class="clips-row say-row">
-          <label class="dock-label" for="sayText" data-i18n="dock.say">セリフ</label>
-          <input id="sayText" type="text" autocomplete="off" enterkeyhint="send" maxlength="2000" data-i18n-placeholder="say.placeholder" placeholder="話すセリフを入力して Enter">
+          <div id="sayModes" class="pill-group" role="group" data-i18n-aria="say.modes" aria-label="入力した文の使い方">
+            <button id="sayPlain" type="button" data-i18n="dock.say">セリフ</button>
+            <button id="sayChat" type="button" data-i18n="dock.chat">会話</button>
+          </div>
+          <input id="sayText" type="text" autocomplete="off" enterkeyhint="send" maxlength="2000">
           <button id="sayGo" type="button"></button>
-          <button id="sayVoice" type="button" data-i18n-title="say.voiceTitle" title="声と話し方の設定を開く"></button>
+          <button id="sayVoice" type="button"></button>
         </form>
         <p id="sayMessage" class="say-message" role="status"></p>
       </div>
@@ -516,6 +519,34 @@
       </section>
 
       <section id="speech" hidden>
+        <details id="chatCard" class="card-box">
+          <summary data-i18n="chat.title">AI と会話</summary>
+          <p data-i18n="chat.about">下の欄を「会話」にすると、入力した文に AI が答え、キャラクターが声と表情で話します。</p>
+          <div id="chatTalk" hidden>
+            <div class="line"><span class="live-label" data-i18n="chat.log">会話の記録</span><button id="chatClear" type="button" data-i18n="chat.clear">会話を消す</button></div>
+            <div id="chatLog" role="log" aria-live="off" tabindex="0" data-i18n-aria="chat.log" aria-label="会話の記録"><div id="chatLines"></div></div>
+          </div>
+          <div class="live-form">
+            <label class="live-field"><span data-i18n="chat.service">サービス</span><select id="chatService"></select></label>
+            <label id="chatAddressRow" class="live-field" hidden><span data-i18n="chat.address">アドレス</span><input id="chatAddress" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></label>
+            <label class="live-field"><span data-i18n="chat.key">API キー</span><input id="chatKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="1000"></label>
+            <a id="chatKeyPage" target="_blank" rel="noopener noreferrer"></a>
+            <label id="chatKeepsRow" class="live-check"><input id="chatKeeps" type="checkbox"> <span data-i18n="chat.keep">このブラウザにキーを保存する</span></label>
+            <label class="live-field"><span data-i18n="chat.model">モデル</span><select id="chatModel"></select></label>
+          </div>
+          <p id="chatMessage" role="status"></p>
+          <label class="chat-persona"><span class="live-label" data-i18n="chat.persona">性格と話し方</span><textarea id="chatPersona" rows="4" maxlength="2000" data-i18n-placeholder="chat.personaExample" placeholder="例：甘いものが好きで、少しツンデレな狐の女の子。話は短め。私を「先輩」と呼ぶ。"></textarea></label>
+          <p data-i18n="chat.personaHint">キャラクターと一緒に保存され、設定 JSON とバックアップにも入ります。</p>
+          <details>
+            <summary data-i18n="chat.more">料金・プライバシー・キー</summary>
+            <p data-i18n="chat.more.sent">入力した文と最近の会話、キャラクターの名前と性格、自分で作った表情の名前は、ブラウザから選んだ AI サービスへ直接送られます。このサイトには送られません。オンラインの声を選ぶと、AI の返事は声の提供元にも送られます。</p>
+            <p data-i18n="chat.more.cost">料金はそのサービスから請求されます。使用額に上限を付けた専用のキーをおすすめします。</p>
+            <p id="chatAboutKey" data-i18n="chat.more.key">保存しない場合、キーはページを閉じるか再読み込みすると消えます。保存したキーは暗号化されないので、共用のパソコンでは保存しないでください。キーはバックアップにも OBS にも入りません。</p>
+            <p id="chatAboutClaude" data-i18n="chat.more.claude">Claude Opus 5.6 との会話は、Anthropic に 30 日間保存されます。Claude が回答を控えたときは、別の Claude モデルが代わりに答えることがあります。</p>
+            <p id="chatAboutOwn" data-i18n="chat.more.own">このパソコンで動く AI なら、キーは不要で、会話が AI サービスに送られることもありません（Ollama のクラウドモデルは除きます）。LM Studio は、サーバー設定で CORS をオンにします。Chrome がこのパソコンへの接続を確認してきたら、許可してください。Safari ではつながらないので、Chrome か Firefox を使ってください。</p>
+            <p id="chatAboutOllama"></p>
+          </details>
+        </details>
         <div class="card-box">
           <div class="line"><h2 data-i18n="speech.voice">声</h2><button id="speechTry" data-i18n="speech.try">試しに話す</button></div>
           <select id="speechVoice" data-i18n-aria="speech.voice" aria-label="声"></select>

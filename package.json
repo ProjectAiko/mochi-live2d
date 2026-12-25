@@ -14,6 +14,7 @@
     "turns": "node tools/turns.js"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@napi-rs/canvas": "0.1.100",
     "ag-psd": "31.0.3",
     "chibi-runtime": "0.6.0",

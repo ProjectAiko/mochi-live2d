@@ -44,6 +44,9 @@ import { createAssetBuilder } from './character-assets.js';
 import { startOutput } from './output.js';
 import { createLivePanel } from './live-panel.js';
 import { Performer } from './performer.js';
+import { readPersona } from './persona.js';
+import { createChatPanel } from './chat-panel.js';
+import { createSayRow } from './say-row.js';
 import { createSpeechPanel } from './speech-panel.js';
 import { createTicker } from './ticker.js';
 import { exportPsdBuffer, importPsdLayers } from './psd.js';
@@ -1590,7 +1593,8 @@ async function main() {
             read: {
               character: () =>
                 isBuiltInCharacter(activeCharId) ? null : projectFile(doc, 'character', initialEdits(doc)),
-              settings: () => settingsFile(doc, state),
+              // What an AI is told about the character is nothing for viewers.
+              settings: () => settingsFile(doc, { ...state, persona: undefined }),
               tracks: () => state.keyframes,
               faces: ownFaces,
             },
@@ -1610,12 +1614,29 @@ async function main() {
     [...$('tabs').children].find(({ dataset }) => dataset.tab === name).onclick();
   }
   if ($('liveBtn')) $('liveBtn').onclick = () => openTab('live');
+  let sayRow = null;
+  const browser = typeof window === 'undefined' ? globalThis : window,
+    syncSayRow = () => sayRow?.sync();
   const speech = createSpeechPanel({
-    $, tr, storage,
+    $, tr, storage, browser,
     slider: range,
-    browser: typeof window === 'undefined' ? globalThis : window,
-    editor: { lang: resolveLang, openTab, faces: ownFaces },
+    editor: { lang: resolveLang, faces: ownFaces },
+    onChange: syncSayRow,
   });
+  const chat = createChatPanel({
+    $, tr, storage, browser, speech,
+    editor: {
+      openTab,
+      faces: ownFaces,
+      character: () => ({ id: activeCharId, name: getActiveCharName(), persona: state.persona ?? '' }),
+      describe(persona) {
+        state.persona = readPersona(persona);
+        commitEdit('persona');
+      },
+    },
+    onChange: syncSayRow,
+  });
+  sayRow = createSayRow({ $, tr, speech, chat, openTab });
 
   for (const style of IDLE_STYLES) $('idleStyle').add(new Option(tr('idle.' + style), style));
   $('idleStyle').onchange = () => {
@@ -2272,6 +2293,7 @@ async function main() {
     syncIdle();
     idler.cut();
     updateModeStatus();
+    chat.syncCharacter();
   }
 
   function moveHistory(direction) {
@@ -3192,7 +3214,7 @@ async function main() {
     if (recorder.isBusy && TRACKING.includes(mode))
       pose = { ...custom.sample(t), wind: manualWind, ...valuesOf(recorder.moved, { ...pose, ...takeHands }) };
     if (mode === 'idle') {
-      pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes, speech.isBusy);
+      pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes, speech.isBusy || chat.isBusy);
     } else if (mode === 'play') {
       t += dt;
       if (t >= preview.duration) {
@@ -3359,6 +3381,7 @@ async function main() {
     renderCharacterGrid();
     faces.sync();
     speech.translate();
+    chat.translate();
     live?.translate();
   }
   if ($('langSelect')) {

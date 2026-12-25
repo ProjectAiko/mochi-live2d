@@ -140,12 +140,15 @@ await writeFile(
     imageData: paint.getImageData(0, 0, w, h),
   }),
 );
+// Older versions of Safari refuse a whole script if one of its patterns looks behind. Like this, only that pattern fails there,
+// and just when somebody uses it. The program for Claude has one that the page never needs.
+const older = { supported: { 'regexp-lookbehind-assertions': false } };
 const [program, voiceProgram] = await Promise.all([
-  bundle('src/app.js'),
+  bundle('src/app.js', older),
   bundle('src/japanese-worker.js', { loader: { '.wasm': 'binary' } }),
 ]);
 const licenses = await licensesOf([...program.packages, ...voiceProgram.packages]);
-const styles = ['theme', 'live', 'faces', 'speech'].map((name) => readFile(`src/${name}.css`, 'utf8'));
+const styles = ['theme', 'live', 'faces', 'speech', 'chat'].map((name) => readFile(`src/${name}.css`, 'utf8'));
 const css = (await Promise.all(styles)).join('');
 const html = (await readFile('src/index.html', 'utf8'))
   .replace('/*STYLE*/', () => css)

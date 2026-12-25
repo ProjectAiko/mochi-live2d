@@ -2,7 +2,7 @@ import { CLOSED } from './mouth-shapes.js';
 import { createSpeaker } from './speaker.js';
 import { createActing } from './speech-acting.js';
 import { createMarks } from './speech-marks.js';
-import { scriptOf } from './speech-script.js';
+import { createScript, scriptOf } from './speech-script.js';
 import { SPEECH_RANGES, createSpeechSettings } from './speech-settings.js';
 import { createSway } from './speech-sway.js';
 import { createTagReader } from './speech-tags.js';
@@ -33,7 +33,7 @@ function nameOfLanguage(lang, page) {
 }
 
 /**
- * The line below the stage that makes the character speak, and the tab with the settings of its voice.
+ * The voice of the character, and the tab with its settings.
  *
  * @param {{
  *   $: (id: string) => HTMLElement,
@@ -41,16 +41,17 @@ function nameOfLanguage(lang, page) {
  *   slider: (place: string, label: string, min: number, max: number, step: number, onChange: (to: number) => void) => Function,
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   browser: typeof globalThis,
- *   editor: { lang: () => string, openTab: (name: string) => void, faces: () => { id: string, name: string, values: object }[] },
- * }} page `editor` is what this needs from the rest of the page
+ *   editor: { lang: () => string, faces: () => { id: string, name: string, values: object }[] },
+ *   onChange: () => void,
+ * }} page `editor` is what this needs from the rest of the page, and `onChange` tells that the line below the stage has changed
  */
-export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
+export function createSpeechPanel({ $, tr, slider, storage, browser, editor, onChange }) {
   const settings = createSpeechSettings(storage),
     voices = createVoices({ onChange: sync }, { program: () => $('voiceProgram').textContent, browser }),
     readTag = createTagReader(editor.faces),
     acting = createActing({ own: editor.faces }),
     sway = createSway(),
-    speaker = createSpeaker({ say: sayLine, read, onChange: sync, onFail: showError }),
+    speaker = createSpeaker({ say: sayLine, read: readerOf(scriptOf), onChange: sync, onFail: showError }),
     marks = createMarks({
       bars: { faces: $('speechFaces'), moves: $('speechMoves') }, field: $('sayText'), tr, own: editor.faces,
     });
@@ -73,8 +74,8 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
   }
   const nameOf = ({ name, isOnline }) => (isOnline ? tr('speech.online', { name: shortName(name) }) : shortName(name));
 
-  function read(text, pace) {
-    return scriptOf(text, { pace, voice: voiceNow().lang, readTag, isReading: settings.now.acts });
+  function readerOf(script) {
+    return (text, pace) => script(text, { pace, voice: voiceNow().lang, readTag, isReading: settings.now.acts });
   }
 
   function sayLine(text, events) {
@@ -94,31 +95,35 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
     };
   }
 
-  // What has gone wrong, or where a download comes from. Somebody else learns that this computer asks for it.
-  function showMessage() {
-    const { state, isNew } = voices.download,
-      isDownloading = !!voiceNow().isMade && state === 'loading' && isNew,
-      message = problem || (isDownloading ? tr('speech.download') : '');
-    // Screen readers read it out whenever it is set.
-    if (message !== $('sayMessage').textContent) $('sayMessage').textContent = message;
-  }
+  const isLoading = () => !!voiceNow().isMade && voices.download.state === 'loading',
+    progress = () => `${Math.round(voices.download.progress * 100)}%`,
+    // Somebody else learns that this computer asks for the download.
+    isDownloading = () => isLoading() && voices.download.isNew;
 
   function showError(reason = '') {
     const key = 'speech.error.' + reason,
       isKnown = tr(key) !== key,
       detail = reason === 'not-loaded' ? voices.download.reason : reason;
     problem = reason && tr(isKnown ? key : 'speech.error.other', { reason: detail });
-    showMessage();
+    onChange();
   }
 
   // Browsers let a page turn on its sound during a click, and a line that waits for others comes later.
-  const wake = () => voiceNow().isMade && voices.wake();
+  function prepare() {
+    showError();
+    voices.wake(voiceNow().id);
+  }
 
   function say(text) {
     if (!text.trim()) return;
-    showError();
-    wake();
+    prepare();
     if (!speaker.say(text, settings.now.rate)) showError('nothing');
+  }
+
+  function sayInPieces() {
+    prepare();
+    const read = readerOf(createScript());
+    return (piece) => void speaker.say(piece, settings.now.rate, read);
   }
 
   // The menu stays as it is while nothing in it is different, so that nobody loses it while it is open.
@@ -139,24 +144,17 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
     $('speechVoice').append(...menu);
   }
 
-  function nameOnButton(voice) {
-    const { state, progress } = voices.download;
-    if (voice.isMade && state === 'loading') return tr('say.loading', { percent: Math.round(progress * 100) });
-    return tr('say.voice', { name: isFound() ? nameOf(voice) : '…' });
-  }
+  const label = () =>
+    isLoading() ? tr('say.loading', { progress: progress() }) : tr('say.voice', { name: isFound() ? nameOf(voiceNow()) : '…' });
 
   function sync() {
     if (begin && isFound()) begin();
-    const voice = voiceNow(),
-      isBusy = speaker.state !== 'quiet';
+    const voice = voiceNow();
     syncMenu();
     $('speechVoice').value = voice.id;
     $('speechAbout').textContent = tr(`speech.about.${voice.isMade ? 'made' : voice.isOnline ? 'online' : 'local'}`);
     sliders.pitch.disabled(!!voice.isMade);
-    $('sayVoice').textContent = nameOnButton(voice);
-    $('sayGo').textContent = tr(isBusy ? 'say.stop' : 'say.go');
-    $('sayGo').classList.toggle('on', isBusy);
-    showMessage();
+    onChange();
   }
 
   const makeSlider = (place, key) =>
@@ -171,8 +169,7 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
   }
   $('speechVoice').onchange = () => {
     settings.change({ voice: $('speechVoice').value });
-    wake();
-    showError();
+    prepare();
     sync();
   };
   $('speechTry').onclick = () => {
@@ -180,20 +177,34 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
     say(sampleFor(voiceNow().lang));
   };
 
-  $('sayForm').onsubmit = (event) => {
-    event.preventDefault();
-    say($('sayText').value);
-    // The next line replaces this one, and Enter alone says it once more.
-    $('sayText').select();
-  };
-  $('sayGo').onclick = () => (speaker.state === 'quiet' ? say($('sayText').value) : speaker.stop());
-  $('sayVoice').onclick = () => editor.openTab('speech');
   // Some browsers go on speaking after a page is gone.
   browser.addEventListener?.('pagehide', () => speaker.stop());
 
   return {
     say,
+    /**
+     * Begins a text that is still being written. Call it while a click is handled.
+     *
+     * @returns {(piece: string) => void} says the next sentences of it
+     */
+    sayInPieces,
     stop: speaker.stop,
+    /** The language of the voice. As long as the browser is still looking for it, that is most likely the one of the page. */
+    get lang() {
+      return isFound() ? voiceNow().lang : editor.lang();
+    },
+    /** The name of the voice, or how far its download is. */
+    get label() {
+      return label();
+    },
+    /** What has gone wrong, or where a download comes from. */
+    get message() {
+      return problem || (isDownloading() ? tr('speech.download') : '');
+    },
+    /** How far the download is that the message is about. */
+    get progress() {
+      return !problem && isDownloading() ? progress() : '';
+    },
     /** Whether somebody has something to say, which includes the moment before each line. */
     get isBusy() {
       return speaker.state !== 'quiet';

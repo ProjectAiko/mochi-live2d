@@ -4,6 +4,7 @@ import { isOptional } from './hands.js';
 import { readTracks } from './keyframes.js';
 import { completeOrder } from './layer-stage.js';
 import { withWholeArms } from './older-files.js';
+import { readPersona } from './persona.js';
 import { readWind, windAt } from './wind.js';
 import { JOINTS, rad, readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
@@ -532,6 +533,8 @@ export function readSettings(doc, raw, onWarpLimit) {
   if (obj.keyframes !== undefined) out.keyframes = readTracks(obj.keyframes);
   if (obj.expressions !== undefined) out.expressions = readFaces(obj.expressions);
   if (IDLE_STYLES.includes(obj.idle)) out.idle = obj.idle;
+  const persona = readPersona(obj.persona);
+  if (persona) out.persona = persona;
   if (obj.wind !== undefined) out.wind = readWind(obj.wind);
   if (obj.layerOrder !== undefined) {
     const layerOrder = readLayerOrder(doc, obj.layerOrder);

@@ -7,7 +7,7 @@ export const SPEECH_TEXT = {
     'say.stop': '■ 停止',
     'say.voice': '声：{name}',
     'say.voiceTitle': '声と話し方の設定を開く',
-    'say.loading': '読み込み中 {percent}%',
+    'say.loading': '読み込み中 {progress}',
 
     'tab.speech': 'ボイス',
     'speech.voice': '声',
@@ -54,7 +54,7 @@ export const SPEECH_TEXT = {
     'say.stop': '■ Stop',
     'say.voice': 'Voice: {name}',
     'say.voiceTitle': 'Open the settings for the voice',
-    'say.loading': 'Loading {percent}%',
+    'say.loading': 'Loading {progress}',
 
     'tab.speech': 'Voice',
     'speech.voice': 'Voice',
@@ -105,7 +105,7 @@ export const SPEECH_TEXT = {
     'say.stop': '■ 停止',
     'say.voice': '聲音：{name}',
     'say.voiceTitle': '選擇聲音和語速',
-    'say.loading': '下載中 {percent}%',
+    'say.loading': '下載中 {progress}',
 
     'tab.speech': '說話',
     'speech.voice': '聲音',
@@ -150,7 +150,7 @@ export const SPEECH_TEXT = {
     'say.stop': '■ 停止',
     'say.voice': '声音：{name}',
     'say.voiceTitle': '选择声音和语速',
-    'say.loading': '下载中 {percent}%',
+    'say.loading': '下载中 {progress}',
 
     'tab.speech': '说话',
     'speech.voice': '声音',

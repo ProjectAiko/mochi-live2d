@@ -133,15 +133,18 @@ html.is-output,
   cursor: pointer;
 }
 
-#live details {
+#live details,
+#speech details {
   display: block;
   font-size: 11px;
 }
-#live summary {
+#live summary,
+#speech summary {
   cursor: pointer;
   font-weight: 600;
 }
-#live details.card-box > * + * {
+#live details.card-box > * + *,
+#speech details.card-box > * + * {
   margin-top: 8px;
 }
 #live details.card-box > button {
@@ -162,6 +165,7 @@ html.is-output,
   user-select: text;
   -webkit-user-select: text;
 }
-#live a {
+#live a,
+#speech a {
   color: var(--mochi-accent-hover);
 }

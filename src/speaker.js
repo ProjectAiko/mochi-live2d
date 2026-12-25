@@ -90,10 +90,11 @@ export function createSpeaker({ say, read = readWords, onChange, onFail }) {
      *
      * @param {string} text
      * @param {number} pace the speed of the voice
+     * @param {typeof read} cut cuts this text into lines instead of `read`
      * @returns {boolean} whether there is anything to say or to show in it
      */
-    say(text, pace = 1) {
-      const lines = read(text.slice(0, LONGEST_TEXT), pace);
+    say(text, pace = 1, cut = read) {
+      const lines = cut(text.slice(0, LONGEST_TEXT), pace);
       waiting = [...waiting, ...lines];
       if (!current && waiting.length) next();
       return lines.length > 0;
