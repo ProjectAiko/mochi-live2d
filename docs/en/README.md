@@ -153,6 +153,18 @@ Choose a voice in the **Voice** tab, where you can also set the speed, pitch, vo
 
 The head moves naturally while the character speaks. This works in the **Idle** and **Mouse** modes, and you can turn it off in the **Voice** tab. In the other modes only the mouth moves.
 
+The face and the gestures follow what the character says. It laughs and hops at "We did it!", shakes its head at "No, you can't", bows when it says thank you, and tilts its head at "I don't know". This works for English, Japanese and Chinese. Smileys and emoji count as well, but they are not read out. Your own computer decides this by the words, so the face stays as it is when a line has no clear feeling, and now and then it does not fit.
+
+To decide yourself, put tags into the text:
+
+```text
+[Happy] Let's play a new game! [Shock] Oh, [Tilt head] what is this?
+```
+
+Press a tag in the **Voice** tab to put it into the text, or type it. A face stays until the tag of the next one, and `[Neutral]` takes it away. A gesture is made once. For a face that you made yourself, use its name as the tag. Common names such as `[joy]` or `[surprise]` work too. Tags are not read out.
+
+Faces and gestures also only appear in the **Idle** and **Mouse** modes, and a face that you press yourself comes first. If the words should not decide anything, turn **Match faces and gestures to the text** off in the **Voice** tab. Tags still work.
+
 The sound comes from the tab with the editor and is not part of the browser source in OBS. If your viewers should hear it, capture the sound of your browser in OBS as well.
 
 ### Make a hand sign

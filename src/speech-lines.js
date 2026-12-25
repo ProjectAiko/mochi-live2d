@@ -1,3 +1,5 @@
+import { withoutSmileys } from './smileys.js';
+
 // A line of so many letters takes some ten seconds at the usual speed. Online voices fall silent in the middle of longer ones,
 // and nobody can say so much in one breath. A character that is a syllable of its own counts as two letters.
 const LONGEST = 100;
@@ -6,38 +8,32 @@ const SYLLABLES = new RegExp(`[${SYLLABIC}\\p{N}]`, 'gu');
 
 const END = '。．！？!?…\\n';
 const CLOSING = '」』）)】》〉”’"\'';
+// A mark such as [happy] says how a sentence is acted. Until the text is cut, a sign that no font has keeps the place of each.
+const TAG = /[[［【]([^[\]［］【】\n]{1,30})[\]］】]/gu;
+const PLACES = '\\ue000-\\uf8ff';
+const SIGNS = new RegExp(`[${PLACES}]`, 'g');
+const IN_FRONT_OF_SIGNS = new RegExp(`(?=[${PLACES}])`);
+const FIRST_SIGN = 0xe000;
+const MOST_TAGS = 6400;
+
 // A sentence ends at a mark, together with the marks and the closing quotes behind it. A dot only counts in front of a space.
-const SENTENCE = new RegExp(`[^${END}]*?(?:(?:[${END}]|\\.(?=[\\s.${CLOSING}]|$))+[${CLOSING}]*|$)`, 'gu');
+const SENTENCE = new RegExp(`[^${END}]*?(?:(?:[${END}]|\\.(?=[\\s.${CLOSING}${PLACES}]|$))+[${CLOSING}]*|$)`, 'gu');
 // The commas in a number do not count.
-const CLAUSE = /(?:[^，,、;；:：]|(?<=\d)[,:](?=\d))*[，,、;；:：]*/g;
+const CLAUSE = /(?:\d[,:](?=\d)|[^，,、;；:：])*[，,、;；:：]*/g;
 const WORD = new RegExp(`[^\\s${SYLLABIC}]{1,20}\\s*|[^]`, 'gu');
 
 const ADDRESS = /https?:\/\/[!-~]*[\w/=&#%-]/g;
 // These are pictures of other marks.
 const MARKS = { '⁉': '!?', '‼': '!!', '❓': '?', '❔': '?', '❗': '!', '❕': '!' };
-const MARK = /([⁉‼❓❔❗❕])\ufe0f?/g;
-const PICTURES = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}♪♫♬♩♡☆★✧✦\u200d\ufe0f\u20e3]+/gu;
-const BRACKETS = /[（(]([^()（）]{1,14})[)）]/g;
-// What eyes and mouths are made of in a face such as (^_^), which has two real letters at most. Some people write a word instead.
-const FACIAL = /[\^＾_＿´`｀ωДд∀▽∇≧≦ﾟ゜°￣•◕◡‿﹏╥]|[>＞].*[<＜]/gu;
-const UNIT = /^(?:°[CF]|[℃℉%％‰\p{Sc}])$/u;
-const REMARK = /^(?:笑+|爆笑|苦笑|大笑|偷笑|泣|涙|淚|泪|汗|怒|照れ?|驚|草|哭|害羞|lol|w+)$/i;
-// Marks of a text format. A star between two numbers is none of them.
-const FORMAT = /(?<!\*|\d\s?)\*+|\*+(?!\*|\s?\d)|`+|~~|^\s*(?:#+|[>+-])\s+|(?<=\s)#+\s+/gm;
+const MARK = /([⁉‼❓❔❗❕])[\ufe0e\ufe0f]?/g;
+// Marks of a text format in one line. A star between two numbers is none of them.
+const FORMAT = /(\d\s?\*+(?=\s?\d))|\*+|`+|~~|^\s*(?:#+|[>+-])\s+(?:#+\s+)*|(\s)(?:#+\s+)+/g;
 
 const hasWords = (text) => /[\p{L}\p{N}]/u.test(text);
 const lengthOf = (text) => [...text].length + (text.match(SYLLABLES)?.length ?? 0);
 
-function isFace(text) {
-  const rest = text.replace(FACIAL, '');
-  if (UNIT.test(text)) return false;
-  return !hasWords(text) || REMARK.test(text) || (rest !== text && !/\d|\p{L}.*\p{L}.*\p{L}/u.test(rest));
-}
-// Smileys are only there for the eyes.
-const withoutSmileys = (text) =>
-  text.replace(PICTURES, '').replace(BRACKETS, (all, inside) => (isFace(inside) ? '' : all));
 // What a voice reads of a line.
-const speakable = (text) => withoutSmileys(text).replace(FORMAT, '').replace(/\s+/g, ' ').trim();
+const speakable = (text) => withoutSmileys(text).replace(FORMAT, '$1$2').replace(/\s+/g, ' ').trim();
 
 // Puts pieces together again, as many as fit into a line.
 function pack(pieces, most) {
@@ -59,26 +55,53 @@ function shorten(sentence, most) {
   return pack(clauses.flatMap((clause) => (lengthOf(clause) > most ? pack(clause.match(WORD), most) : clause)), most);
 }
 
+// The face changes in the middle of a sentence with two marks, so the second one begins another line.
+function cutAtTags(sentence) {
+  const lines = [''];
+  for (const piece of sentence.split(IN_FRONT_OF_SIGNS)) {
+    const last = lines.at(-1);
+    if (hasWords(last) && last.search(SIGNS) >= 0) lines.push(piece);
+    else lines.push(lines.pop() + piece);
+  }
+  return lines;
+}
+
+// What stands behind a sentence belongs to it.
+const join = (last, more) =>
+  last ? { ...last, text: last.text + more.text, tags: [...last.tags, ...more.tags] } : { ...more, spoken: '' };
+
 /**
  * Cuts a text into lines that are said one after the other.
  *
  * @param {string} text
  * @param {number} pace the speed of the voice. A slow one gets shorter lines
- * @returns {{ text: string, spoken: string }[]} each line as it was written, and what a voice reads of it. That is nothing if a
- *   line only has a smiley
+ * @param {(name: string) => object | null} readTag tells what a mark means, or null if the brackets are a part of the text
+ * @returns {{ text: string, spoken: string, tags: object[] }[]} each line as it was written, what a voice reads of it, and its
+ *   marks. A line that only has a smiley or a mark has nothing to read
  */
-export function linesOf(text, pace = 1) {
-  const plain = text.replace(ADDRESS, ' ').replace(MARK, (_, mark) => MARKS[mark]).replace(/\r/g, ''),
-    sentences = (plain.match(SENTENCE) ?? []).filter((sentence) => sentence.trim()),
+export function linesOf(text, pace = 1, readTag = () => null) {
+  const tags = [];
+  const keepPlace = (all, name) => {
+    const tag = readTag(name.trim());
+    if (!tag) return all;
+    return tags.length < MOST_TAGS ? String.fromCharCode(FIRST_SIGN + tags.push(tag) - 1) : '';
+  };
+  const marked = text.replace(SIGNS, '').replace(TAG, keepPlace),
+    plain = marked.replace(ADDRESS, ' ').replace(MARK, (_, mark) => MARKS[mark]).replace(/\r/g, ''),
+    sentences = (plain.match(SENTENCE) ?? []).filter((sentence) => sentence.trim()).flatMap(cutAtTags),
     lines = [];
+  let waiting = [];
   for (const piece of sentences.flatMap((sentence) => shorten(sentence, LONGEST * Math.min(1, pace)))) {
-    const line = { text: piece.trim(), spoken: speakable(piece) };
+    const written = piece.replace(SIGNS, ''),
+      own = (piece.match(SIGNS) ?? []).map((sign) => tags[sign.charCodeAt(0) - FIRST_SIGN]),
+      line = { text: written.trim(), spoken: speakable(written), tags: [...waiting, ...own] };
+    waiting = [];
     if (hasWords(line.spoken)) lines.push(line);
-    else if (withoutSmileys(piece) !== piece) {
-      // A smiley behind a sentence belongs to it.
-      const last = lines.pop();
-      lines.push(last ? { ...last, text: last.text + line.text } : { ...line, spoken: '' });
-    }
+    else if (withoutSmileys(written) !== written) lines.push(join(lines.pop(), line));
+    // A mark that stands alone is there for the next sentence.
+    else waiting = line.tags;
   }
+  // The last mark of a text is about its last line, unless that has one already.
+  if (waiting.length) lines.push(join(lines.at(-1)?.tags.length ? null : lines.pop(), { text: '', spoken: '', tags: waiting }));
   return lines;
 }

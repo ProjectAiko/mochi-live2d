@@ -153,3 +153,33 @@ test('The idle motion takes over from any pose and then runs undisturbed', () =>
   for (let i = 0; i < 2 * FPS; i++) step('curious');
   assert.deepEqual(pose, idlePose(seconds, 'curious'));
 });
+
+test('Whoever speaks does not hum a tune, doze off or yawn', () => {
+  for (const style of STYLES) {
+    const quiet = Array.from({ length: MINUTES * 60 * FPS }, (_, i) => idlePose(i / FPS, style, undefined, 0)),
+      most = (key) => quiet.reduce((size, pose) => Math.max(size, Math.abs(pose[key])), 0);
+    assert.equal(most('happyEye'), 0, style);
+    if (style !== 'curious') assert.equal(most('open'), 0, style);
+    assert.ok(most('pitch') < 13, `${style} ${most('pitch')}`);
+  }
+});
+
+test('A scene leaves smoothly when the character begins to speak, and comes back later', () => {
+  const idler = createIdler();
+  let pose = { ...neutral },
+    seconds = 0;
+  const run = (length, isSpeaking) => {
+    const poses = [];
+    for (let i = 0; i < length * 60; i++) {
+      pose = idler.step(pose, 1 / 60, (seconds += 1 / 60), 'lively', undefined, isSpeaking);
+      poses.push(pose);
+    }
+    return poses;
+  };
+  while (pose.happyEye < 1 || pose.blink < 0.95) run(1 / 60, false);
+  const leaving = [pose, ...run(1, true)];
+  for (const [n, { blink }] of leaving.slice(1).entries())
+    assert.ok(Math.abs(blink - leaving[n].blink) < 0.15, 'the eyes open smoothly');
+  assert.deepEqual([leaving.at(-1).happyEye, leaving.at(-1).open], [0, 0]);
+  assert.ok(run(20, false).some(({ happyEye }) => happyEye), 'it plays them again afterwards');
+});

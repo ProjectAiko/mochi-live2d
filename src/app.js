@@ -612,8 +612,8 @@ async function main() {
     else if (value !== 'manual') handFace = null;
     // An overlay would hide what is chosen by hand.
     const isUncovered = !OVERLAID.includes(value) && performer.covers;
-    // What moves from the overlay into the pose must not count twice.
-    if (isFresh || isUncovered || (TRACKING.includes(value) && value !== mode)) cut();
+    // What moves from the overlay into the pose must not count twice. Only some modes show the face that belongs to a line.
+    if (isFresh || isUncovered || speech.isActing || (TRACKING.includes(value) && value !== mode)) cut();
     if (isUncovered) live?.perform({ type: 'stop' });
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
     if (value === 'play') timelinePose = true;
@@ -1557,6 +1557,7 @@ async function main() {
         state.expressions = next;
         commitEdit();
         live?.syncFaces();
+        speech.syncFaces();
       },
       press: pressFace,
       take: takeFace,
@@ -1572,6 +1573,7 @@ async function main() {
   function syncFaces() {
     faces.sync();
     live?.syncFaces();
+    speech.syncFaces();
   }
 
   // The outputs stay in step even when this window is covered. Nobody sees the
@@ -1612,7 +1614,7 @@ async function main() {
     $, tr, storage,
     slider: range,
     browser: typeof window === 'undefined' ? globalThis : window,
-    editor: { lang: resolveLang, openTab },
+    editor: { lang: resolveLang, openTab, faces: ownFaces },
   });
 
   for (const style of IDLE_STYLES) $('idleStyle').add(new Option(tr('idle.' + style), style));
@@ -3190,7 +3192,7 @@ async function main() {
     if (recorder.isBusy && TRACKING.includes(mode))
       pose = { ...custom.sample(t), wind: manualWind, ...valuesOf(recorder.moved, { ...pose, ...takeHands }) };
     if (mode === 'idle') {
-      pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes);
+      pose = idler.step(pose, dt, idleTime, state.idle, state.keyframes, speech.isBusy);
     } else if (mode === 'play') {
       t += dt;
       if (t >= preview.duration) {
@@ -3290,8 +3292,8 @@ async function main() {
       if (recorder.hasBody !== hasBody || recorder.hasArms !== hasArms) cut();
     }
     const hasMoved = movePose(now, realDt);
-    speech.step(realDt);
-    const base = speech.cover(needsBlinks() ? withBlinks() : pose, mode);
+    const isTaken = !!(performer.expressionName ?? performer.actionName),
+      base = speech.step(realDt, needsBlinks() ? withBlinks() : pose, { mode, isTaken });
     const covered = performer.step(realDt, base);
     const shown = performer.active ? covered : base;
     // One more picture without the overlay follows its last one.

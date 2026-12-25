@@ -24,7 +24,7 @@ const SPELLINGS = [
 // An "e" at the end is silent, and makes the vowel before it a long one.
 const LONG = { a: 'EI', i: 'AI', o: 'OU', u: 'U' };
 const MAGIC_E = /([aiou])([^aeiouwxy])e([sd]?)$/;
-const SILENT_E = /(?<=[aeiouyA-Z].*[^aeiouA-Z])e$/;
+const SILENT_E = /([aeiouyA-Z].*[^aeiouA-Z])e$/;
 
 // The names of letters, for words such as OBS that are read letter by letter.
 const NAMES = {
@@ -48,7 +48,7 @@ export function readEnglish(text) {
     word = letters.toLowerCase();
   if (isSpelled(letters)) return [...word].flatMap((letter) => inTime(NAMES[letter]));
   const sounds = [];
-  let rest = word.replace(MAGIC_E, (_, vowel, middle, end) => LONG[vowel] + middle + end).replace(SILENT_E, '');
+  let rest = word.replace(MAGIC_E, (_, vowel, middle, end) => LONG[vowel] + middle + end).replace(SILENT_E, '$1');
   while (rest) {
     const [spelling, shapesOf] = SPELLINGS.find(([rule]) => rule.test(rest)),
       [found] = spelling.exec(rest);

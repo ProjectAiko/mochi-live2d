@@ -55,3 +55,18 @@
 #speechAbout {
   min-height: 3em;
 }
+
+/* Marks such as [happy], which look like what they put into the text */
+.speech-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.speech-marks button {
+  max-width: 100%;
+  padding: 3px 6px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

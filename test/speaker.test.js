@@ -7,7 +7,7 @@ const WIDE = { open: 0.8, round: 0, mouthW: 0.3 };
 const FRAME = 1 / 60;
 
 // A voice that says nothing. A test tells it what happens to each line.
-function openSpeaker({ refuses } = {}) {
+function openSpeaker({ refuses, read } = {}) {
   const lines = [],
     fails = [],
     changes = [];
@@ -18,6 +18,7 @@ function openSpeaker({ refuses } = {}) {
       if (refuses) events.onFail(refuses);
       return { mouth: () => line.shape, stop: () => (line.isStopped = true) };
     },
+    read,
     onChange: () => changes.push([speaker.state, speaker.text]),
     onFail: (reason) => fails.push(reason),
   });
@@ -135,4 +136,36 @@ test('A slow voice gets shorter lines', () => {
   const { speaker, lines } = openSpeaker();
   speaker.say('好'.repeat(50), 0.5);
   assert.equal(lines[0].text.length, 25);
+});
+
+// Each letter is a line, and a dot is one without words.
+const spell = (text) =>
+  [...text].map((letter) => ({ text: letter, spoken: letter === '.' ? '' : letter, face: 'smile', act: null }));
+
+test('The line that is heard is known with everything that belongs to it', () => {
+  const { speaker, lines } = openSpeaker({ read: spell });
+  assert.equal(speaker.line, null);
+  speaker.say('ab');
+  assert.equal(speaker.line, null, 'nobody hears it yet');
+  lines[0].onStart();
+  assert.deepEqual(speaker.line, { text: 'a', spoken: 'a', face: 'smile', act: null });
+  assert.equal(speaker.line, speaker.line, 'it stays the same object');
+  lines[0].onEnd();
+  assert.equal(speaker.line, null);
+});
+
+test('A line without words takes a moment and needs no voice', () => {
+  const { speaker, lines, changes, run } = openSpeaker({ read: spell });
+  assert.equal(speaker.say('.a'), true);
+  assert.deepEqual([speaker.state, speaker.line.text, lines.length], ['speaking', '.', 0]);
+  run(0.8);
+  assert.equal(speaker.cover(neutral).open, 0, 'the mouth stays closed');
+  assert.equal(lines.length, 0);
+  run(0.4);
+  assert.deepEqual([speaker.state, lines[0].text], ['preparing', 'a']);
+  speaker.stop();
+  speaker.say('.');
+  speaker.stop();
+  run(2);
+  assert.deepEqual([speaker.state, lines.length, changes.at(-1)], ['quiet', 1, ['quiet', '']]);
 });

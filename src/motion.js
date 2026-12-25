@@ -70,7 +70,8 @@ export const neutral = {
   breath: 0,
   wind: 0,
 };
-const smooth = (x) => {
+/** From 0 to 1 while `x` does the same, without a jerk at either end. */
+export const smooth = (x) => {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);
 };

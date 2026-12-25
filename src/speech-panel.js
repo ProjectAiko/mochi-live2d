@@ -1,7 +1,11 @@
 import { CLOSED } from './mouth-shapes.js';
 import { createSpeaker } from './speaker.js';
+import { createActing } from './speech-acting.js';
+import { createMarks } from './speech-marks.js';
+import { scriptOf } from './speech-script.js';
 import { SPEECH_RANGES, createSpeechSettings } from './speech-settings.js';
 import { createSway } from './speech-sway.js';
+import { createTagReader } from './speech-tags.js';
 import { groupVoices, shortName, usualVoice } from './voice-list.js';
 import { createVoices } from './voices.js';
 
@@ -14,8 +18,8 @@ const SAMPLES = {
 };
 const sampleFor = (lang) => SAMPLES[lang] ?? SAMPLES[lang.split('-')[0]] ?? SAMPLES.en;
 
-// Somebody else moves the head in the other modes.
-const SWAYING = ['idle', 'mouse'];
+// Somebody else moves the head and the face in the other modes.
+const ACTED = ['idle', 'mouse'];
 // The sliders by the place that they are in.
 const SLIDERS = { speechSliders: ['rate', 'pitch', 'volume'], speechMouth: ['opening'] };
 
@@ -37,19 +41,25 @@ function nameOfLanguage(lang, page) {
  *   slider: (place: string, label: string, min: number, max: number, step: number, onChange: (to: number) => void) => Function,
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   browser: typeof globalThis,
- *   editor: { lang: () => string, openTab: (name: string) => void },
+ *   editor: { lang: () => string, openTab: (name: string) => void, faces: () => { id: string, name: string, values: object }[] },
  * }} page `editor` is what this needs from the rest of the page
  */
 export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
   const settings = createSpeechSettings(storage),
     voices = createVoices({ onChange: sync }, { program: () => $('voiceProgram').textContent, browser }),
+    readTag = createTagReader(editor.faces),
+    acting = createActing({ own: editor.faces }),
     sway = createSway(),
-    speaker = createSpeaker({ say: sayLine, onChange: sync, onFail: showError });
+    speaker = createSpeaker({ say: sayLine, read, onChange: sync, onFail: showError }),
+    marks = createMarks({
+      bars: { faces: $('speechFaces'), moves: $('speechMoves') }, field: $('sayText'), tr, own: editor.faces,
+    });
   let menu = [],
     listed = '',
     problem = '',
     // Begins the line that waits until the browser has found its voices.
-    begin = null;
+    begin = null,
+    isActing = false;
 
   function voiceNow() {
     const all = voices.list();
@@ -62,6 +72,10 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
     return !voices.isSearching || (voice ? id === voice : lang.split('-')[0] === editor.lang().split('-')[0]);
   }
   const nameOf = ({ name, isOnline }) => (isOnline ? tr('speech.online', { name: shortName(name) }) : shortName(name));
+
+  function read(text, pace) {
+    return scriptOf(text, { pace, voice: voiceNow().lang, readTag, isReading: settings.now.acts });
+  }
 
   function sayLine(text, events) {
     let line = null;
@@ -151,8 +165,10 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
     Object.entries(SLIDERS).flatMap(([place, keys]) => keys.map((key) => [key, makeSlider(place, key)])),
   );
   for (const [key, set] of Object.entries(sliders)) set(settings.now[key]);
-  $('speechSways').checked = settings.now.sways;
-  $('speechSways').onchange = () => settings.change({ sways: $('speechSways').checked });
+  for (const [id, key] of [['speechSways', 'sways'], ['speechActs', 'acts']]) {
+    $(id).checked = settings.now[key];
+    $(id).onchange = () => settings.change({ [key]: $(id).checked });
+  }
   $('speechVoice').onchange = () => {
     settings.change({ voice: $('speechVoice').value });
     wake();
@@ -178,19 +194,40 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor }) {
   return {
     say,
     stop: speaker.stop,
-    /** @param {number} dt the seconds that have passed */
-    step(dt) {
+    /** Whether somebody has something to say, which includes the moment before each line. */
+    get isBusy() {
+      return speaker.state !== 'quiet';
+    },
+    /** Whether a line moves the face or the head, in the modes that let it. */
+    get isActing() {
+      return isActing;
+    },
+    /**
+     * Lets time pass and lays what the voice does over a pose: the face of its line, the mouth and the movements of the head.
+     *
+     * @param {number} dt the seconds that have passed
+     * @param {object} pose
+     * @param {{ mode: string, isTaken: boolean }} page whether the user has chosen another face
+     * @returns {object} the pose of the character. It is `pose` itself while nobody speaks
+     */
+    step(dt, pose, { mode, isTaken }) {
       speaker.step(dt);
-      const isMoving = settings.now.sways && speaker.state === 'speaking';
-      sway.step(dt, isMoving ? { open: speaker.open, text: speaker.text } : null);
+      // A line goes on in every mode, so that it is where it should be when somebody comes back to one that shows it.
+      const acted = acting.step(dt, speaker.line, pose, { isTaken }),
+        // One movement at a time.
+        isSwaying = settings.now.sways && speaker.state === 'speaking' && !acting.isMoving;
+      sway.step(dt, isSwaying ? { open: speaker.open, text: speaker.text } : null);
+      const speak = (under) => speaker.cover(under, settings.now.opening),
+        spoken = speak(acted),
+        shown = sway.cover(spoken);
+      isActing = acted !== pose || shown !== spoken;
+      return ACTED.includes(mode) ? shown : speak(pose);
     },
-    /** Lays the mouth and the movements of the head over a pose. It is the same object while nobody speaks. */
-    cover(pose, mode) {
-      const spoken = speaker.cover(pose, settings.now.opening);
-      return SWAYING.includes(mode) ? sway.cover(spoken) : spoken;
-    },
+    /** The character has other faces. */
+    syncFaces: marks.sync,
     translate() {
       for (const [key, set] of Object.entries(sliders)) set.label(tr('speech.' + key));
+      marks.sync();
       showError();
       sync();
     },

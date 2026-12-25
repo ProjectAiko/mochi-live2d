@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EXPRESSIONS } from '../src/expressions.js';
 import { readMessage } from '../src/live-protocol.js';
 import { attachVideo } from './fake-camera.js';
 import { createVoiceWorkers } from './fake-chibi.js';
 import { createSound } from './fake-sound.js';
 import { VOICES, createSpeech } from './fake-speech.js';
-import { TextUrl, createWindow, openEditor, sliderValues } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, poseRows, sliderValues } from './open-editor.js';
 
 const KEY = 'mochi-speech-v1';
 const STEP = 0.02;
@@ -48,7 +49,7 @@ async function openSpeech({ voices = VOICES, saved = {}, lang = 'zh-TW', heard =
   };
   editor.tick(now);
   return {
-    ...editor, e, page, saved, speech, sound, workers, run, heard,
+    ...editor, e, page, saved, speech, sound, workers, run, heard, messages,
     // What viewers see.
     pose: () => readMessage(messages.findLast(({ type }) => type === 'pose')).pose,
     type(text) {
@@ -168,7 +169,8 @@ test('The head moves along in the modes in which nobody else moves it, unless th
   e.modeMouse.onclick();
   await run(3);
   const headAfter = async (seconds) => {
-    type('你好，今天天氣很好，我們一起去公園玩吧。');
+    // Whoever greets somebody bows first.
+    type('今天天氣很好，我們一起去公園玩吧。');
     speech.start();
     speech.word(0);
     await run(seconds);
@@ -335,4 +337,176 @@ test('Another language gives another voice, and names everything in it', async (
   e.langSelect.value = 'ja';
   e.langSelect.onchange();
   assert.equal(e.speechVoice.value, 'chibi:mio');
+});
+
+// Without a voice, the mouse at rest leaves the head and the face as they are.
+async function openStill(options) {
+  const opened = await openSpeech(options);
+  opened.e.modeMouse.onclick();
+  await opened.run(3);
+  return { ...opened, hear: async (text, seconds) => (opened.type(text), opened.speech.start(), opened.run(seconds)) };
+}
+// The head moves along with a voice, and the brows do a little as well.
+const isNear = (value, wanted) => assert.ok(Math.abs(value - wanted) < 0.1, `${value} instead of ${wanted}`);
+const lit = (bar) => bar.children.filter((button) => button.classList.contains('on')).length;
+const markOf = (bar, name) => bar.children.find(({ textContent }) => textContent === `[${name}]`);
+
+test('Viewers see the feeling of a line, without a button that lights up by itself', async () => {
+  const { e, speech, hear, run, pose } = await openStill();
+  await hear('我好難過喔。', 1);
+  isNear(pose().brow, EXPRESSIONS.sad.brow);
+  assert.ok(pose().pitch < -3);
+  assert.deepEqual([lit(e.exprBar), lit(e.liveExpressions), sliderValues(e).brow], [0, 0, 0]);
+  speech.end();
+  await run(4);
+  assert.ok(Math.abs(pose().brow) < 0.01 && Math.abs(pose().pitch) < 0.05, 'it goes with the line');
+});
+
+test('A face that the user presses comes before that of a line', async () => {
+  const { e, hear, run, pose } = await openStill();
+  e.liveExpressions.children.find(({ dataset }) => dataset.name === 'angry').onclick();
+  await hear('我好難過喔。', 1);
+  assert.ok(pose().blush < 0.01 && pose().brow < 0.4, 'viewers get the face that was pressed as a command of its own');
+  e.liveExpressions.children.find(({ dataset }) => dataset.name === 'angry').onclick();
+  await run(1);
+  assert.ok(pose().blush > 0.3);
+});
+
+test('In the other modes a voice only moves the mouth', async () => {
+  const { e, hear, pose } = await openStill();
+  e.modeManual.onclick();
+  await hear('我好難過喔，對不起。', 1);
+  assert.deepEqual([pose().brow, pose().blush, pose().pitch], [0, 0, 0]);
+});
+
+test('A face does not vanish all at once when somebody chooses another mode, and comes back in the same way', async () => {
+  const { e, hear, run, messages } = await openStill();
+  // How often viewers are told to lead from one pose to the next while something else takes over.
+  const cutsOf = (button) => {
+    const count = () => messages.filter((message) => JSON.stringify(message).includes('"cut"')).length,
+      before = count();
+    button.onclick();
+    return count() - before;
+  };
+  assert.equal(cutsOf(e.modeManual), 0);
+  assert.equal(cutsOf(e.modeIdle), 0, 'the idle motion leads from any pose into its own by itself');
+  e.modeMouse.onclick();
+  await run(1);
+  await hear('我好難過喔。', 1);
+  assert.equal(cutsOf(e.modeManual), 1);
+  await run(1);
+  assert.equal(cutsOf(e.modeIdle), 1);
+});
+
+test('A line goes on where it is when somebody comes back to a mode, and does not bow once more', async () => {
+  const { e, hear, run, pose } = await openStill();
+  await hear('謝謝大家。', 0.6);
+  assert.ok(pose().pitch < -15, String(pose().pitch));
+  e.modeManual.onclick();
+  await run(1.5);
+  e.modeMouse.onclick();
+  let lowest = 0;
+  for (let i = 0; i < 10; i++) {
+    await run(0.1);
+    lowest = Math.min(lowest, pose().pitch);
+  }
+  assert.ok(lowest > -8, String(lowest));
+});
+
+test('While the character makes a movement the head does not sway as well', async () => {
+  const { speech, type, run, pose } = await openStill();
+  type('[點頭]今天天氣很好，我們一起去公園玩吧。');
+  speech.start();
+  speech.word(0);
+  await run(0.7);
+  assert.ok(Math.abs(pose().yaw) + Math.abs(pose().roll) < 0.1, `${pose().yaw} ${pose().roll}`);
+  speech.word(8);
+  await run(1.5);
+  assert.ok(Math.abs(pose().yaw) + Math.abs(pose().roll) > 1.5, 'it does afterwards');
+});
+
+test('From the first line to the last one nobody hums a tune, not even while the next line is made', async () => {
+  const { e, speech, type, run, pose } = await openSpeech();
+  e.idleStyle.value = 'lively';
+  e.idleStyle.onchange();
+  const laughsIn = async (seconds) => {
+    let laughs = 0;
+    for (let i = 0; i < seconds * 5; i++) {
+      await run(0.2);
+      laughs += pose().happyEye;
+    }
+    return laughs;
+  };
+  assert.ok((await laughsIn(30)) > 0, 'this character likes to do so');
+  type('今天下雨。明天也下雨。');
+  speech.start();
+  await run(1);
+  assert.equal(await laughsIn(20), 0);
+  speech.end();
+  assert.equal(await laughsIn(20), 0, 'the next line has not begun yet');
+  speech.start();
+  speech.end();
+  assert.ok((await laughsIn(30)) > 0);
+});
+
+test('The buttons with marks write them into the line where somebody types', async () => {
+  const { e, speech, run, pose } = await openStill();
+  e.sayText.value = '今天天氣很好。';
+  e.sayText.selectionStart = 0;
+  markOf(e.speechFaces, '生氣').onclick();
+  assert.equal(e.sayText.value, '[生氣]今天天氣很好。');
+  e.sayText.selectionStart = e.sayText.value.length;
+  e.sayText.value += '你好。';
+  markOf(e.speechMoves, '點頭').onclick();
+  assert.equal(e.sayText.value, '[生氣]今天天氣很好。[點頭]你好。');
+  e.sayGo.onclick();
+  speech.start();
+  await run(1);
+  assert.equal(speech.said[0].text, '今天天氣很好。', 'a mark is not read out');
+  isNear(pose().brow, EXPRESSIONS.angry.brow);
+});
+
+test('A smiley on its own is acted without a voice', async () => {
+  const { e, speech, type, run, pose } = await openStill();
+  type('😂');
+  assert.deepEqual([speech.said.length, e.sayMessage.textContent, e.sayGo.textContent], [0, '', '■ 停止']);
+  await run(0.6);
+  assert.ok(pose().blink > 0.9 && pose().happyEye === 1);
+  await run(1);
+  assert.equal(e.sayGo.textContent, '說出來');
+});
+
+test('Only marks count if nothing is read out of the words', async () => {
+  const { e, hear, run, pose, settings, speech, type } = await openStill();
+  e.speechActs.checked = false;
+  e.speechActs.onchange();
+  assert.equal(settings().acts, false);
+  await hear('我好難過喔。', 1);
+  assert.ok(pose().blush < 0.01);
+  speech.end();
+  await run(1);
+  await hear('[sad]你好。', 1);
+  assert.ok(pose().blush > 0.3);
+  type('😂');
+  assert.match(e.sayMessage.textContent, /沒有可以念的內容/);
+});
+
+test('A new face of the character gets a mark as well, and another language gives other marks', async () => {
+  const { e } = await openSpeech();
+  assert.deepEqual([e.speechFaces.children.length, e.speechMoves.children.length], [13, 5]);
+  e.modeManual.onclick();
+  Object.assign(poseRows(e).brow.children[1], { value: -0.6 }).oninput();
+  e.faceAdd.onclick();
+  e.faceName.focus();
+  e.faceName.value = '抱抱';
+  e.faceName.onkeydown({ key: 'Enter' });
+  assert.ok(markOf(e.speechFaces, '抱抱'));
+  // Undo may bring its old name back, or take it away.
+  e.editUndo.onclick();
+  assert.equal(markOf(e.speechFaces, '抱抱'), undefined);
+  e.editRedo.onclick();
+  e.langSelect.value = 'en';
+  e.langSelect.onchange();
+  for (const name of ['Happy', '抱抱', 'Neutral']) assert.ok(markOf(e.speechFaces, name), name);
+  assert.ok(markOf(e.speechMoves, 'Nod'));
 });

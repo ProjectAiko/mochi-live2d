@@ -11,6 +11,11 @@ const FOLLOW = 0.02;
 const LONGEST_TEXT = 10000;
 // A voice has said this about a line that is not in its language. The next one may be.
 const UNREADABLE = 'unreadable';
+// A line without words shows its face for so long (s).
+const SILENT = 1;
+const SILENCE = { mouth: () => CLOSED, stop() {} };
+
+const readWords = (text, pace) => linesOf(text, pace).filter(({ spoken }) => spoken);
 
 /**
  * Says texts line by line and moves the mouth along.
@@ -18,11 +23,12 @@ const UNREADABLE = 'unreadable';
  * @param {{
  *   say: (line: string, events: { onStart: () => void, onEnd: () => void, onFail: (reason: string) => void }) =>
  *     { mouth: () => { open: number, round: number, mouthW: number }, stop: () => void },
+ *   read?: (text: string, pace: number) => { spoken: string }[],
  *   onChange: () => void,
  *   onFail: (reason: string) => void,
- * }} means `say` starts a voice, and `onChange` tells that `state` or `text` is another one
+ * }} means `say` starts a voice, `read` cuts a text into lines, and `onChange` tells that `state` or `text` is another one
  */
-export function createSpeaker({ say, onChange, onFail }) {
+export function createSpeaker({ say, read = readWords, onChange, onFail }) {
   let waiting = [],
     current = null,
     // How much of the mouth belongs to the voice.
@@ -38,15 +44,16 @@ export function createSpeaker({ say, onChange, onFail }) {
   }
 
   function next() {
-    const [text, ...others] = waiting,
-      line = text === undefined ? null : { text, isHeard: false, voice: null };
+    const [script = null, ...others] = waiting,
+      isSilent = !script?.spoken,
+      line = script && { script, isHeard: isSilent, voice: isSilent ? SILENCE : null, left: isSilent ? SILENT : Infinity };
     waiting = others;
     current = line;
     onChange();
-    if (!line) return;
+    if (!line || isSilent) return;
     // A line may tell something after it has been stopped.
     const whenCurrent = (act) => (reason) => line === current && act(reason);
-    line.voice = say(text, {
+    line.voice = say(script.spoken, {
       onStart: whenCurrent(() => {
         line.isHeard = true;
         onChange();
@@ -66,9 +73,13 @@ export function createSpeaker({ say, onChange, onFail }) {
       if (!current) return 'quiet';
       return current.isHeard ? 'speaking' : 'preparing';
     },
-    /** The line that is said. */
+    /** What the voice reads. */
     get text() {
-      return current?.text ?? '';
+      return current?.script.spoken ?? '';
+    },
+    /** The line that is heard, as `read` gave it, or null. */
+    get line() {
+      return current?.isHeard ? current.script : null;
     },
     /** How far the voice opens the mouth. */
     get open() {
@@ -79,10 +90,10 @@ export function createSpeaker({ say, onChange, onFail }) {
      *
      * @param {string} text
      * @param {number} pace the speed of the voice
-     * @returns {boolean} whether there is anything to say in it
+     * @returns {boolean} whether there is anything to say or to show in it
      */
     say(text, pace = 1) {
-      const lines = linesOf(text.slice(0, LONGEST_TEXT), pace).map(({ spoken }) => spoken).filter(Boolean);
+      const lines = read(text.slice(0, LONGEST_TEXT), pace);
       waiting = [...waiting, ...lines];
       if (!current && waiting.length) next();
       return lines.length > 0;
@@ -90,6 +101,7 @@ export function createSpeaker({ say, onChange, onFail }) {
     stop,
     /** @param {number} dt the seconds that have passed */
     step(dt) {
+      if (current && (current.left -= dt) <= 0) next();
       const isHeard = !!current?.isHeard,
         target = isHeard ? current.voice.mouth() : CLOSED,
         follow = 1 - Math.exp(-dt / FOLLOW);

@@ -1,14 +1,10 @@
 import { chance } from './chance.js';
 import { controls, duration, hasKeys, mixValue, picked, places, sampleTracks } from './keyframes.js';
-import { clamp, neutral } from './motion.js';
+import { clamp, neutral, smooth } from './motion.js';
 
 // What the character does while nobody moves it. Each motion depends on the time
 // alone, so a window that was covered goes on where it would have been.
 
-const smooth = (x) => {
-  const t = clamp(x, 0, 1);
-  return t * t * (3 - 2 * t);
-};
 const mix = (from, to, share) => from + (to - from) * share;
 const wave = (seconds, period, shift = 0) => Math.sin((Math.PI * 2 * seconds) / period + shift);
 // Starts quickly and comes to rest slowly, like a head that turns.
@@ -88,6 +84,11 @@ function sceneAt(seconds, slot, scenes) {
   const t = seconds - (n + chance(n, 4) * (1 - length / slot)) * slot;
   return t > 0 && t < length ? play(t, sideOf(n, 5)) : {};
 }
+
+// Whoever talks does not doze off or hum a tune. These pick one of two drawings, so they stay until the rest has gone.
+const DRAWN = ['happyEye', 'round'];
+const quieter = (scene, share) =>
+  Object.fromEntries(Object.entries(scene).map(([key, value]) => [key, share && DRAWN.includes(key) ? value : value * share]));
 
 const CALM = [
   // Closes the eyes for a breath.
@@ -182,15 +183,15 @@ function livelyAim(n) {
 // hang above that range or fall through it quickly.
 const droop = (lids) => (lids < 0.5 ? lids : mix(0.5, 1, smooth((lids - 0.5) / 0.25)));
 
-// The parts of a motion are added up.
+// The parts of a motion are added up. `stage` tells how much of a scene is played.
 const MOTIONS = {
   natural: (s) => [sway(s), { mouthForm: 0.08, blink: blinkAt(s) }],
-  calm: (s) => [
+  calm: (s, stage) => [
     sway(s, { size: 0.5, pace: 0.75, breath: 5.4 }),
-    sceneAt(s, 11, CALM),
+    quieter(sceneAt(s, 11, CALM), stage),
     { mouthForm: 0.16, blink: blinkAt(s, { slot: 5.3, length: 0.28 }) },
   ],
-  lively(s) {
+  lively(s, stage) {
     const { pose } = lookAround(s, { slot: 2.7, turn: 0.6, aim: livelyAim });
     const scene = (at) => sceneAt(at, 7, LIVELY);
     // Laughing eyes are another drawing, which must not cut into a blink.
@@ -198,7 +199,7 @@ const MOTIONS = {
     return [
       sway(s, { size: 0.5, breath: 3 }),
       { ...pose, blink },
-      scene(s),
+      quieter(scene(s), stage),
       { mouthForm: 0.35, pitch: 0.9 * wave(s, 0.9) },
     ];
   },
@@ -212,8 +213,8 @@ const MOTIONS = {
       { mouthForm: 0.08 },
     ];
   },
-  sleepy(s) {
-    const scene = sceneAt(s, 12, SLEEPY);
+  sleepy(s, stage) {
+    const scene = quieter(sceneAt(s, 12, SLEEPY), stage);
     const lids = 0.42 + 0.07 * wave(s, 7.3) + 0.5 * blinkAt(s, { slot: 5.2, length: 0.65 }) + (scene.blink ?? 0);
     return [
       sway(s, { size: 0.7, pace: 0.7, breath: 5.6 }),
@@ -244,27 +245,31 @@ function playTimeline(seconds, tracks, base) {
   return Object.fromEntries(Object.keys(pose).map((key) => [key, mixValue(key, pose[key], first[key], back)]));
 }
 
-export function idlePose(seconds, style = 'natural', tracks) {
+export function idlePose(seconds, style = 'natural', tracks, stage = 1) {
   const s = Math.max(0, seconds),
     parts = Object.hasOwn(MOTIONS, style) ? MOTIONS[style] : MOTIONS.natural;
-  const pose = addUp(parts(s));
+  const pose = addUp(parts(s, stage));
   return style === 'timeline' && hasKeys(tracks) ? playTimeline(s, tracks, pose) : pose;
 }
 
 // Leads from the pose on screen into the idle motion.
 const ENTER = 6;
 const EYES_OPEN = 0.1;
+// A scene leaves in so long (s) when the character begins to speak.
+const LEAVE = 0.35;
 export function createIdler() {
   let gap = null,
     before = null,
-    left = 0;
+    left = 0,
+    stage = 1;
   return {
     // The motion has changed, or the pose comes from somewhere else.
     cut() {
       gap = null;
     },
-    step(pose, dt, seconds, style, tracks) {
-      const target = idlePose(seconds, style, tracks);
+    step(pose, dt, seconds, style, tracks, isSpeaking = false) {
+      stage = clamp(stage + (isSpeaking ? -dt : dt) / LEAVE, 0, 1);
+      const target = idlePose(seconds, style, tracks, smooth(stage));
       if (gap) left *= Math.exp(-dt * ENTER);
       else {
         gap = Object.fromEntries(Object.keys(neutral).map((key) => [key, (pose[key] ?? 0) - target[key]]));
