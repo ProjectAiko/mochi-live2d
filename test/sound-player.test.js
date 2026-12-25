@@ -6,15 +6,16 @@ import { createSound } from './fake-sound.js';
 const sound = { samples: Float32Array.of(0, 0.5, -0.5), rate: 24000 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function openPlayer(options) {
+function openPlayer({ isRecorded, ...options } = {}) {
   const { AudioContext, contexts } = createSound(options),
     timers = new Map();
   let ids = 0;
-  const player = createSoundPlayer({
+  const browser = {
     AudioContext,
     setTimeout: (act, ms) => (timers.set(++ids, { act, ms }), ids),
     clearTimeout: (id) => void timers.delete(id),
-  });
+  };
+  const player = createSoundPlayer(browser, { isRecorded });
   /** Runs what was to happen after some time. */
   const pass = () => [...timers].forEach(([id, { act }]) => (timers.delete(id), act()));
   return { player, contexts, timers, pass };
@@ -105,4 +106,30 @@ test('Speakers that were woken for nothing are let go as well, but not while a s
   pass();
   await assert.rejects(played, /not-allowed/);
   assert.equal(context.suspended, 1);
+});
+
+test('A sound can begin a little later, and nothing of it has been heard until then', async () => {
+  const { player, contexts } = openPlayer();
+  const playing = await player.play(sound, { volume: 1, wait: 0.2 });
+  assert.ok(Math.abs(contexts[0].sources[0].startedAt - 0.2) < 1e-9);
+  assert.ok(Math.abs(playing.seconds() + 0.2) < 1e-9);
+});
+
+test('A page that OBS records always makes a sound that nobody else can hear', async () => {
+  const { player, contexts, pass } = openPlayer({ isRecorded: true });
+  await player.play(sound, { volume: 1 });
+  const [context] = contexts,
+    [hum] = context.hums;
+  // OBS listens as long as there is something to hear.
+  assert.deepEqual([hum.to, hum.isOn], ['speakers', true]);
+  assert.ok(hum.offset.value > 0 && hum.offset.value <= 0.001);
+  context.sources[0].end();
+  pass();
+  assert.equal(context.state, 'suspended', 'it costs something, so it is over at some time');
+  await player.play(sound, { volume: 1 });
+  assert.deepEqual([context.state, context.hums.length], ['running', 1]);
+
+  const other = openPlayer();
+  await other.player.play(sound, { volume: 1 });
+  assert.equal(other.contexts[0].hums.length, 0);
 });

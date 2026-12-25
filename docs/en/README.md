@@ -166,7 +166,7 @@ Press a tag in the **Voice** tab to put it into the text, or type it. A face sta
 
 Faces and gestures also only appear in the **Idle** and **Mouse** modes, and a face that you press yourself comes first. If the words should not decide anything, turn **Match faces and gestures to the text** off in the **Voice** tab. Tags still work.
 
-The sound comes from the tab with the editor and is not part of the browser source in OBS. If your viewers should hear it, capture the sound of your browser in OBS as well.
+On a stream, the voices of Mio and Yamato go straight into OBS. The other voices only play on your computer, so OBS has to capture its sound. See [Let viewers hear the character](./OBS.md#let-viewers-hear-the-character).
 
 ### Chat with the character
 
@@ -281,7 +281,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | What the character says | Turned into sound on your computer and not kept. It only goes to the company that provides a voice, usually the maker of your browser, if you choose one marked **(online)** |
 | Conversations with an AI | What you type, the recent conversation, the name and personality of the character, and the names of the faces that you made go straight to the AI service you choose. The conversation is not saved. If you choose an online voice, the answers also go to the company that provides it. With an AI on your own computer nothing leaves it, except with the cloud models of Ollama |
 | API keys for AI services | Only sent to that service. They are kept in localStorage, without encryption, only if you turn that on. They are not part of character files, settings JSON or backups, and do not go to OBS |
-| Artwork, settings and movement while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
+| Artwork, settings, movement and the voices of Mio and Yamato while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
 When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
 

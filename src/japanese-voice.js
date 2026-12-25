@@ -1,7 +1,5 @@
 import { createJapaneseMaker } from './japanese-maker.js';
-import { CLOSED } from './mouth-shapes.js';
-import { createMouthTrack } from './mouth-track.js';
-import { soundsOfPhones } from './phones.js';
+import { playLine } from './voice-line.js';
 
 const PREFIX = 'chibi:';
 const VOICES = [
@@ -23,31 +21,14 @@ export function createJapaneseVoice(events, { player, program, browser = globalT
   const maker = createJapaneseMaker(events, { program, browser });
 
   /** Says a line. The parameters and the result are the same as for the voices of a browser. */
-  function say(text, { id, rate, volume }, { onStart, onEnd, onFail }) {
-    const line = maker.make(text, { voice: id.slice(PREFIX.length), speed: rate });
-    let playing = null,
-      track = null,
-      isOver = false;
-    function finish(tell) {
-      if (isOver) return;
-      isOver = true;
-      tell?.();
-    }
-    async function speak() {
-      const made = await line.made;
-      if (isOver) return;
-      track = createMouthTrack(soundsOfPhones(made));
-      playing = await player.play(made, { volume, onEnd: () => finish(onEnd) });
-      if (isOver) playing.stop();
-      else onStart();
-    }
-    speak().catch(({ message }) => finish(() => onFail(message)));
+  function say(text, { id, rate, volume, opening }, told) {
+    const { made, forget } = maker.make(text, { voice: id.slice(PREFIX.length), speed: rate }),
+      line = playLine(player, made, { volume, opening }, told);
     return {
-      mouth: () => (playing ? track.at(playing.seconds()) : CLOSED),
+      mouth: line.mouth,
       stop() {
-        finish();
-        line.forget();
-        playing?.stop();
+        line.stop();
+        forget();
       },
     };
   }

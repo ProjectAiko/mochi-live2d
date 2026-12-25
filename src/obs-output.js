@@ -1,4 +1,5 @@
-import { isOutputUrl, outputUrl, pageRequest } from './live-protocol.js';
+import { isOutputUrl, outputUrl, pageRequest, speaks } from './live-protocol.js';
+import { hasEcho } from './obs-echo.js';
 
 const KIND = 'browser_source';
 const NAME = 'Mochi Live2D';
@@ -11,7 +12,11 @@ const LARGEST = 1440;
 const WIDEST = 16 / 9;
 // OBS adds up flags for the edges. This one alone means bottom centre.
 const BOTTOM = 8;
+// The streamer hears the source as well as the viewers.
+const HEARD_BY_ALL = 'OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT';
 const SCREENSHOT_HEIGHT = 168;
+// Without this a page plays through the speakers, like any other program.
+const VIA_MIXER = { reroute_audio: true };
 const PICTURE = 'data:image/png;base64,';
 // Milliseconds that a page gets to take its picture away.
 const CLEAR_TIME = 200;
@@ -69,9 +74,23 @@ export function createObsOutput({ request, page, isBlank, wait }) {
   }
 
   async function showThisPage({ inputName, url }) {
-    const wanted = outputUrl(page, new URL(url).searchParams.get('view'));
+    const wanted = outputUrl(page, new URL(url).searchParams.get('view'), speaks(url));
     if (url !== wanted) await request('SetInputSettings', { inputName, inputSettings: { url: wanted } });
   }
+
+  // Some builds of OBS cannot play anything to the streamer. Viewers hear the source anyway.
+  const letAllHear = (inputName) =>
+    request('SetInputAudioMonitorType', { inputName, monitorType: HEARD_BY_ALL }).catch(() => {});
+
+  async function setVoice(isOn) {
+    for (const { inputName, url } of await findSources()) {
+      const wanted = outputUrl(page, new URL(url).searchParams.get('view'), isOn);
+      await request('SetInputSettings', { inputName, inputSettings: { url: wanted, ...(isOn && VIA_MIXER) } });
+      if (isOn) await letAllHear(inputName);
+    }
+  }
+
+  const isActive = async (sourceName) => (await request('GetSourceActive', { sourceName })).videoActive;
 
   async function place(sceneName, sceneItemId, { baseWidth, baseHeight }, scale) {
     await request('SetSceneItemTransform', {
@@ -107,12 +126,14 @@ export function createObsOutput({ request, page, isBlank, wait }) {
       height = Math.min(side, LARGEST),
       scale = side / height;
     const { inputName, sceneItemId } = await create(sceneName, {
-      url: outputUrl(page),
+      url: outputUrl(page, null, true),
       width: Math.round(Math.min(video.baseWidth / scale, height * WIDEST)),
       height,
       css: '',
+      ...VIA_MIXER,
     });
     await place(sceneName, sceneItemId, video, scale);
+    await letAllHear(inputName);
     return inputName;
   }
 
@@ -142,6 +163,21 @@ export function createObsOutput({ request, page, isBlank, wait }) {
       const states = await Promise.all(names.map((sourceName) => request('GetSourceActive', { sourceName })));
       return names.filter((_, i) => states[i].videoShowing);
     },
+    // What becomes of the voice of the character: on, off, twice if viewers would hear it twice, or null without a source.
+    async voice() {
+      const sources = await findSources();
+      if (!sources.length) return null;
+      if (!sources.some(({ url }) => speaks(url))) return 'off';
+      return (await hasEcho(request)) ? 'twice' : 'on';
+    },
+    // Whether viewers hear what a page says now, and only once. The others are silent, and so is OBS about pages off air.
+    async isHeard() {
+      const speaking = (await findSources()).filter(({ url }) => speaks(url)),
+        onAir = await Promise.all(speaking.map(({ inputName }) => isActive(inputName)));
+      return onAir.includes(true) && !(await hasEcho(request));
+    },
+    // This makes OBS open the pages anew.
+    setVoice,
     // OBS starts its browser together with the first browser source. On a Mac
     // that has to happen in the main thread. A request runs in another one, and
     // every page then stays empty until OBS is started again.

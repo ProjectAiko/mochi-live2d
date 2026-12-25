@@ -15,6 +15,7 @@ import {
   packPose,
   pageRequest,
   readMessage,
+  speaks,
   splitDocument,
 } from '../src/live-protocol.js';
 
@@ -65,6 +66,8 @@ test('Anything unknown or malformed is ignored', () => {
     { type: 'part', id: 'a', index: 0, count: 1e9, data: '' },
     { type: 'part', id: 5, index: 0, count: 1, data: '' },
     { type: 'part', id: 'a', index: 0, count: 1, data: {} },
+    { type: 'voice', id: 'a', index: 1, count: 1, data: '' },
+    { type: 'voice', id: 'a', index: 0, count: 1 },
   ])
     assert.equal(readMessage(raw), null, JSON.stringify(raw));
 });
@@ -101,6 +104,10 @@ test('A large document travels in parts and arrives intact', () => {
   const results = parts.map((p) => add(readMessage(JSON.parse(JSON.stringify(p)))));
   assert.ok(results.slice(0, -1).every((r) => r === null));
   assert.equal(results.at(-1), text);
+  // What a voice says travels in the same way, and nobody takes it for a character.
+  const [spoken] = splitDocument('hello', undefined, 'voice');
+  assert.deepEqual(readMessage(spoken), { type: 'voice', id: documentId('hello'), index: 0, count: 1, data: 'hello' });
+  assert.deepEqual(readMessage({ type: 'hush', extra: 1 }), { type: 'hush' });
   // Sent again after a reconnect, in the middle of another document.
   const other = splitDocument('other', 2);
   assert.equal(add(other[0]), null);
@@ -124,6 +131,14 @@ test('The output address keeps the page and drops everything else', () => {
   assert.equal(outputUrl('https://example.com/mochi/', 'full'), 'https://example.com/mochi/?mochi-output&view=full');
   assert.equal(outputUrl('file:///Users/me/Mochi%20Live/index.html'), 'file:///Users/me/Mochi%20Live/index.html?mochi-output');
   assert.ok(isOutputUrl('https://example.com/mochi/?mochi-output'));
+  // Only a page with this mark says something, because all the pages in OBS get the same messages.
+  const spoken = outputUrl('https://example.com/mochi/', 'full', true);
+  assert.equal(spoken, 'https://example.com/mochi/?mochi-output&view=full&voice');
+  assert.equal(outputUrl('https://example.com/mochi/', null, true), 'https://example.com/mochi/?mochi-output&voice');
+  // Whoever has written an address cannot bring the mark along.
+  assert.equal(outputUrl('https://example.com/mochi/', 'x&voice'), 'https://example.com/mochi/?mochi-output');
+  const silent = ['https://example.com/?mochi-output&view=voice', '', undefined];
+  assert.deepEqual([spoken, ...silent].map(speaks), [true, false, false, false]);
   assert.ok(isOutputUrl('file:///a/index.html?mochi-output&view=full'));
   const others = ['https://example.com/mochi/', 'https://example.com/?mochi-output_mode=1', 'https://widgets.example/alerts?token=1&output=json'];
   for (const url of [...others, 'about:blank', '', undefined])

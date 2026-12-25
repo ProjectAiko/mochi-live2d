@@ -97,6 +97,17 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
     if (obs.picture) $('obsPicture').src = obs.picture;
   }
 
+  // The line below the choice tells where viewers hear the voice that is chosen at the moment.
+  function syncVoice() {
+    const { voice, obs } = session.state;
+    $('obsVoice').hidden = !voice;
+    if (!voice) return;
+    const { name, isMade } = editor.voice();
+    $('obsSpeaks').checked = voice !== 'off';
+    $('obsSpeaks').disabled = obs.notice === 'checking';
+    $('obsVoiceAbout').textContent = tr('live.voice.' + (isMade ? voice : 'system'), { name });
+  }
+
   function syncChoices() {
     const { view, low, background } = session.options;
     const mark = (id, key, value) => {
@@ -132,6 +143,7 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
 
   function sync() {
     syncObs();
+    syncVoice();
     syncChoices();
     syncTracks();
     syncReactions(true);
@@ -169,6 +181,7 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
     $('obsLeave').onclick = () => session.disconnect();
     $('obsAdd').onclick = () => session.addToScene();
     $('obsReload').onclick = () => session.reload();
+    $('obsSpeaks').onchange = () => session.setVoice($('obsSpeaks').checked);
 
     for (const button of $('liveActions').children)
       button.onclick = () => session.perform({ type: 'action', name: button.dataset.name });
@@ -202,6 +215,9 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
       return session.isLow;
     },
     perform: session.perform,
+    /** Where viewers hear the voice of the character. */
+    voice: session.voice,
+    syncVoice,
     pose: session.pose,
     cut: session.cut,
     setPhysics: (physics) => session.setOptions({ physics }),

@@ -48,7 +48,7 @@ test('A line comes back as a sound with all of its phones', async () => {
   await settle();
   const { samples, rate, phones, frameMs } = await made;
   assert.deepEqual(heard.lines, [{ text: 'はい', ...ways }]);
-  assert.deepEqual([samples.length, rate, frameMs], [400, 1000, 10]);
+  assert.deepEqual([samples.length, rate, frameMs], [3200, 8000, 10]);
   assert.deepEqual(phones, [['<bos>', 10], ['a', 10], ['a', 10], ['<eos>', 10]]);
 });
 
@@ -80,7 +80,7 @@ test('A line without Japanese fails on its own', async () => {
     { made } = maker.make('あ', ways);
   await settle();
   await failed;
-  assert.equal((await made).rate, 1000);
+  assert.equal((await made).rate, 8000);
   assert.equal(maker.state, 'ready');
 });
 
@@ -93,7 +93,7 @@ test('A download that fails can be tried again', async () => {
   heard.isOffline = false;
   const { made } = maker.make('あ', ways);
   await settle();
-  assert.equal((await made).rate, 1000);
+  assert.equal((await made).rate, 8000);
   assert.deepEqual([maker.state, maker.reason, workers.length], ['ready', '', 2]);
 });
 
@@ -130,7 +130,7 @@ test('A worker that breaks takes its lines along and tells why, but the next one
   await broken;
   const { made } = maker.make('い', ways);
   await settle();
-  assert.equal((await made).rate, 1000);
+  assert.equal((await made).rate, 8000);
   assert.deepEqual([maker.state, workers.map(({ isStopped }) => isStopped)], ['ready', [true, true, false]]);
 });
 

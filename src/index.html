@@ -587,6 +587,10 @@
           <div id="obsReady" class="live-form" hidden>
             <button id="obsAdd" class="primary" data-i18n="live.add">現在のシーンに追加</button>
             <div class="loops"><button id="obsReload" data-i18n="live.reload">再読み込み</button><button id="obsLeave" data-i18n="live.disconnect">切断</button></div>
+            <div id="obsVoice" class="live-voice" hidden>
+              <label class="live-check"><input id="obsSpeaks" type="checkbox" aria-describedby="obsVoiceAbout"> <span data-i18n="live.voice">声を OBS から流す</span></label>
+              <p id="obsVoiceAbout"></p>
+            </div>
           </div>
           <details id="obsWhere"><summary data-i18n="live.whereTitle">パスワードの確認方法</summary><p data-i18n="live.where">OBS の「ツール」→「WebSocket サーバー設定」で「WebSocketサーバーを有効にする」をオンにして、「接続情報を表示」を押すと確認できます。</p></details>
           <p id="liveAiko" class="live-note" data-i18n="live.aiko">Aiko の素材は、書面による許諾なしに配信で使用できません。配信では自分のキャラクターを読み込んでください。</p>

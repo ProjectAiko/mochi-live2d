@@ -17,7 +17,7 @@ export function createChibi(heard = {}) {
       heard.lines.push({ text, voice, speed });
       const symbols = ['<bos>', ...[...text].map(() => 'a'), '<eos>'],
         frames = durations({ sentence: text, symbols, frames: symbols.map(() => 10) });
-      return { audio: new Float32Array(frames.length * 100).fill(0.5), sampleRate: 1000 };
+      return { audio: new Float32Array(frames.length * 10 * 80).fill(0.5), sampleRate: 8000 };
     },
   };
   return {

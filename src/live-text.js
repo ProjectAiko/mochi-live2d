@@ -15,6 +15,13 @@ export const LIVE_TEXT = {
       'OBS の「ツール」→「WebSocket サーバー設定」で「WebSocketサーバーを有効にする」をオンにして、「接続情報を表示」を押すと確認できます。',
     'live.add': '現在のシーンに追加',
     'live.reload': '再読み込み',
+    'live.voice': '声を OBS から流す',
+    'live.voice.on': '「{name}」の声は OBS の音声ミキサーに入ります。自分には OBS の音声モニタリングで聞こえます。',
+    'live.voice.off': '声はこのパソコンから流れます。オンにすると OBS に直接入り、口の動きもより正確に合います。',
+    'live.voice.twice':
+      'OBS がこのパソコンの音も取り込んでいるので、声はもう視聴者に届いています。二重に聞こえないように、ブラウザから流します。',
+    'live.voice.system':
+      '「{name}」はシステムやブラウザの声なので、このパソコンからしか流れません。視聴者に届けるには、OBS でパソコンの音を取り込んでください。',
     'live.state.off': '未接続',
     'live.state.connecting': '接続中…',
     'live.state.asking': '許可待ち',
@@ -92,6 +99,16 @@ export const LIVE_TEXT = {
       'In OBS, open Tools → WebSocket Server Settings, turn on “Enable WebSocket server”, then press “Show Connect Info”.',
     'live.add': 'Add to current scene',
     'live.reload': 'Reload',
+    'live.voice': 'Play the voice through OBS',
+    'live.voice.on': '{name} goes into the audio mixer of OBS. You hear the voice through its audio monitoring.',
+    'live.voice.off':
+      'The voice plays on this computer. When you turn this on, it goes straight into OBS and fits the mouth more closely.',
+    'live.voice.twice':
+      'OBS also captures the sound of this computer, so viewers already hear the voice. ' +
+      'It stays in the browser, or they would hear it twice.',
+    'live.voice.system':
+      '{name} is a voice of your system or browser, and only plays on this computer. ' +
+      'For viewers to hear it, OBS has to capture the sound of the computer.',
     'live.state.off': 'Not connected',
     'live.state.connecting': 'Connecting…',
     'live.state.asking': 'Waiting for permission',
@@ -169,6 +186,11 @@ export const LIVE_TEXT = {
       '在 OBS 開啟「工具」→「WebSocket 伺服器設定」，勾選「啟用 WebSocket 伺服器」，再按「顯示連線資訊」。',
     'live.add': '加到目前場景',
     'live.reload': '重新載入',
+    'live.voice': '從 OBS 播放聲音',
+    'live.voice.on': '「{name}」的聲音會進 OBS 的音效混音器，你會從 OBS 的音訊監測聽到。',
+    'live.voice.off': '聲音從這台電腦播放。勾選後會直接進 OBS，嘴形也對得更準。',
+    'live.voice.twice': 'OBS 也在擷取這台電腦的聲音，觀眾已經聽得到。為了不重複，聲音維持從瀏覽器播放。',
+    'live.voice.system': '「{name}」是系統或瀏覽器的聲音，只能從這台電腦播放。要讓觀眾聽到，OBS 必須擷取電腦的聲音。',
     'live.state.off': '未連線',
     'live.state.connecting': '連線中…',
     'live.state.asking': '等待允許',
@@ -241,6 +263,11 @@ export const LIVE_TEXT = {
       '在 OBS 打开“工具”→“WebSocket 服务器设置”，勾选“开启 WebSocket 服务器”，再点“显示连接信息”。',
     'live.add': '添加到当前场景',
     'live.reload': '重新加载',
+    'live.voice': '从 OBS 播放声音',
+    'live.voice.on': '“{name}”的声音会进入 OBS 的混音器，你会通过 OBS 的音频监听听到。',
+    'live.voice.off': '声音从这台电脑播放。勾选后会直接进入 OBS，嘴形也对得更准。',
+    'live.voice.twice': 'OBS 也在采集这台电脑的声音，观众已经听得到。为了不重复，声音仍从浏览器播放。',
+    'live.voice.system': '“{name}”是系统或浏览器的声音，只能从这台电脑播放。要让观众听到，OBS 必须采集电脑的声音。',
     'live.state.off': '未连接',
     'live.state.connecting': '连接中…',
     'live.state.asking': '等待允许',

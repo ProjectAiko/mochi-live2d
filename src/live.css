@@ -133,6 +133,15 @@ html.is-output,
   cursor: pointer;
 }
 
+.live-voice {
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+}
+.live-voice .live-check {
+  justify-self: start;
+}
+
 #live details,
 #speech details {
   display: block;

@@ -3,17 +3,20 @@ import assert from 'node:assert/strict';
 import { createJapaneseVoice } from '../src/japanese-voice.js';
 import { createVoiceWorkers } from './fake-chibi.js';
 
-const usual = { id: 'chibi:mio', rate: 1, volume: 0.7 };
+const usual = { id: 'chibi:mio', rate: 1, volume: 0.7, opening: 1.1 };
 
 // A player that plays nothing. A test says how far it is.
 function createPlayer() {
   const plays = [],
     player = {
       plays,
-      async play(sound, { volume, onEnd }) {
+      async play(sound, { volume, opening, onEnd }) {
         await player.waiting;
         if (player.isMuted) throw new Error('not-allowed');
-        const playing = { sound, volume, end: onEnd, at: 0, isStopped: false, seconds: () => playing.at, stop: () => (playing.isStopped = true) };
+        const playing = {
+          sound, volume, opening, end: onEnd, at: 0, isStopped: false,
+          seconds: () => playing.at, stop: () => (playing.isStopped = true),
+        };
         plays.push(playing);
         return playing;
       },
@@ -48,7 +51,7 @@ test('A line is spoken with the chosen voice, speed, and volume, and the mouth f
   assert.deepEqual(line.mouth(), { open: 0, round: 0, mouthW: 0 });
   await settle();
   assert.deepEqual(heard.lines, [{ text: 'ああ', voice: 'yamato', speed: 1.3 }]);
-  assert.deepEqual([player.plays[0].volume, said], [0.7, ['onStart']]);
+  assert.deepEqual([player.plays[0].volume, player.plays[0].opening, said], [0.7, 1.1, ['onStart']]);
   player.plays[0].at = 0.2;
   assert.ok(line.mouth().open > 0.6);
   player.plays[0].at = 0.4;

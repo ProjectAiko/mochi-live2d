@@ -117,6 +117,7 @@ export async function openEditor(globals = {}) {
     },
     document,
     structuredClone,
+    btoa,
     Blob,
     devicePixelRatio: 1,
     Image,

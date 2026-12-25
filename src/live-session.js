@@ -8,6 +8,7 @@ import {
   readMessage,
   settingsDocument,
 } from './live-protocol.js';
+import { createLiveVoice } from './live-voice.js';
 import { createObsClient } from './obs-client.js';
 import { createObsOutput } from './obs-output.js';
 import { createOutputWindow } from './output-window.js';
@@ -36,7 +37,8 @@ export function createLiveSession({
   createClient = createObsClient,
 }) {
   const link = createLiveLink();
-  const state = { obs: { ...NOTHING, state: 'off' }, window: false };
+  // What becomes of the voice is told by `voice` of ./obs-output.js.
+  const state = { obs: { ...NOTHING, state: 'off' }, window: false, voice: null };
   const options = {};
   const stale = { character: true, settings: true };
   let characterId = BUILTIN_CHARACTER_ID,
@@ -54,6 +56,7 @@ export function createLiveSession({
   const client = createClient({ onState: changeObs, onEvent: (type, data) => events[type]?.(data) });
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
   const obs = createObsOutput({ request: client.request, page: window.location.href, isBlank, wait });
+  const voice = createLiveVoice({ obs, isThere: () => isTold, now: () => window.performance.now() });
   const popup = createOutputWindow({
     window,
     onChange(change) {
@@ -108,6 +111,7 @@ export function createLiveSession({
   function changeObs(next, error = null) {
     watching++;
     state.obs = { ...NOTHING, state: next, error };
+    state.voice = null;
     // A lost connection mostly means that OBS has been closed.
     needsRestart = false;
     if (next === 'ready') {
@@ -123,13 +127,17 @@ export function createLiveSession({
     onChange();
   }
 
+  // The character is on screen whether OBS answers this or not.
+  const findVoice = () => obs.voice().catch(() => null);
+
   // Follows the source that is on screen until it shows the character. Only then
   // is the page certain to be there, and it may have missed what was sent before.
   async function follow(isCurrent) {
     await opening;
     const names = await obs.find();
-    const showing = await obs.showing(names);
+    const [showing, sound] = await Promise.all([obs.showing(names), findVoice()]);
     if (!isCurrent()) return;
+    state.voice = sound;
     if (!names.length) return report('none');
     if (!showing.length) return report('elsewhere', { source: names[0] });
     const source = showing.includes(newest) ? newest : showing[0];
@@ -141,7 +149,10 @@ export function createLiveSession({
     const picture = await obs.picture(source, isCurrent, onBlank, needsRestart ? RESTART_CHECKS : undefined);
     if (!isCurrent()) return;
     needsRestart = false;
-    if (!isTold) link.add(obs, performer.state);
+    if (!isTold) {
+      link.add(obs, performer.state);
+      voice.restart();
+    }
     isTold = true;
     report('shown', { source, picture });
   }
@@ -168,6 +179,20 @@ export function createLiveSession({
       await follow(isCurrent);
     });
 
+  // Something else in OBS may have changed what viewers hear.
+  async function checkVoice() {
+    const sound = await findVoice();
+    if (state.obs.state !== 'ready') return;
+    state.voice = sound;
+    onChange();
+  }
+
+  function setVoice(isOn) {
+    // It takes OBS a moment, but nobody has to see the old choice again.
+    state.voice = isOn ? 'on' : 'off';
+    return load(() => obs.setVoice(isOn).finally(checkVoice));
+  }
+
   async function addToScene() {
     needsRestart ||= await obs.needsRestart();
     await obs.addToScene();
@@ -185,11 +210,16 @@ export function createLiveSession({
     },
     // The sources of another collection come without an event of their own.
     CurrentSceneCollectionChanged: () => load(),
-    InputCreated: watchOutput,
-    InputSettingsChanged: watchOutput,
-    InputRemoved: ({ inputName }) => {
-      if (inputName === state.obs.source) watch();
+    InputCreated(input) {
+      watchOutput(input);
+      checkVoice();
     },
+    InputSettingsChanged: watchOutput,
+    InputRemoved({ inputName }) {
+      if (inputName === state.obs.source) watch();
+      else checkVoice();
+    },
+    InputMuteStateChanged: checkVoice,
     // A source that shows up may have been closed by OBS until now.
     InputShowStateChanged: ({ inputName, videoShowing }) => {
       const isSearching = ['none', 'elsewhere', 'blank'].includes(state.obs.notice);
@@ -244,6 +274,9 @@ export function createLiveSession({
     disconnect: client.disconnect,
     addToScene: () => load(addToScene),
     reload: () => load(obs.reload),
+    /** Says lines in OBS as long as viewers hear them there. */
+    voice: { say: voice.say, hush: voice.hush },
+    setVoice,
     openWindow: popup.open,
     setOptions,
     perform,

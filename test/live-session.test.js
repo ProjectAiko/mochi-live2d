@@ -23,7 +23,7 @@ const settle = async () => {
 };
 
 // A session with a pretend OBS, a pretend window and a clock that is moved by hand.
-function open({ sources = {}, showing = Object.keys(sources), blank = [] } = {}) {
+function open({ sources = {}, showing = Object.keys(sources), blank = [], others = {} } = {}) {
   let listen,
     clock = 0,
     hooks;
@@ -31,6 +31,7 @@ function open({ sources = {}, showing = Object.keys(sources), blank = [] } = {})
   let id = 0;
   const window = {
     location: new URL(PAGE),
+    performance: { now: () => clock },
     addEventListener: (type, handler) => (listen = handler),
     open: () => popup,
     setTimeout: (fn, ms) => (timers.set(++id, { fn, at: clock + ms }), id),
@@ -58,9 +59,20 @@ function open({ sources = {}, showing = Object.keys(sources), blank = [] } = {})
   const received = [],
     requests = [];
   const answers = {
-    GetInputList: () => ({ inputs: Object.keys(sources).map((inputName) => ({ inputName })) }),
+    GetInputList: ({ inputKind } = {}) => ({
+      inputs: [...Object.keys(sources), ...(inputKind ? [] : Object.keys(others))].map((inputName) => ({
+        inputName, unversionedInputKind: others[inputName] ? 'wasapi_output_capture' : 'browser_source',
+      })),
+    }),
     GetInputSettings: ({ inputName }) => ({ inputSettings: { url: sources[inputName] } }),
-    GetSourceActive: ({ sourceName }) => ({ videoShowing: showing.includes(sourceName) }),
+    SetInputSettings: ({ inputName, inputSettings: { url } }) => {
+      if (url) sources[inputName] = url;
+    },
+    GetInputMute: ({ inputName }) => ({ inputMuted: others[inputName].isMuted }),
+    GetSourceActive: ({ sourceName }) => {
+      const isShowing = showing.includes(sourceName) || sourceName in others;
+      return { videoShowing: isShowing, videoActive: isShowing };
+    },
     GetSourceScreenshot: ({ sourceName }) => ({ imageData: PNG + (blank.includes(sourceName) ? 'blank' : sourceName) }),
     GetCurrentProgramScene: () => ({ sceneName: 'Main' }),
     GetVideoSettings: () => ({ baseWidth: 1920, baseHeight: 1080 }),
@@ -105,7 +117,7 @@ function open({ sources = {}, showing = Object.keys(sources), blank = [] } = {})
     return messages.filter((m) => m.type === 'part').map(assemble).filter(Boolean).map((text) => JSON.parse(text));
   };
   return {
-    session, client, performer, model, advance, received, requests, popup, sources, showing, blank, answers, documents,
+    session, client, performer, model, advance, received, requests, popup, sources, others, showing, blank, answers, documents,
     changes: () => changes,
     call: (fresh = true) => listen({ source: popup, origin: 'https://example.com', data: { type: 'mochi-output', fresh } }),
     of: (type) => received.filter((m) => m.type === type),
@@ -515,4 +527,96 @@ test('Low load only counts while something is on air', async () => {
   assert.equal(session.isLow, false);
   client.become('ready');
   assert.equal(session.isLow, true);
+});
+
+const made = { samples: new Float32Array(8000), rate: 8000, phones: [['a', 100]], frameMs: 10 };
+const how = { volume: 0.5, opening: 1 };
+
+test('The voice goes to OBS as soon as its page is there, and stays here without it', async () => {
+  const lab = open({ sources: { Mochi: PAGE + '?mochi-output&voice' }, blank: ['Mochi'] }),
+    say = () => lab.session.voice.say(made, how);
+  assert.equal(await say(), null, 'there is no connection');
+  assert.equal(lab.session.state.voice, null);
+  lab.client.become('ready');
+  await settle();
+  assert.equal(lab.session.state.voice, 'on');
+  assert.equal(await say(), null, 'the page is still loading');
+  lab.blank.length = 0;
+  await lab.advance(1500);
+  assert.deepEqual(await say(), { wait: 0.2 });
+  assert.deepEqual(await say(), { wait: 0 });
+  assert.equal(lab.of('voice').length, 2);
+  lab.session.voice.hush();
+  await settle();
+  assert.deepEqual(lab.received.at(-1), { type: 'hush' });
+
+  // A page that OBS opens anew has no sound yet, and is not there for a moment.
+  lab.session.reload();
+  await settle();
+  assert.equal(await say(), null);
+  await lab.advance(2000);
+  assert.deepEqual(await say(), { wait: 0.2 });
+  lab.client.become('retrying');
+  assert.equal(await say(), null);
+  assert.equal(lab.session.state.voice, null);
+});
+
+test('The voice of a source is turned on and off, and the state is that of OBS', async () => {
+  const lab = open({ sources: { Mochi: PAGE + '?mochi-output' } }),
+    state = () => lab.session.state.voice;
+  lab.client.become('ready');
+  await settle();
+  assert.equal(state(), 'off');
+  lab.received.length = 0;
+  lab.session.setVoice(true);
+  assert.equal(state(), 'on', 'nobody has to wait for OBS to see the choice');
+  await lab.advance(2000);
+  assert.deepEqual([state(), lab.sources.Mochi, lab.session.state.obs.notice], ['on', PAGE + '?mochi-output&voice', 'shown']);
+  assert.equal(lab.documents(lab.received).length, 1, 'the page was opened anew, so it gets everything again');
+  lab.session.setVoice(false);
+  await lab.advance(2000);
+  assert.deepEqual([state(), lab.sources.Mochi], ['off', PAGE + '?mochi-output']);
+  // What does not work is not shown as if it did.
+  lab.answers.SetInputSettings = new Error('SetInputSettings: no');
+  lab.session.setVoice(true);
+  await lab.advance(2000);
+  assert.deepEqual([state(), lab.session.state.obs.notice], ['off', 'failed']);
+});
+
+test('It follows what else OBS records', async () => {
+  const lab = open({ sources: { Mochi: PAGE + '?mochi-output&voice' }, others: { Desktop: { isMuted: false } } });
+  lab.client.become('ready');
+  await settle();
+  assert.equal(lab.session.state.voice, 'twice');
+  assert.equal(await lab.session.voice.say(made, how), null);
+  const pictures = () => lab.requests.filter(([type]) => type === 'GetSourceScreenshot').length,
+    before = pictures();
+  lab.answers.GetInputMute = () => ({ inputMuted: true });
+  lab.client.event('InputMuteStateChanged', { inputName: 'Desktop', inputMuted: true });
+  await settle();
+  assert.equal(lab.session.state.voice, 'on');
+  assert.deepEqual([lab.session.state.obs.notice, pictures()], ['shown', before], 'the picture is still the same');
+  // The settings of OBS add and remove such a source as well.
+  lab.answers.GetInputMute = () => ({ inputMuted: false });
+  lab.client.event('InputCreated', { inputName: 'Desktop', inputSettings: {} });
+  await settle();
+  assert.equal(lab.session.state.voice, 'twice');
+  delete lab.others.Desktop;
+  lab.client.event('InputRemoved', { inputName: 'Desktop' });
+  await settle();
+  assert.deepEqual([lab.session.state.voice, pictures()], ['on', before]);
+  // An answer that comes too late says nothing about a connection that is gone.
+  lab.client.event('InputMuteStateChanged', { inputName: 'Desktop', inputMuted: false });
+  lab.client.become('off');
+  await settle();
+  assert.equal(lab.session.state.voice, null);
+});
+
+test('The character is shown even if OBS does not tell what it records', async () => {
+  const lab = open({ sources: { Mochi: PAGE + '?mochi-output&voice' }, others: { Desktop: { isMuted: false } } });
+  lab.answers.GetInputMute = new Error('GetInputMute: no such source');
+  lab.client.become('ready');
+  await settle();
+  assert.deepEqual([lab.session.state.obs.notice, lab.session.state.voice], ['shown', null]);
+  assert.equal(await lab.session.voice.say(made, how), null);
 });

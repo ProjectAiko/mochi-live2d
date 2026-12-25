@@ -39,6 +39,7 @@ Latest release [v0.8.0](./README.md) · 2026-12-25
 - [x] Voice synthesis, with a mouth and a head that move along
 - [x] Emotion- and speech-driven expressions and gestures
 - [x] AI dialogue
+- [x] The voice of the character straight into OBS
 
 ## v1.0 General Character Creation
 

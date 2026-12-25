@@ -70,7 +70,7 @@ test('A line becomes a sound with all of its phones, and the sound is moved inst
   work.make({ id: 7, text: 'はい', ...ways });
   const { id, made, moved } = sent.at(-1);
   assert.deepEqual(heard.lines, [{ text: 'はい', ...ways }]);
-  assert.deepEqual([id, made.samples.length, made.rate, made.frameMs], [7, 400, 1000, 10]);
+  assert.deepEqual([id, made.samples.length, made.rate, made.frameMs], [7, 3200, 8000, 10]);
   assert.deepEqual(made.phones, [['<bos>', 10], ['a', 10], ['a', 10], ['<eos>', 10]]);
   assert.deepEqual(moved, [made.samples.buffer]);
 });

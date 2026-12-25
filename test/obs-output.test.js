@@ -10,18 +10,24 @@ const PNG = 'data:image/png;base64,';
 // A small OBS: scenes with items, browser sources and a canvas.
 function fakeObs({
   canvas = [1920, 1080], sources = {}, scenes = { Main: [] }, studio = false, pictures = [], platform = 'windows',
+  version = '30.2.3', others = {}, onAir = [],
 } = {}) {
   const calls = [];
   const handlers = {
-    GetVersion: () => ({ platform }),
+    GetVersion: () => ({ platform, obsVersion: version }),
     GetStudioModeEnabled: () => ({ studioModeEnabled: studio }),
     GetCurrentProgramScene: () => ({ currentProgramSceneName: Object.keys(scenes)[0] }),
     GetCurrentPreviewScene: () => ({ sceneName: Object.keys(scenes)[1] }),
     GetVideoSettings: () => ({ baseWidth: canvas[0], baseHeight: canvas[1] }),
     GetInputList: ({ inputKind }) => {
-      assert.equal(inputKind, 'browser_source');
-      return { inputs: Object.keys(sources).map((inputName) => ({ inputName })) };
+      assert.ok([undefined, 'browser_source'].includes(inputKind));
+      const kinds = Object.entries(inputKind ? {} : others).map(([inputName, { kind }]) => [inputName, kind]),
+        browsers = Object.keys(sources).map((inputName) => [inputName, 'browser_source']);
+      const inputs = [...browsers, ...kinds].map(([inputName, unversionedInputKind]) => ({ inputName, unversionedInputKind }));
+      return { inputs };
     },
+    GetInputMute: ({ inputName }) => ({ inputMuted: !!others[inputName].isMuted }),
+    GetSourceActive: ({ sourceName }) => ({ videoActive: onAir.includes(sourceName), videoShowing: true }),
     GetInputSettings: ({ inputName }) => ({ inputSettings: sources[inputName] }),
     SetInputSettings: ({ inputName, inputSettings }) => void Object.assign(sources[inputName], inputSettings),
     GetSceneItemId: ({ sceneName, sourceName }) => {
@@ -84,7 +90,8 @@ test('A new source stands in the middle of the lower edge of any canvas', async 
   ]) {
     const { output, sources, of } = fakeObs({ canvas });
     assert.equal(await output.addToScene(), 'Mochi Live2D');
-    assert.deepEqual(sources['Mochi Live2D'], { url: OURS, width, height, css: '' });
+    const { reroute_audio: _, ...picture } = sources['Mochi Live2D'];
+    assert.deepEqual(picture, { url: OURS + '&voice', width, height, css: '' });
     const [{ sceneItemTransform: place }] = of('SetSceneItemTransform');
     assert.deepEqual(place, {
       alignment: 8, positionX: canvas[0] / 2, positionY: canvas[1], scaleX: scale, scaleY: scale,
@@ -117,6 +124,63 @@ test('An existing source is used again instead of a second one', async () => {
   const same = fakeObs({ sources: { Mine: { url: OURS } }, scenes: { Main: ['Mine'] } });
   await same.output.addToScene();
   assert.equal(same.of('SetInputSettings').length, 0, 'the page is not loaded again for nothing');
+});
+
+test('A new source has a voice, which the streamer hears through OBS as well', async () => {
+  const lab = fakeObs();
+  assert.equal(await lab.output.voice(), null, 'there is nothing that could have one');
+  await lab.output.addToScene();
+  const inputName = 'Mochi Live2D';
+  assert.equal(lab.sources[inputName].reroute_audio, true);
+  assert.deepEqual(lab.of('SetInputAudioMonitorType'), [{ inputName, monitorType: 'OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT' }]);
+  assert.equal(await lab.output.voice(), 'on');
+  // Some builds of OBS cannot play anything to the streamer. Viewers still hear it.
+  const deaf = fakeObs();
+  deaf.onRequest = (type) => {
+    if (type === 'SetInputAudioMonitorType') throw new Error('not available');
+  };
+  assert.equal(await deaf.output.addToScene(), inputName);
+});
+
+test('A source without a voice stays silent until somebody wants it to speak', async () => {
+  const chat = { url: 'https://chat.example/' };
+  const old = { url: PAGE + 'old?mochi-output&view=face', width: 500 },
+    lab = fakeObs({ sources: { Old: old, Chat: { ...chat } }, scenes: { Main: ['Old'] } });
+  assert.equal(await lab.output.voice(), 'off');
+  await lab.output.addToScene();
+  assert.equal(lab.sources.Old.url, OURS + '&view=face');
+  assert.equal(lab.of('SetInputAudioMonitorType').length, 0);
+
+  await lab.output.setVoice(true);
+  assert.deepEqual(lab.sources, { Old: { url: OURS + '&view=face&voice', width: 500, reroute_audio: true }, Chat: chat });
+  assert.deepEqual(lab.of('SetInputAudioMonitorType').map(({ inputName }) => inputName), ['Old']);
+  assert.equal(await lab.output.voice(), 'on');
+  await lab.output.addToScene();
+  assert.equal(lab.sources.Old.url, OURS + '&view=face&voice', 'it keeps its voice');
+
+  // What the streamer has set in the mixer stays.
+  await lab.output.setVoice(false);
+  assert.deepEqual(lab.sources.Old, { url: OURS + '&view=face', width: 500, reroute_audio: true });
+  assert.equal(await lab.output.voice(), 'off');
+});
+
+test('A line is said in OBS only if viewers hear it there, and only once', async () => {
+  const sources = { Silent: { url: OURS }, Loud: { url: OURS + '&voice' } },
+    desktop = { kind: 'wasapi_output_capture' };
+  for (const [name, isHeard, voice, options] of [
+    ['on air', true, 'on', { onAir: ['Loud'] }],
+    ['in another scene', false, 'on', { onAir: ['Silent'] }],
+    ['next to what is recorded', false, 'twice', { onAir: ['Loud', 'Desktop'], others: { Desktop: desktop } }],
+    ['next to what is muted', true, 'on', { onAir: ['Loud', 'Desktop'], others: { Desktop: { ...desktop, isMuted: true } } }],
+    ['with that in another scene', true, 'on', { onAir: ['Loud'], others: { Desktop: desktop } }],
+    ['in an OBS that knows itself', true, 'on', { onAir: ['Loud', 'Desktop'], others: { Desktop: desktop }, version: '32.0.1' }],
+    ['next to a microphone', true, 'on', { onAir: ['Loud', 'Mic'], others: { Mic: { kind: 'wasapi_input_capture' } } }],
+    ['next to one program', true, 'on', { onAir: ['Loud', 'Game'], others: { Game: { kind: 'wasapi_process_output_capture' } } }],
+  ]) {
+    const { output } = fakeObs({ sources: structuredClone(sources), ...options });
+    assert.deepEqual([await output.isHeard(), await output.voice()], [isHeard, voice], name);
+  }
+  assert.equal(await fakeObs({ sources: { Silent: { url: OURS } }, onAir: ['Silent'] }).output.isHeard(), false);
 });
 
 test('A name that is taken gets a number, and studio mode edits the preview', async () => {

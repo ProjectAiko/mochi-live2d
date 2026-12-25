@@ -3,7 +3,9 @@ export function createSound({ state = 'running', latency = 0 } = {}) {
   const contexts = [];
   class AudioContext {
     constructor() {
-      Object.assign(this, { state, currentTime: 0, outputLatency: latency, destination: 'speakers', sources: [], resumed: 0, suspended: 0 });
+      Object.assign(this, {
+        state, currentTime: 0, outputLatency: latency, destination: 'speakers', sources: [], hums: [], resumed: 0, suspended: 0,
+      });
       contexts.push(this);
     }
     async resume() {
@@ -22,6 +24,11 @@ export function createSound({ state = 'running', latency = 0 } = {}) {
     createGain() {
       const gain = { gain: { value: 1 }, connect: (to) => (gain.to = to), disconnect: () => (gain.to = null) };
       return gain;
+    }
+    createConstantSource() {
+      const hum = { offset: { value: 1 }, connect: (to) => (hum.to = to), start: () => (hum.isOn = true) };
+      this.hums.push(hum);
+      return hum;
     }
     createBufferSource() {
       const source = {

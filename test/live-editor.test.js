@@ -1,81 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
-import { createAssembler } from '../src/live-protocol.js';
-import { createOutput } from '../src/output.js';
+import { createObs, createPage, picture } from './fake-obs.js';
 import { TextUrl, createWindow, listeners, openEditor } from './open-editor.js';
 import { until } from './until.js';
 
 const PAGE = 'https://example.com/mochi/';
-
-const picture = createCanvas(8, 8);
-picture.getContext('2d').fillRect(2, 2, 4, 4);
-
-// The part of OBS that the editor talks to.
-function createObs() {
-  const received = [],
-    sources = {};
-  const answers = {
-    GetInputList: () => ({ inputs: Object.keys(sources).map((inputName) => ({ inputName })) }),
-    GetInputSettings: ({ inputName }) => ({ inputSettings: { url: sources[inputName] } }),
-    GetSourceActive: () => ({ videoShowing: true }),
-    GetSourceScreenshot: () => ({ imageData: picture.toDataURL('image/png') }),
-    GetCurrentProgramScene: () => ({ sceneName: 'Main' }),
-    GetVideoSettings: () => ({ baseWidth: 1920, baseHeight: 1080 }),
-    CreateInput({ inputName, inputSettings }) {
-      sources[inputName] = inputSettings.url;
-      return { sceneItemId: 1 };
-    },
-    CallVendorRequest: ({ requestData }) => void received.push(requestData.event_data),
-  };
-  class WebSocket {
-    constructor(url) {
-      obs.url = url;
-      queueMicrotask(() => this.say(0, {}));
-    }
-    say(op, d) {
-      this.onmessage({ data: JSON.stringify({ op, d }) });
-    }
-    send(text) {
-      const { op, d } = JSON.parse(text);
-      queueMicrotask(() => {
-        if (op === 1) return this.say(2, {});
-        const responseData = answers[d.requestType]?.(d.requestData ?? {});
-        this.say(7, { requestId: d.requestId, requestStatus: { result: true }, responseData });
-      });
-    }
-    close() {}
-  }
-  const obs = {
-    WebSocket,
-    received,
-    sources,
-    of: (type) => received.filter((message) => message.type === type),
-    documents() {
-      const assemble = createAssembler();
-      return obs.of('part').map(assemble).filter(Boolean).map((text) => JSON.parse(text));
-    },
-  };
-  return obs;
-}
-
-// The page in OBS, which gets what the editor sends. It waits for a character
-// that never comes, so it moves without having to draw. Returns what viewers
-// would see at that moment.
-function createPage(received) {
-  const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
-  const textures = Object.fromEntries(doc.parts.map(({ id }) => [id, createCanvas(1, 1)]));
-  const page = createOutput({
-    doc, textures, makeCanvas: createCanvas, canvas: createCanvas(8, 8), awaitsEditor: true,
-  });
-  let read = 0;
-  return (now) => {
-    for (; read < received.length; read++) if (received[read].type !== 'part') page.receive(received[read], now);
-    page.frame(now);
-    return page.pose;
-  };
-}
 
 // The editor, connected to that OBS. Frames and ticks only come when a test
 // asks for them, and so does the time.
@@ -171,7 +101,7 @@ test('Connecting puts the character into OBS, and every frame moves it', async (
 
   e.obsAdd.onclick();
   await until(() => /表示されています/.test(e.obsMessage.textContent));
-  assert.deepEqual(obs.sources, { 'Mochi Live2D': PAGE + '?mochi-output' });
+  assert.deepEqual(obs.sources, { 'Mochi Live2D': PAGE + '?mochi-output&voice' });
   assert.equal(e.obsPicture.src, picture.toDataURL('image/png'));
 
   e.modeManual.onclick();

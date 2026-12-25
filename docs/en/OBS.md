@@ -30,6 +30,20 @@ You are done when you see the small picture and “The character is showing in O
 - **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a warp handle, or using the timeline in the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
 - **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.
 
+## Let viewers hear the character
+
+The voices of Mio and Yamato go straight into OBS, where they also fit the mouth best. Set their volume in the **Audio Mixer** of OBS. You hear them through its audio monitoring. Choose the device for that in **Settings → Audio**, at **Monitoring Device** under **Advanced**. Wear headphones, or your microphone may pick up the voice again.
+
+- **Sources from v0.8 or earlier.** Turn on **Play the voice through OBS** in the **Live** tab.
+- **The character is not in the scene on air.** The voice plays in the editor instead.
+- **Two Mochi sources in one scene.** Both of them speak. Mute one in the mixer.
+- **OBS 31 or earlier that also captures the sound of the computer.** Viewers hear the voice that way already, so it plays in the editor instead of coming twice. To have it go straight into OBS, update OBS to version 32 or later.
+
+The other voices belong to your system or browser and only play on this computer. For viewers to hear them, OBS has to capture the sound of the computer, and everything else it plays goes on air too.
+
+- **Windows and Linux.** This is usually set up already. If viewers hear nothing, open **Settings → Audio** and set **Desktop Audio** to the device that you listen with.
+- **macOS 13 or later.** Add a **macOS Audio Capture** source and set its **Method** to **Desktop Audio Capture**.
+
 ## Hotkeys
 
 OBS handles the hotkeys, so they work while you use other programs.
@@ -163,10 +177,12 @@ Set `OBS_ADDRESS` as well if OBS is not at `127.0.0.1:4455`.
 | On a Mac, the character does not appear after you add it | This is a fault in OBS. When OBS starts without any browser source, the first one added from the editor stays empty. Quit OBS and open it again. From then on OBS starts with this source in place, so it does not happen again |
 | The character is gone for good in OBS 30 or earlier on a Mac | This is a fault in OBS that can follow a change to the settings of the source. It is fixed in version 31. Update OBS, or delete the source and press **Add to current scene** |
 | The character in OBS only shows its idle motion and does not follow you | Keep the editor open and connected. The light on **Live** at the top right is green when it is |
+| Viewers hear the character, but you do not | Check that the **Monitoring Device** of OBS is the headphones that you wear. Then open **Advanced Audio Properties** and set **Audio Monitoring** of “Mochi Live2D” to **Monitor and Output**, which newer versions call **Monitoring Enabled** |
+| The voice echoes or comes twice | With speakers, your microphone picks up the voice again. Use headphones instead. If a scene has two Mochi sources, mute one of them |
 | OBS still shows the old version after an update | Press **Reload** in the **Live** tab |
 
 ## What is sent to OBS
 
-Once connected, the editor sends the character's artwork, settings and movement to the OBS address you entered. By default that is your own computer. Camera video is not sent. OBS keeps the last character in its own browser data, so that it can show it right after a restart.
+Once connected, the editor sends the character's artwork, settings and movement to the OBS address you entered, together with what Mio and Yamato say, as sound and as its pronunciation. By default this address is your own computer. Camera video is not sent. OBS keeps the last character in its own browser data, so that it can show it right after a restart.
 
 OBS passes what it receives on to all of its browser sources, so add only pages you trust.

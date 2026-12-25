@@ -13,6 +13,7 @@
 - AI と会話できるようになりました。画面の下の「セリフ」を「会話」に切り替えると、入力した文に AI が答え、キャラクターが声、表情、動作で話します。返事がすべて届くのを待たず、できた文から話し始めます。途中で止めることもできます。
 - 会話には Claude、OpenAI、Gemini のほか、自分のパソコンで動く AI（Ollama や LM Studio など）を使えます。Claude、OpenAI、Gemini には自分の API キーが必要で、料金はそのサービスから請求されます。キーは、保存を選ばないかぎりページを閉じると消え、バックアップにも OBS にも入りません。
 - キャラクターごとに性格と話し方を書けるようになりました。設定 JSON とバックアップにも入りますが、v0.8 以前で開いて保存し直すと失われます。会話そのものは保存しません。
+- Mio と Yamato の声が OBS に直接入るようになりました。音量は OBS の音声ミキサーで調整でき、口の動きとも正確に合います。「現在のシーンに追加」で追加したソースには、自動で設定します。v0.8 以前に追加したソースでは、「配信」タブで「声を OBS から流す」をオンにしてください。システムやブラウザの声はこのパソコンからしか流れないので、OBS でパソコンの音を取り込む必要があります。
 - 組み込んでいるほかのプログラムのライセンスを、ビルドしたページに入れました。
 
 ### English
@@ -24,6 +25,7 @@
 - You can now chat with an AI. Switch Say below the stage to Chat, and an AI answers what you type, while the character says it with a voice, faces and gestures. It starts with the first sentence instead of waiting for the whole answer, and you can stop it at any time.
 - The chat works with Claude, OpenAI and Gemini, and with an AI on your own computer, such as Ollama or LM Studio. The first three need your own API key, and they bill you for what you use. A key is gone once you close the page, unless you choose to keep it, and it never goes into a backup or to OBS.
 - You can describe the personality of each character. It is part of settings JSON files and backups, and is lost if you open and save them in v0.8 or earlier. Conversations are not saved.
+- The voices of Mio and Yamato go straight into OBS. You set their volume in its mixer, and they stay in time with the mouth. Add to current scene sets this up for you. For a source from v0.8 or earlier, turn on Play the voice through OBS in the Live tab. The voices of your system and browser only play on your computer, so OBS has to capture its sound.
 - The built page now includes the licenses of the other programs in it.
 
 ### 繁體中文
@@ -35,6 +37,7 @@
 - 可以和角色聊天了。把畫面下方的「說話」切到「聊天」，你打的字會由 AI 回答，再由角色用聲音、表情和動作說出來。不用等整段寫完，寫好一句就會先說一句，也可以隨時停止。
 - 聊天可以用 Claude、OpenAI、Gemini，也可以用自己電腦上的 AI，例如 Ollama 和 LM Studio。前三個需要你自己的金鑰，費用由那個服務收取。沒有選擇記住時，關掉頁面金鑰就會消失，也不會放進備份或傳給 OBS。
 - 每個角色都可以寫個性和說話方式，設定 JSON 和備份也會包含。用 v0.8 以前的版本打開再存檔，這一欄會消失。對話不會存檔。
+- Mio 和 Yamato 的聲音可以直接進到 OBS，音量在 OBS 的混音器調整，和嘴形也對得準。用「加到目前場景」加入的來源會自動設好；v0.8 以前加入的，請在「直播」分頁勾選「從 OBS 播放聲音」。系統和瀏覽器的聲音只能從這台電腦播放，要在 OBS 另外擷取。
 - 建置出來的網頁附上內含的其他程式的授權。
 
 ### 简体中文
@@ -46,6 +49,7 @@
 - 可以和角色聊天了。把画面下方的“说话”切到“聊天”，你输入的文字会由 AI 回答，再由角色用声音、表情和动作说出来。不用等整段写完，写好一句就会先说一句，也可以随时停止。
 - 聊天可以用 Claude、OpenAI、Gemini，也可以用自己电脑上的 AI，例如 Ollama 和 LM Studio。前三个需要你自己的密钥，费用由那个服务收取。没有选择记住时，关闭页面密钥就会消失，也不会放进备份或发送给 OBS。
 - 每个角色都可以写性格和说话方式，设置 JSON 和备份也会包含。用 v0.8 以前的版本打开再保存，这一栏会消失。对话不会保存。
+- Mio 和 Yamato 的声音可以直接进到 OBS，音量在 OBS 的混音器调整，和嘴形也对得准。用“添加到当前场景”添加的来源会自动设好；v0.8 以前添加的，请在“直播”标签页勾选“从 OBS 播放声音”。系统和浏览器的声音只能从这台电脑播放，要在 OBS 另外采集。
 - 构建出来的网页附上内含的其他程序的许可。
 
 ## [0.8.0] - 2026-12-25

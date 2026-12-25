@@ -43,6 +43,11 @@ export function createSpeaker({ say, read = readWords, onChange, onFail }) {
     onChange();
   }
 
+  function add(lines) {
+    waiting = [...waiting, ...lines];
+    if (!current && waiting.length) next();
+  }
+
   function next() {
     const [script = null, ...others] = waiting,
       isSilent = !script?.spoken,
@@ -73,6 +78,10 @@ export function createSpeaker({ say, read = readWords, onChange, onFail }) {
       if (!current) return 'quiet';
       return current.isHeard ? 'speaking' : 'preparing';
     },
+    /** How many lines wait for the one that is said. */
+    get waiting() {
+      return waiting.length;
+    },
     /** What the voice reads. */
     get text() {
       return current?.script.spoken ?? '';
@@ -95,10 +104,11 @@ export function createSpeaker({ say, read = readWords, onChange, onFail }) {
      */
     say(text, pace = 1, cut = read) {
       const lines = cut(text.slice(0, LONGEST_TEXT), pace);
-      waiting = [...waiting, ...lines];
-      if (!current && waiting.length) next();
+      add(lines);
       return lines.length > 0;
     },
+    /** Says lines that are cut already, after those that wait. */
+    add,
     stop,
     /** @param {number} dt the seconds that have passed */
     step(dt) {

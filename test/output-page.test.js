@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createCanvas, Image } from '@napi-rs/canvas';
+import { splitDocument } from '../src/live-protocol.js';
+import { packVoice } from '../src/voice-document.js';
+import { createSound } from './fake-sound.js';
 
 const html = readFileSync('dist/index.html', 'utf8');
 const PAGE = 'https://example.com/mochi/';
@@ -19,7 +22,8 @@ function bootClasses(search) {
 // Runs the shipped bundle as an output page, in OBS or in a window of the editor.
 async function openOutput({ search = '?mochi-output', opener, obsstudio, href = PAGE } = {}) {
   const events = {},
-    warnings = [];
+    warnings = [],
+    { AudioContext, contexts } = createSound();
   const canvas = createCanvas(1, 1);
   const body = { style: {} };
   const elements = {
@@ -54,11 +58,15 @@ async function openOutput({ search = '?mochi-output', opener, obsstudio, href = 
     URLSearchParams,
     performance,
     structuredClone,
+    atob,
+    AudioContext,
+    setTimeout: () => 0,
+    clearTimeout() {},
   };
   globals.window = globals;
   runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1], globals);
   await started;
-  return { canvas, body, events, warnings, globals, tick: (now) => tick(now) };
+  return { canvas, body, events, warnings, globals, contexts, tick: (now) => tick(now) };
 }
 
 test('Only an address that asks for it opens the output page', () => {
@@ -85,6 +93,20 @@ test('The output page draws only the character and obeys events from OBS', async
   assert.deepEqual([canvas.width, canvas.height], [200, 160]);
   assert.equal(body.style.background, '#00ff00');
   assert.equal(events.message, undefined, 'nothing listens to other pages without an opener');
+});
+
+test('Only a page whose address asks for it says something aloud', async () => {
+  const made = { samples: new Float32Array(800).fill(0.5), rate: 8000, phones: [['a', 10]], frameMs: 10 },
+    line = splitDocument(packVoice(made, { volume: 0.5, opening: 1, wait: 0 }), undefined, 'voice');
+  // OBS gives every message to all of its pages.
+  const pages = await Promise.all(['?mochi-output&voice', '?mochi-output'].map((search) => openOutput({ search })));
+  for (const { events } of pages) for (const detail of line) events.mochi({ detail });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(pages.map(({ contexts }) => contexts.length), [1, 0]);
+  const [{ contexts: [{ sources }], events }] = pages;
+  assert.deepEqual([sources.length, sources[0].buffer.length], [1, 800]);
+  events.mochi({ detail: { type: 'hush' } });
+  assert.equal(sources[0].isStopped, true);
 });
 
 test('An output window asks its editor for the character until poses arrive', async () => {

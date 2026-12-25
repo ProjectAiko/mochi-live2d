@@ -1585,6 +1585,8 @@ async function main() {
     const now = performance.now();
     if (now - framedAt > FRAMES_MISSING) advance(now);
   });
+  let sayRow = null,
+    speech = null;
   const live =
     typeof window !== 'undefined' && window.location
       ? createLivePanel({
@@ -1603,6 +1605,7 @@ async function main() {
             calibrate,
             download,
             onExpression: showFace,
+            voice: () => speech.voice,
             setActive: (isActive) => ticker.run(isActive ? COVERED_GAP : 0),
           },
         })
@@ -1614,14 +1617,17 @@ async function main() {
     [...$('tabs').children].find(({ dataset }) => dataset.tab === name).onclick();
   }
   if ($('liveBtn')) $('liveBtn').onclick = () => openTab('live');
-  let sayRow = null;
   const browser = typeof window === 'undefined' ? globalThis : window,
     syncSayRow = () => sayRow?.sync();
-  const speech = createSpeechPanel({
+  speech = createSpeechPanel({
     $, tr, storage, browser,
     slider: range,
+    stage: live?.voice ?? null,
     editor: { lang: resolveLang, faces: ownFaces },
-    onChange: syncSayRow,
+    onChange() {
+      syncSayRow();
+      live?.syncVoice();
+    },
   });
   const chat = createChatPanel({
     $, tr, storage, browser, speech,

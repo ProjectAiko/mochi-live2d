@@ -41,13 +41,15 @@ function nameOfLanguage(lang, page) {
  *   slider: (place: string, label: string, min: number, max: number, step: number, onChange: (to: number) => void) => Function,
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   browser: typeof globalThis,
+ *   stage: import('./stage-player.js').Stage | null,
  *   editor: { lang: () => string, faces: () => { id: string, name: string, values: object }[] },
  *   onChange: () => void,
- * }} page `editor` is what this needs from the rest of the page, and `onChange` tells that the line below the stage has changed
+ * }} page `stage` is where viewers hear the voice, `editor` is what this needs from the rest of the page, and `onChange` tells
+ *   that the voice or the line below the stage has changed
  */
-export function createSpeechPanel({ $, tr, slider, storage, browser, editor, onChange }) {
+export function createSpeechPanel({ $, tr, slider, storage, browser, stage, editor, onChange }) {
   const settings = createSpeechSettings(storage),
-    voices = createVoices({ onChange: sync }, { program: () => $('voiceProgram').textContent, browser }),
+    voices = createVoices({ onChange: sync }, { program: () => $('voiceProgram').textContent, stage, browser }),
     readTag = createTagReader(editor.faces),
     acting = createActing({ own: editor.faces }),
     sway = createSway(),
@@ -81,9 +83,9 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor, onC
   function sayLine(text, events) {
     let line = null;
     begin = () => {
-      const { rate, pitch, volume } = settings.now;
+      const { rate, pitch, volume, opening } = settings.now;
       begin = null;
-      line = voices.say(text, { id: voiceNow().id, rate, pitch, volume }, events);
+      line = voices.say(text, { id: voiceNow().id, rate, pitch, volume, opening }, events);
     };
     if (isFound()) begin();
     return {
@@ -192,6 +194,11 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, editor, onC
     /** The language of the voice. As long as the browser is still looking for it, that is most likely the one of the page. */
     get lang() {
       return isFound() ? voiceNow().lang : editor.lang();
+    },
+    /** The voice that speaks. Only one that the page makes itself can be heard somewhere else. */
+    get voice() {
+      const { name, isMade } = voiceNow();
+      return { name: shortName(name), isMade: !!isMade };
     },
     /** The name of the voice, or how far its download is. */
     get label() {

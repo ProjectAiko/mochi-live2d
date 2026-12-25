@@ -11,9 +11,11 @@ import {
   createAssembler,
   documentId,
   readMessage,
+  speaks,
 } from './live-protocol.js';
 import { Dynamics, neutral, readSettings } from './motion.js';
 import { createOutputStore } from './output-store.js';
+import { createOutputVoice } from './output-voice.js';
 import { Performer } from './performer.js';
 import { createRenderer } from './render.js';
 import { BUILTIN_CHARACTER_ID } from './storage.js';
@@ -46,7 +48,7 @@ function readSavedOptions(text) {
 
 // Draws the character for OBS or a separate window. It has its own springs and
 // its own idle motion, so it never freezes when the editor is busy or closed.
-export function createOutput({ doc, textures, makeCanvas, canvas, store, view, awaitsEditor = false }) {
+export function createOutput({ doc, textures, makeCanvas, canvas, store, view, voice, awaitsEditor = false }) {
   const context = canvas.getContext('2d');
   const buildAssets = createAssetBuilder(doc.parts, textures, makeCanvas);
   const performer = new Performer({ own: () => settings.expressions });
@@ -199,6 +201,8 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
       const text = assemble(message);
       return text === null ? undefined : adopt(text);
     },
+    voice: (part) => voice?.receive(part),
+    hush: () => voice?.stop(),
     options: ({ type, ...next }) => change(next),
     view: ({ name }) => change({ view: name }),
     expression({ name, ...how }, now) {
@@ -278,7 +282,8 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, a
     last = now;
     const dt = Math.min(elapsed, LONGEST_STEP);
     catchUp(now);
-    pose = performer.step(dt, basePose(now, dt));
+    const base = basePose(now, dt);
+    pose = performer.step(dt, voice?.cover(dt, base) ?? base);
     const motion = options.physics
       ? dynamics.step(pose, settings.groups, elapsed, true, settings.wind)
       : still;
@@ -337,8 +342,9 @@ export function startOutput({ doc, textures, makeCanvas, canvas }) {
   // Only OBS needs a memory. A window is always told by its editor.
   const store = window.obsstudio ? createOutputStore() : null;
   const view = new URLSearchParams(location.search).get('view');
+  const voice = speaks(location.href) ? createOutputVoice(window) : null;
   const awaitsEditor = !!window.opener;
-  const output = createOutput({ doc, textures, makeCanvas, canvas, store, view, awaitsEditor });
+  const output = createOutput({ doc, textures, makeCanvas, canvas, store, view, voice, awaitsEditor });
   window.addEventListener(LIVE_EVENT, ({ detail }) => output.receive(detail));
   callOpener(output);
   let background = '';

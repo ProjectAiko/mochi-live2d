@@ -69,6 +69,14 @@ const seconds = (raw, fallback) =>
 const isName = (raw) =>
   typeof raw === 'string' && raw.length > 0 && raw.length <= LONGEST_NAME && !/\p{Cc}/u.test(raw);
 
+function readPart({ id, index, count, data }) {
+  const valid =
+    typeof id === 'string' && typeof data === 'string' &&
+    Number.isInteger(count) && count > 0 && count <= MOST_PARTS &&
+    Number.isInteger(index) && index >= 0 && index < count;
+  return valid ? { id, index, count, data } : null;
+}
+
 const readers = {
   expression: ({ name, toggle, seconds: time }) =>
     isName(name) ? { name, toggle: toggle === true, seconds: seconds(time, undefined) } : null,
@@ -95,13 +103,10 @@ const readers = {
     if (Object.hasOwn(BACKGROUNDS, background)) options.background = background;
     return options;
   },
-  part({ id, index, count, data }) {
-    const valid =
-      typeof id === 'string' && typeof data === 'string' &&
-      Number.isInteger(count) && count > 0 && count <= MOST_PARTS &&
-      Number.isInteger(index) && index >= 0 && index < count;
-    return valid ? { id, index, count, data } : null;
-  },
+  part: readPart,
+  // What the character says, in parts as well, and the end of it.
+  voice: readPart,
+  hush: () => ({}),
 };
 
 // Returns a clean copy of a message, or null for anything that is not one.
@@ -144,7 +149,7 @@ export const settingsDocument = (character, settings) =>
 
 const isLeadSurrogate = (code) => code >= 0xd800 && code < 0xdc00;
 
-export function splitDocument(text, size = PART_SIZE) {
+export function splitDocument(text, size = PART_SIZE, type = 'part') {
   const id = documentId(text),
     chunks = [];
   for (let at = 0; at < text.length; ) {
@@ -154,7 +159,7 @@ export function splitDocument(text, size = PART_SIZE) {
     chunks.push(text.slice(at, end));
     at = end;
   }
-  return chunks.map((data, index) => ({ type: 'part', id, index, count: chunks.length, data }));
+  return chunks.map((data, index) => ({ type, id, index, count: chunks.length, data }));
 }
 
 // Collects parts and returns the text with the last one, otherwise null.
@@ -188,19 +193,24 @@ export function createAssembler({ limit = LARGEST_DOCUMENT } = {}) {
 // The mark of the output page. Other pages in OBS must never be taken for one,
 // because their address may be replaced.
 export const OUTPUT_MARK = 'mochi-output';
+// OBS gives every message to all of its pages. Only those with this mark say something aloud.
+const VOICE_MARK = 'voice';
 
-export function outputUrl(page, view) {
+export function outputUrl(page, view, hasVoice = false) {
   const url = new URL(page);
   url.hash = '';
   // Written by hand, because URLSearchParams would add an equals sign.
-  url.search = '?' + OUTPUT_MARK + (view ? '&view=' + view : '');
+  url.search = '?' + OUTPUT_MARK + (VIEWS.includes(view) ? '&view=' + view : '') + (hasVoice ? '&' + VOICE_MARK : '');
   return url.href;
 }
 
-export function isOutputUrl(url) {
+function hasMark(url, mark) {
   try {
-    return new URL(url).searchParams.has(OUTPUT_MARK);
+    return new URL(url).searchParams.has(mark);
   } catch {
     return false;
   }
 }
+
+export const isOutputUrl = (url) => hasMark(url, OUTPUT_MARK);
+export const speaks = (url) => hasMark(url, VOICE_MARK);

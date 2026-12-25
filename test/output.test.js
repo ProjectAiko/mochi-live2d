@@ -85,6 +85,32 @@ test('Follows the editor, and moves by itself again when the editor goes quiet',
   assert.ok(Math.abs(output.pose.yaw) < 6 && output.pose.bodyX === 0);
 });
 
+test('A page with a voice moves the mouth along, below the faces, and another one ignores what it gets', () => {
+  const heard = [];
+  const voice = {
+    receive: ({ data }) => heard.push(data),
+    stop: () => heard.push('stop'),
+    cover: (dt, pose) => ({ ...pose, open: 0.7, round: dt }),
+  };
+  const part = { type: 'voice', id: 'a', index: 0, count: 1, data: 'hello' };
+  const speaking = open({ size: 40, voice }),
+    silent = open({ size: 40 });
+  for (const { output, run } of [speaking, silent]) {
+    output.receive(part);
+    output.receive({ type: 'hush' });
+    run(0.6, { live: { yaw: 10, open: 0.2 } });
+  }
+  assert.deepEqual(heard, ['hello', 'stop']);
+  const { open: mouth, round, yaw } = speaking.output.pose;
+  assert.ok(mouth === 0.7 && Math.abs(yaw - 10) < 0.1);
+  assert.ok(Math.abs(round - 0.05) < 1e-9, 'it knows how much time has passed');
+  assert.ok(Math.abs(silent.output.pose.open - 0.2) < 0.01);
+  // A face that somebody has chosen covers the voice, as it does in the editor.
+  speaking.output.receive({ type: 'expression', name: 'surprised' });
+  speaking.run(0.6);
+  assert.notEqual(speaking.output.pose.open, 0.7);
+});
+
 test('Obeys expressions, actions and views sent by any program', () => {
   const { output, run, pixel } = open();
   run(0.1);
