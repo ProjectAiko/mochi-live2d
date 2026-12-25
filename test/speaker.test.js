@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSpeaker } from '../src/speaker.js';
 import { neutral } from '../src/motion.js';
+import { measure } from './measure.js';
 
 const WIDE = { open: 0.8, round: 0, mouthW: 0.3 };
 const FRAME = 1 / 60;
@@ -127,9 +128,7 @@ test('A text of many sentences is said to its end, and so is the next one', () =
 
 test('A very long text does not keep the page busy', () => {
   const { speaker } = openSpeaker();
-  const begin = performance.now();
-  speaker.say('好。'.repeat(1e6));
-  assert.ok(performance.now() - begin < 500);
+  assert.ok(measure(() => speaker.say('好。'.repeat(1e6))).ms < 500);
 });
 
 test('A slow voice gets shorter lines', () => {

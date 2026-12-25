@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EXPRESSIONS } from '../src/expressions.js';
 import { FEELINGS } from '../src/mood-cues.js';
 import { moodOf } from '../src/moods.js';
+import { measure } from './measure.js';
 
 const faceOf = (text, lang) => moodOf(text, lang).face,
   actOf = (text, lang) => moodOf(text, lang).act;
@@ -197,8 +198,7 @@ test('A very long line does not hold up the page', () => {
     'うれし'.repeat(4000), '不'.repeat(1e4), 'a '.repeat(5000), 'ha'.repeat(5000), '「'.repeat(1e4), '哇'.repeat(1e4),
     'very '.repeat(2000) + 'sad',
   ]) {
-    const begin = performance.now();
-    moodOf(text, 'ja');
-    assert.ok(performance.now() - begin < 250, `${text.slice(0, 6)} took ${performance.now() - begin}`);
+    const { ms } = measure(() => moodOf(text, 'ja'));
+    assert.ok(ms < 250, `${text.slice(0, 6)} took ${ms}`);
   }
 });

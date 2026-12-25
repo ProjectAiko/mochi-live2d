@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { linesOf, withoutTags } from '../src/speech-lines.js';
+import { measure } from './measure.js';
 
 const spoken = (text) => linesOf(text).map((line) => line.spoken);
 
@@ -91,15 +92,14 @@ test('Letters take less time than syllables, and a slow voice says less in one l
 });
 
 test('A very long text does not hold up the page', () => {
-  const begin = performance.now();
-  assert.equal(linesOf('好。'.repeat(50000)).length, 50000);
-  assert.ok(performance.now() - begin < 1500, String(performance.now() - begin));
+  const { result, ms: usual } = measure(() => linesOf('好。'.repeat(50000)));
+  assert.equal(result.length, 50000);
+  assert.ok(usual < 1500, String(usual));
   // Neither does one of signs that end a line for some programs only.
   const lines = '\u2028'.repeat(9999);
   for (const odd of ['a' + lines, '\u2028# '.repeat(3333) + 'a', 'a' + ' '.repeat(9999) + 'b', '#'.repeat(9999)]) {
-    const start = performance.now();
-    linesOf(odd);
-    assert.ok(performance.now() - start < 60, `${JSON.stringify(odd.slice(0, 6))} took ${performance.now() - start}`);
+    const { ms } = measure(() => linesOf(odd));
+    assert.ok(ms < 60, `${JSON.stringify(odd.slice(0, 6))} took ${ms}`);
   }
 });
 

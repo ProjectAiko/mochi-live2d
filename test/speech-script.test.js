@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createScript, scriptOf } from '../src/speech-script.js';
 import { createTagReader } from '../src/speech-tags.js';
+import { measure } from './measure.js';
 
 const readTag = createTagReader();
 const acted = (text, how) =>
@@ -60,9 +61,9 @@ test('The language of the voice decides how characters are read that two languag
 });
 
 test('A long text is ready at once', () => {
-  const begin = performance.now();
-  assert.equal(scriptOf('今天真的好開心，謝謝大家！'.repeat(770), { voice: 'zh-TW', readTag }).length, 770);
-  assert.ok(performance.now() - begin < 400, `${performance.now() - begin} ms`);
+  const { result, ms } = measure(() => scriptOf('今天真的好開心，謝謝大家！'.repeat(770), { voice: 'zh-TW', readTag }));
+  assert.equal(result.length, 770);
+  assert.ok(ms < 400, `${ms} ms`);
 });
 
 test('A text can come in pieces, and a face stays until another one comes', () => {

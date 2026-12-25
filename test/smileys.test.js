@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feelingsOf, withoutSmileys } from '../src/smileys.js';
+import { measure } from './measure.js';
 
 const FEELINGS = {
   happy: ['😊', '🎉', '❤️', '(^_^)', '（＾▽＾）', 'ヽ(^o^)ﾉ', '(≧▽≦)', '(*´∀`*)', '(・∀・)', ':D', '^^', '<3'],
@@ -111,9 +112,7 @@ test('A long text of odd signs does not hold up the page', () => {
     '('.repeat(1e4), 'w'.repeat(1e4), '^_'.repeat(5e3), ':'.repeat(1e4), '(^'.repeat(5e3), 'Q'.repeat(1e4), 'w'.repeat(1e4) + 'a',
     'z'.repeat(1e4) + 'a', '2' + '3'.repeat(1e4) + 'a', 'QQ' + ' '.repeat(1e4) + '群', '我的 QQ'.repeat(2e3), '笑233 '.repeat(2e3),
   ]) {
-    const begin = performance.now();
-    feelingsOf(text);
-    withoutSmileys(text);
-    assert.ok(performance.now() - begin < 200, `${text.slice(0, 6)} took ${performance.now() - begin}`);
+    const { ms } = measure(() => [feelingsOf(text), withoutSmileys(text)]);
+    assert.ok(ms < 200, `${text.slice(0, 6)} took ${ms}`);
   }
 });
