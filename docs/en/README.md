@@ -117,7 +117,7 @@ Aiko's back hair already has an 8 px correction to the left in its base position
 - **Idle.** Left alone, the character breathes, blinks and sways a little. The menu next to the modes makes it calm, lively, curious or sleepy, or plays the motion from your timeline. Each character remembers its own choice.
 - **Demo, Mouse and Manual.** Play the 24-second demo, have the character follow your cursor, or pose it with the sliders and XY pad.
 - **Camera.** Face forward with your eyes open and mouth closed, and the character starts to follow you. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load. Before you use it for the first time, [let the camera remember your face](#let-the-camera-remember-your-face).
-- **Microphone.** Turn it on from the camera panel and the mouth follows your voice.
+- **Microphone.** Choose **Cam**, then press 🎙️ on the camera panel. The editor hears which vowel you say, A, I, U, E or O, and gives the mouth its shape. While you are silent, the mouth follows the camera. This has been tested with voices in Japanese, Mandarin and English. It works best in a quiet room, and music may move the mouth as well. The line on the button shows how loud the sound is.
 
 ### Let the camera remember your face
 
@@ -277,7 +277,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Imported artwork and edits | Stay in your browser's IndexedDB and localStorage |
 | Camera video | Analyzed in your browser. The editor does not upload it |
 | Camera calibration | Proportions of your face, as numbers. They stay in localStorage and are not part of character files, settings JSON or backups |
-| Microphone audio | Volume and frequency are analyzed in your browser. The editor does not upload it |
+| Microphone audio | Your browser listens for vowels. The editor neither records nor uploads it |
 | What the character says | Turned into sound on your computer and not kept. It only goes to the company that provides a voice, usually the maker of your browser, if you choose one marked **(online)** |
 | Conversations with an AI | What you type, the recent conversation, the name and personality of the character, and the names of the faces that you made go straight to the AI service you choose. The conversation is not saved. If you choose an online voice, the answers also go to the company that provides it. With an AI on your own computer nothing leaves it, except with the cloud models of Ollama |
 | API keys for AI services | Only sent to that service. They are kept in localStorage, without encryption, only if you turn that on. They are not part of character files, settings JSON or backups, and do not go to OBS |

@@ -16,6 +16,10 @@ The built page (`dist/index.html`) contains ag-psd and base64-js (MIT), pako (MI
 
 The speech models chibi-yomi and chibi-tts (Apache License 2.0) are not part of this repository or of the built page. Browsers download them from Hugging Face when somebody uses these voices for the first time.
 
+## Recordings That Taught the Microphone
+
+The numbers in `src/vowel-memory.js` belong to a small network that has learned to tell vowels apart from recordings of many people: Common Voice (CC0), VocalSet, French vowels, and the Saarbruecken Voice Database (all CC BY 4.0). None of these recordings is part of this repository or of the built page. [`tools/notices/recordings.txt`](./tools/notices/recordings.txt) names their authors and says what was done with them, and goes into that page as well.
+
 ## Character Artwork & Media Assets — All Rights Reserved
 
 Copyright (c) 2026 ProjectAiko. All Rights Reserved.

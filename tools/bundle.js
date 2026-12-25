@@ -35,10 +35,13 @@ async function licenseOf(folder) {
   return [`${name} ${version} — ${license}`, ...texts.map((text) => text.trim())].join('\n\n');
 }
 
-/** The licenses of packages. Their authors want them to go wherever their programs do. */
+/**
+ * The licenses of packages, whose authors want them to go wherever their programs do, and the recordings that others have made
+ * for the microphone to learn from.
+ */
 export async function licensesOf(packages) {
-  const texts = await Promise.all(packages.map(licenseOf));
-  return `This page contains the following programs.\n\n${texts.join(`\n\n${'-'.repeat(79)}\n\n`)}\n`;
+  const texts = await Promise.all([...packages.map(licenseOf), readFile(NOTICES + 'recordings.txt', 'utf8')]);
+  return `This page contains the following programs.\n\n${texts.map((text) => text.trim()).join(`\n\n${'-'.repeat(79)}\n\n`)}\n`;
 }
 
 /** Makes sure that a text can stand in a <script> of a page. */

@@ -1,0 +1,19 @@
+The part of this page that hears vowels in the sound of a microphone is a small network. It has learned from the
+following recordings. For that they were cut, split into bands of tones, changed in tone and loudness, and mixed
+with noise. None of the recordings is part of this page.
+
+Common Voice 22, by Mozilla and the people who gave it their voices
+https://commonvoice.mozilla.org/
+CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+VocalSet: A Singing Voice Dataset, by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo
+https://doi.org/10.5281/zenodo.1193957
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+French vowels, by Guillem Bonafos, Jean-Marc Freyermuth, Pierre Pudlo, Samuel Tronçon and Arnaud Rey
+https://doi.org/10.5281/zenodo.7961904
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Saarbruecken Voice Database, by Manfred Pützer and William J. Barry
+https://doi.org/10.5281/zenodo.16874898
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/

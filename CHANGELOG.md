@@ -14,6 +14,8 @@
 - 会話には Claude、OpenAI、Gemini のほか、自分のパソコンで動く AI（Ollama や LM Studio など）を使えます。Claude、OpenAI、Gemini には自分の API キーが必要で、料金はそのサービスから請求されます。キーは、保存を選ばないかぎりページを閉じると消え、バックアップにも OBS にも入りません。
 - キャラクターごとに性格と話し方を書けるようになりました。設定 JSON とバックアップにも入りますが、v0.8 以前で開いて保存し直すと失われます。会話そのものは保存しません。
 - Mio と Yamato の声が OBS に直接入るようになりました。音量は OBS の音声ミキサーで調整でき、口の動きとも正確に合います。「現在のシーンに追加」で追加したソースには、自動で設定します。v0.8 以前に追加したソースでは、「配信」タブで「声を OBS から流す」をオンにしてください。システムやブラウザの声はこのパソコンからしか流れないので、OBS でパソコンの音を取り込む必要があります。
+- マイクの声から「あいうえお」を聞き分けて、口の形を変えるようになりました。これまでは音量と音の高低から推測していました。大きなファンの音やキーボードの音では、口がほとんど動かなくなりました。話している間は声に、黙っている間はカメラの映像に口を合わせます。
+- マイクが外れたときや起動しなかったときは、画面に表示します。マイクボタンの下の線は、口の開き方ではなく、音の大きさを表すようになりました。
 - 組み込んでいるほかのプログラムのライセンスを、ビルドしたページに入れました。
 
 ### English
@@ -26,6 +28,8 @@
 - The chat works with Claude, OpenAI and Gemini, and with an AI on your own computer, such as Ollama or LM Studio. The first three need your own API key, and they bill you for what you use. A key is gone once you close the page, unless you choose to keep it, and it never goes into a backup or to OBS.
 - You can describe the personality of each character. It is part of settings JSON files and backups, and is lost if you open and save them in v0.8 or earlier. Conversations are not saved.
 - The voices of Mio and Yamato go straight into OBS. You set their volume in its mixer, and they stay in time with the mouth. Add to current scene sets this up for you. For a source from v0.8 or earlier, turn on Play the voice through OBS in the Live tab. The voices of your system and browser only play on your computer, so OBS has to capture its sound.
+- The microphone now hears which vowel you say, A, I, U, E or O, and the mouth takes its shape. Before, it guessed from the volume and the tone. A loud fan or a keyboard hardly moves the mouth any more. The mouth follows your voice while you speak and the camera while you are silent.
+- The editor tells you when the microphone was disconnected or did not start. The line on its button now shows how loud the sound is, not how far the mouth is open.
 - The built page now includes the licenses of the other programs in it.
 
 ### 繁體中文
@@ -38,6 +42,8 @@
 - 聊天可以用 Claude、OpenAI、Gemini，也可以用自己電腦上的 AI，例如 Ollama 和 LM Studio。前三個需要你自己的金鑰，費用由那個服務收取。沒有選擇記住時，關掉頁面金鑰就會消失，也不會放進備份或傳給 OBS。
 - 每個角色都可以寫個性和說話方式，設定 JSON 和備份也會包含。用 v0.8 以前的版本打開再存檔，這一欄會消失。對話不會存檔。
 - Mio 和 Yamato 的聲音可以直接進到 OBS，音量在 OBS 的混音器調整，和嘴形也對得準。用「加到目前場景」加入的來源會自動設好；v0.8 以前加入的，請在「直播」分頁勾選「從 OBS 播放聲音」。系統和瀏覽器的聲音只能從這台電腦播放，要在 OBS 另外擷取。
+- 麥克風會聽出你說的是 A、I、U、E、O 哪一個母音，嘴形跟著變。以前只是從音量和音色推測。大聲的風扇和打字聲也不太會再讓嘴巴動。說話的時候嘴巴跟著聲音，安靜時跟著鏡頭。
+- 麥克風斷線或沒有啟動時，畫面會告訴你。麥克風按鈕底部的線改成顯示音量，不再是嘴巴張多大。
 - 建置出來的網頁附上內含的其他程式的授權。
 
 ### 简体中文
@@ -50,6 +56,8 @@
 - 聊天可以用 Claude、OpenAI、Gemini，也可以用自己电脑上的 AI，例如 Ollama 和 LM Studio。前三个需要你自己的密钥，费用由那个服务收取。没有选择记住时，关闭页面密钥就会消失，也不会放进备份或发送给 OBS。
 - 每个角色都可以写性格和说话方式，设置 JSON 和备份也会包含。用 v0.8 以前的版本打开再保存，这一栏会消失。对话不会保存。
 - Mio 和 Yamato 的声音可以直接进到 OBS，音量在 OBS 的混音器调整，和嘴形也对得准。用“添加到当前场景”添加的来源会自动设好；v0.8 以前添加的，请在“直播”标签页勾选“从 OBS 播放声音”。系统和浏览器的声音只能从这台电脑播放，要在 OBS 另外采集。
+- 麦克风会听出你说的是 A、I、U、E、O 哪一个元音，嘴形跟着变。以前只是从音量和音色推测。大声的风扇和打字声也不太会再让嘴巴动。说话的时候嘴巴跟着声音，安静时跟着摄像头。
+- 麦克风断开或没有启动时，画面会告诉你。麦克风按钮底部的线改成显示音量，不再是嘴巴张多大。
 - 构建出来的网页附上内含的其他程序的许可。
 
 ## [0.8.0] - 2026-12-25

@@ -52,6 +52,9 @@ test('The page brings the licenses of everything in it along', () => {
   // The program for Claude has parts of two others in it.
   assert.match(licenses, /partial-json-parser/);
   assert.match(licenses, /neoqs/);
+  // The network that hears vowels has learned from the recordings of others.
+  for (const recordings of ['Common Voice', 'VocalSet', 'French vowels', 'Saarbruecken Voice Database'])
+    assert.match(licenses, new RegExp(`^${recordings}.*, by `, 'm'));
 });
 
 test('The page names everything that its WebAssembly programs were built from', () => {

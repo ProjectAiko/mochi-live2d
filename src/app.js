@@ -15,6 +15,8 @@ import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
 import { createBodyCamera } from './tracking-body-camera.js';
 import { createCalibration } from './tracking-calibration.js';
+import { createMicrophone } from './microphone.js';
+import { CLOSED } from './mouth-shapes.js';
 import { measureFace } from './tracking-measure.js';
 import { createOfflineTracker } from './tracking-offline.js';
 import { drawBody, drawFace, drawOffline } from './tracking-overlay.js';
@@ -647,10 +649,11 @@ async function main() {
   function jump(seconds, play) {
     t = seconds;
     looped = false;
-    pose = preview.sample(t);
     // Coalesce rapid seek events. The next draw or export samples the last one.
     timelinePose = true;
     changeMode(play ? 'play' : 'paused');
+    // A microphone that ends with the mode closes the mouth.
+    pose = preview.sample(t);
     syncPose();
   }
 
@@ -1296,150 +1299,55 @@ async function main() {
     };
   }
 
-  let micStream = null;
-  let micOpening = null;
-  let micAudioCtx = null;
-  let micAnalyser = null;
-  let micTimeBuf = null;
-  let micFreqBuf = null;
-  let micActive = false;
-  let micNoiseFloor = 0.014;
-  let micOpen = 0;
-  let micRound = 0;
-  let micWidth = 0;
+  const sounds = typeof window === 'undefined' ? globalThis : window,
+    microphone = createMicrophone({
+      navigator: globalThis.navigator,
+      AudioContext: sounds.AudioContext ?? sounds.webkitAudioContext,
+    }, { onLost: loseMic });
 
   function syncMicUI() {
-    const btn = $('micToggle');
+    const isOn = microphone.state === 'open',
+      btn = $('micToggle');
     if (btn) {
-      btn.classList.toggle('on', micActive);
+      btn.classList.toggle('on', isOn);
       btn.textContent = '🎙️';
-      btn.title = micActive ? tr('cam.micOn') : tr('cam.micOff');
-      if (!micActive && btn.style) btn.style.setProperty('--mic-lvl', '0%');
+      btn.title = tr(isOn ? 'cam.micOn' : 'cam.micOff');
+      if (!isOn) btn.style?.setProperty('--mic-lvl', '0%');
     }
-    if ($('camOptMic')) $('camOptMic').checked = micActive;
+    if ($('camOptMic')) $('camOptMic').checked = isOn;
+  }
+
+  // Nobody else would close the mouth in the middle of a word.
+  function shutMouth() {
+    Object.assign(pose, CLOSED);
+    syncPose();
+    invalidate();
   }
 
   function stopMic() {
-    micOpening = null;
-    micActive = false;
-    micOpen = 0;
-    micRound = 0;
-    micWidth = 0;
-    if (micStream) {
-      for (const track of micStream.getTracks()) track.stop();
-      micStream = null;
-    }
-    if (micAudioCtx) {
-      micAudioCtx.close().catch(() => {});
-      micAudioCtx = null;
-    }
-    micAnalyser = null;
-    micTimeBuf = null;
-    micFreqBuf = null;
+    if (microphone.state === 'open') shutMouth();
+    microphone.close();
     syncMicUI();
   }
 
-  async function startMic() {
-    if (micOpening || micActive) return;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      $('status').textContent = tr('status.noMic');
-      return;
-    }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) {
-      $('status').textContent = tr('status.noAudio');
-      return;
-    }
-    const request = {};
-    micOpening = request;
-    try {
-      $('status').textContent = tr('status.openingMic');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false,
-      });
-      if (micOpening !== request) {
-        for (const track of stream.getTracks()) track.stop();
-        return;
-      }
-      // Own resources before any setup that can throw or yield to a close.
-      micStream = stream;
-      const ctx = new AudioCtx();
-      micAudioCtx = ctx;
-      if (ctx.state === 'suspended') await ctx.resume();
-      if (micOpening !== request) return;
-      const src = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.45;
-      src.connect(analyser);
-      micAnalyser = analyser;
-      micTimeBuf = new Uint8Array(analyser.fftSize);
-      micFreqBuf = new Uint8Array(analyser.frequencyBinCount);
-      micNoiseFloor = 0.014;
-      micOpen = 0;
-      micRound = 0;
-      micWidth = 0;
-      micActive = true;
-      syncMicUI();
-      $('status').textContent = tr('status.micOn');
-    } catch (err) {
-      if (micOpening !== request) return;
-      stopMic();
-      $('status').textContent = tr('status.micErr') + (err?.message || tr('status.permDenied'));
-    } finally {
-      if (micOpening === request) micOpening = null;
-    }
+  function loseMic() {
+    shutMouth();
+    syncMicUI();
+    $('status').textContent = tr('status.micLost');
   }
 
-  function updateMicLipSync(dt) {
-    if (!micActive || !micAnalyser || !micTimeBuf || !micFreqBuf) return;
-    micAnalyser.getByteTimeDomainData(micTimeBuf);
-    let sumSq = 0;
-    for (let i = 0; i < micTimeBuf.length; i++) {
-      const s = (micTimeBuf[i] - 128) / 128;
-      sumSq += s * s;
+  async function startMic() {
+    if (microphone.state !== 'closed') return;
+    $('status').textContent = tr('status.openingMic');
+    try {
+      if (!(await microphone.open())) return;
+      $('status').textContent = tr('status.micOn');
+    } catch (err) {
+      const reasons = { 'no-microphone': 'status.noMic', 'no-sound': 'status.noAudio', 'no-start': 'status.micStuck' },
+        known = reasons[err?.message];
+      $('status').textContent = known ? tr(known) : tr('status.micErr') + (err?.message || tr('status.permDenied'));
     }
-    const rms = Math.sqrt(sumSq / micTimeBuf.length);
-    // Adaptive ambient noise floor so fan/AC hum stays closed.
-    if (rms < micNoiseFloor) {
-      micNoiseFloor = micNoiseFloor * 0.92 + rms * 0.08;
-    } else if (rms < micNoiseFloor * 2.2) {
-      micNoiseFloor = micNoiseFloor * 0.996 + rms * 0.004;
-    }
-    const floor = Math.max(0.012, micNoiseFloor * 1.45);
-    const sens = clamp(camOpts.micSens ?? 1, 0.4, 2.2);
-    const norm = clamp(((rms - floor) / 0.14) * sens, 0, 1);
-    const targetOpen = norm > 0.04 ? Math.pow(norm, 0.78) : 0;
-    const envRate = targetOpen > micOpen ? 28 : 13;
-    micOpen += (targetOpen - micOpen) * Math.min(1, dt * envRate);
-    if (micOpen < 0.015) micOpen = 0;
-
-    // Estimate vowel shape (rounded O/U vs wide A/E/I) from low-mid vs upper-mid formant energy.
-    let targetRound = 0;
-    let targetWidth = 0;
-    if (micOpen > 0.12 && micAudioCtx) {
-      micAnalyser.getByteFrequencyData(micFreqBuf);
-      const binHz = micAudioCtx.sampleRate / micAnalyser.fftSize;
-      const bandAvg = (loHz, hiHz) => {
-        const a = Math.max(1, Math.floor(loHz / binHz));
-        const b = Math.min(micFreqBuf.length - 1, Math.ceil(hiHz / binHz));
-        let sum = 0;
-        for (let i = a; i <= b; i++) sum += micFreqBuf[i];
-        return sum / Math.max(1, b - a + 1);
-      };
-      const lowMid = bandAvg(220, 880);
-      const hiMid = bandAvg(1150, 3400);
-      const ratio = lowMid / Math.max(1, lowMid + hiMid);
-      targetRound = clamp((ratio - 0.56) * 3.8, 0, 1) * clamp((micOpen - 0.12) * 3, 0, 1);
-      targetWidth = clamp((0.52 - ratio) * 2.2, -0.35, 0.45) * micOpen;
-    }
-    const shapeLerp = Math.min(1, dt * 16);
-    micRound += (targetRound - micRound) * shapeLerp;
-    micWidth += (targetWidth - micWidth) * shapeLerp;
-    if ($('micToggle')?.style) {
-      $('micToggle').style.setProperty('--mic-lvl', Math.round(micOpen * 100) + '%');
-    }
+    syncMicUI();
   }
 
   if (typeof window !== 'undefined') {
@@ -1452,11 +1360,12 @@ async function main() {
   const toggleCamMic = (enable) => {
     camOpts.mic = enable;
     saveCamOpts();
-    if (enable) startMic();
-    else stopMic();
+    if (enable) return startMic();
+    stopMic();
+    $('status').textContent = tr('status.micOff');
   };
   if ($('micToggle')) {
-    $('micToggle').onclick = () => toggleCamMic(!micActive && !micOpening);
+    $('micToggle').onclick = () => toggleCamMic(microphone.state === 'closed');
   }
   if ($('camOptMic')) {
     $('camOptMic').onchange = () => toggleCamMic($('camOptMic').checked);
@@ -3254,26 +3163,17 @@ async function main() {
         ? idlePose(tSec, state.idle, state.keyframes).breath
         : (Math.sin(now * 0.002) + 1) * 0.5;
     }
-    if (micActive) speak(realDt);
-    return micActive || !['manual', 'paused'].includes(mode);
+    const isListening = microphone.state === 'open';
+    if (isListening) followVoice();
+    return isListening || !['manual', 'paused'].includes(mode);
   }
 
-  function speak(realDt) {
-    updateMicLipSync(realDt);
-    if (mode === 'camera') {
-      if (micOpen > pose.open) pose.open = micOpen;
-      if (micOpen > 0.12 && micOpen >= (camTarget.open ?? 0) * 0.85) {
-        pose.round = clamp(Math.max(pose.round, micRound), 0, 1);
-        pose.mouthW = clamp((pose.mouthW ?? 0) + micWidth * 0.55, -1, 1);
-      }
-    } else if (mode === 'play') {
-      pose.open = clamp(Math.max(pose.open, micOpen), 0, 1);
-      if (micOpen > 0.12) pose.round = clamp(Math.max(pose.round, micRound), 0, 1);
-    } else {
-      pose.open = micOpen;
-      pose.round = micRound;
-      pose.mouthW = micWidth;
-    }
+  // The microphone moves the mouth. A camera or a timeline gets it back as soon as nobody speaks.
+  function followVoice() {
+    const { voice, loud, ...mouth } = microphone.listen(camOpts.micSens),
+      share = ['camera', 'play'].includes(mode) ? voice : 1;
+    for (const [key, value] of Object.entries(mouth)) pose[key] = (pose[key] ?? 0) * (1 - share) + value * share;
+    $('micToggle')?.style?.setProperty('--mic-lvl', Math.round(loud * 100) + '%');
     invalidate();
   }
 
