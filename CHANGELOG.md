@@ -2,7 +2,7 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
-## [0.9.0] — 未公開 / Unreleased
+## [0.9.0] - 2026-12-26
 
 ### 日本語
 - キャラクターが話せるようになりました。画面の下の「セリフ」に文を入力して Enter を押すと、声に出して話し、口と頭も一緒に動きます。話している間に入力した文は、順番に続けて話します。

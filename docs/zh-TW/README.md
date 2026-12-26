@@ -24,7 +24,7 @@ Mochi Live2D Studio 是在瀏覽器裡執行的 2D 角色編輯器。內建角�
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/%E7%B7%9A%E4%B8%8A%E8%A9%A6%E7%94%A8-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="線上試用 Mochi Live2D Studio"></a>
 </p>
 
-不用安裝，也不用註冊。v0.8.0 已於 2026-12-25 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
+不用安裝，也不用註冊。v0.9.0 已於 2026-12-26 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
 
 **在自己的電腦建置**，需要 Node.js 22 以上：
 
@@ -332,7 +332,7 @@ npm test           # 執行測試
 
 ## 開發路線圖
 
-下一版 v0.9 預計加入 AI 對話和語音合成，並依說話的內容和情緒切換表情與動作。完整規劃見[開發路線圖](./ROADMAP.md)。
+下一版 v1.0 預計能自動辨識 PSD 圖層是哪個部位，並依角色的比例建立骨架和變形網格。完整規劃見[開發路線圖](./ROADMAP.md)。
 
 ## 授權
 

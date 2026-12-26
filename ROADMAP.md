@@ -2,7 +2,7 @@
 
 **日本語** · [English](./docs/en/ROADMAP.md) · [Chinese (Traditional)](./docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](./docs/zh-CN/ROADMAP.md)
 
-公開版 [v0.8.0](./README.md) · 2026-12-25
+公開版 [v0.9.0](./README.md) · 2026-12-26
 
 ## v0.4 キャラクターエディター（完了）
 
@@ -34,7 +34,7 @@
 - [x] 腕とひじの追跡（実験的機能）
 - [x] 手と前腕のレイヤー分け、手のサイン、手首の動き、袖の揺れ
 
-## v0.9 AI 対話・音声連携
+## v0.9 AI 対話・音声連携（完了）
 
 - [x] 音声合成と、声に合わせて動く口と頭
 - [x] 発話内容や感情に応じた表情・動作の切り替え

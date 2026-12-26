@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · [English](../../docs/en/ROADMAP.md) · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · **Chinese (Simplified)**
 
-正式版本 [v0.8.0](./README.md) · 2026-12-25
+正式版本 [v0.9.0](./README.md) · 2026-12-26
 
 ## v0.4 角色编辑器（已完成）
 
@@ -34,7 +34,7 @@
 - [x] 手臂与手肘追踪（实验功能）
 - [x] 手与前臂分层、手势切换、手腕弯曲与袖子摆动
 
-## v0.9 AI 语音与互动
+## v0.9 AI 语音与互动（已完成）
 
 - [x] 语音合成，说话时嘴形和头部跟着动
 - [x] 依语义与情绪自动切换表情与动作

@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.8.0](./README.md) · 2026-12-25
+Latest release [v0.9.0](./README.md) · 2026-12-26
 
 ## v0.4 Character Editor (Completed)
 
@@ -34,7 +34,7 @@ Latest release [v0.8.0](./README.md) · 2026-12-25
 - [x] Arm and elbow tracking (experimental)
 - [x] Separate layers for hands and forearms, hand signs, bending wrists, and swinging sleeves
 
-## v0.9 AI Voice & Interaction
+## v0.9 AI Voice & Interaction (Completed)
 
 - [x] Voice synthesis, with a mouth and a head that move along
 - [x] Emotion- and speech-driven expressions and gestures
