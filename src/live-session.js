@@ -21,6 +21,8 @@ const REPEAT_TIME = 2000;
 const UNPACK_TIME = 1000;
 // OBS needs a few frames to take an old page off the screen.
 const OPEN_TIME = 300;
+// OBS tells that a source is gone before it really is, and a busy computer takes longer.
+const REMOVE_TIME = 500;
 // Looks at a page that will most likely stay empty.
 const RESTART_CHECKS = 8;
 const NOTHING = { error: null, notice: null, source: null, picture: null };
@@ -217,7 +219,7 @@ export function createLiveSession({
     InputSettingsChanged: watchOutput,
     InputRemoved({ inputName }) {
       if (inputName === state.obs.source) watch();
-      else checkVoice();
+      else wait(REMOVE_TIME).then(checkVoice);
     },
     InputMuteStateChanged: checkVoice,
     // A source that shows up may have been closed by OBS until now.

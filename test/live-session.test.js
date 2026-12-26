@@ -601,9 +601,11 @@ test('It follows what else OBS records', async () => {
   lab.client.event('InputCreated', { inputName: 'Desktop', inputSettings: {} });
   await settle();
   assert.equal(lab.session.state.voice, 'twice');
-  delete lab.others.Desktop;
+  // OBS tells first and removes it with its next picture. Until then it answers as if the source were still there.
   lab.client.event('InputRemoved', { inputName: 'Desktop' });
-  await settle();
+  await lab.advance(100);
+  delete lab.others.Desktop;
+  await lab.advance(500);
   assert.deepEqual([lab.session.state.voice, pictures()], ['on', before]);
   // An answer that comes too late says nothing about a connection that is gone.
   lab.client.event('InputMuteStateChanged', { inputName: 'Desktop', inputMuted: false });
