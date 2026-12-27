@@ -20,6 +20,13 @@ const TEAL = '#0f766e';
 const FILL = 0.6;
 const [CLOSE_VIEW, CLOSEST_VIEW] = [4, 8];
 
+// Where the stage has what is painted. The mesh of an eye or a mouth is larger if a character lacks some of the layers,
+// because it goes on to where the template has them.
+function placesOf(meshes, { x, y, width, height }) {
+  const isPainted = ([u, v]) => u >= x && u <= x + width && v >= y && v <= y + height,
+    painted = meshes.flatMap(({ uv, before }) => before.filter((_, i) => isPainted(uv[i])));
+  return painted.length ? painted : meshes.flatMap(({ before }) => before);
+}
 function drawLines(c, at, pairs, color, width) {
   c.strokeStyle = color;
   c.lineWidth = width;
@@ -164,7 +171,7 @@ export function createPointEditor(host) {
     isMoving = false;
     // This is while the stage is drawn, and another picture can only be asked for after that.
     Promise.resolve().then(redraw);
-    const places = last.shown[target.value]?.flatMap(({ before }) => before) ?? [];
+    const places = placesOf(last.shown[target.value] ?? [], boxOf(layersOf(target.value)));
     if (!places.length) {
       // A raised hand shows its palm, which is another picture.
       zoomBefore ??= zoom;

@@ -137,3 +137,30 @@ test('OBS shows such a character as large as the template and moves it in the sa
   assert.ok(different > 0, 'Aiko is still there');
   assert.ok(different / (size * size) < 0.25, `${different} places look different`);
 });
+
+test('The view stays with the mouth and the eyes of a character that has only some of their layers', async () => {
+  const absent = /^(teeth|tongue|lip|glint.|shut.|lower.)$/,
+    { e, tick, downloads } = await openWith({ ...other, parts: other.parts.filter(({ id }) => !absent.test(id)) });
+  e.screen.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  e.showWarp.checked = true;
+  e.rest.onclick();
+  e.tabs.children.find(({ dataset }) => dataset.tab === 'warp').onclick();
+  for (const [part, when, middle] of [['mouth', 'open', [875, 481]], ['eyeR', 'blink', [803, 397]]]) {
+    e.pointTarget.value = part;
+    e.pointTarget.onchange();
+    tick(20);
+    e.pointKeys.children.find(({ dataset }) => dataset.when === when).onclick();
+    tick(40);
+    await null;
+    tick(60);
+    // A click in the middle of the stage puts a point there.
+    e.pointTools.children.find(({ dataset }) => dataset.tool === 'add').onclick();
+    const pointer = { pointerId: 1, button: 0, clientX: 320, clientY: 320 };
+    e.screen.onpointerdown(pointer);
+    e.screen.onpointerup(pointer);
+    e.save.onclick();
+    const [place] = JSON.parse(await downloads.pop().text()).shapes[part].points, [x, y] = other.at(middle);
+    near(place[0], x, 25);
+    near(place[1], y, 25);
+  }
+});
