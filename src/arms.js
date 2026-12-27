@@ -78,19 +78,19 @@ function createArm({ letter, side, limbs, joint, jointsOf, hands, armpit, makeCa
     c.restore();
   }
 
-  function drawStraight(c, { arm, joints, hand, shown }, { layers, order, placed, bend }) {
+  function drawStraight(c, { arm, joints, hand, shown }, { layers, order, placed, bend, soft }) {
     const { stiff, skin } = straight(placed, layers[id]?.opacity ?? 1),
       mesh = skin ? bend(skin) : null;
     const drawings = {
       arm(g) {
-        stamp(g, stiff, arm, part, layers[id]);
+        stamp(g, stiff, arm, part, layers[id], { soft, isChanging: !!skin });
         if (mesh) paint(g, mesh, skin.upper, picture.left, picture.top);
       },
-      hand: (g) => hands.lay(letter, { joints, hand, shown, layers }).draw(g),
+      hand: (g) => hands.lay(letter, { joints, hand, shown, layers, soft }).draw(g),
     };
     for (const name of order) {
       const limb = limbs[name];
-      show(c, name, layers, drawings[name] ?? ((g) => stamp(g, limb.texture, arm, limb.part, layers[limb.id])));
+      show(c, name, layers, drawings[name] ?? ((g) => stamp(g, limb.texture, arm, limb.part, layers[limb.id], { soft })));
     }
     return { mesh };
   }
@@ -116,12 +116,12 @@ function createArm({ letter, side, limbs, joint, jointsOf, hands, armpit, makeCa
     return { drawBehind: (g) => behind?.(g, 1), drawFore: (g) => front?.(g, 1) };
   }
 
-  function drawBent(c, pose, { layers, order, placed, bend }) {
+  function drawBent(c, pose, { layers, order, placed, bend, soft }) {
     const { degrees, joints, front } = pose,
       way = Math.sign(degrees) || 1,
       { upper, skin } = upperArm[way](joints.elbow, placed),
       mesh = skin ? bend(skin, { at: joints.at, degrees }) : null,
-      pieces = forearm.lay({ ...pose, way, layers }),
+      pieces = forearm.lay({ ...pose, way, layers, soft }),
       opacity = layers[id]?.opacity ?? 1;
     const drawUpper = (g) => mesh && paint(g, mesh, upper.source, upper.left, upper.top),
       drawAll = (g, names, drawFore = pieces.arm.draw) =>
@@ -197,18 +197,21 @@ function createArm({ letter, side, limbs, joint, jointsOf, hands, armpit, makeCa
     },
     /**
      * Draws the arm in its pose. onTorso and onBody tell where a place of the torso is, without and with the settings of its
-     * layer, and rankOf how far up a layer lies.
+     * layer, and rankOf how far up a layer lies. soft draws the parts with points that change their shape.
      * @returns the meshes of the upper arm and of the sleeve, if there are any, and how to draw what is in front of the body
      */
-    draw(c, pose, { chest, layers, rankOf, onTorso, onBody }) {
+    draw(c, pose, { chest, layers, rankOf, onTorso, onBody, soft }) {
       const { arm, degrees, front, hang } = pose,
         patch = layers[id],
         placed = layerMatrix(part, patch),
         opacity = patch?.visible === false ? 0 : patch?.opacity ?? 1,
         turn = turnOf(arm, chest, side),
-        bend = (skin, elbow) => bendSkin(skin, joint, arm, turn, onTorso, elbow),
+        bend = (skin, elbow) => {
+          const mesh = bendSkin(skin, joint, arm, turn, onTorso, elbow);
+          return soft?.shape(id, mesh) ?? mesh;
+        },
         order = [...usual].sort((a, b) => rankOf(limbs[a].id) - rankOf(limbs[b].id)),
-        scene = { layers, order, placed, bend };
+        scene = { layers, order, placed, bend, soft };
       if (opacity > 0 && holdOn(placed)) armpit?.(c, layers.body, opacity * ramp(turn.raised, ...UNCOVERED), onBody);
       return degrees || hang || front ? drawBent(c, pose, scene) : drawStraight(c, pose, scene);
     },

@@ -71,6 +71,17 @@ export function stageCamera(view, w, h, pose, top, shots = SHOTS) {
   };
 }
 
+/** The camera of the stage, but closer, with a place in the middle unless something beyond the edges would come into view. */
+export function closeUp(camera, [x, y], zoom, w, h) {
+  const put = (place, origin, start, size) => {
+    const middle = clamp(start + (place - origin) * camera.scale, size / zoom / 2, size - size / zoom / 2);
+    return size / 2 + (start - middle) * zoom;
+  };
+  return {
+    ...camera, scale: camera.scale * zoom, tx: put(x, camera.originX, camera.tx, w), ty: put(y, camera.originY, camera.ty, h),
+  };
+}
+
 // The model row y appears at `camera.y + camera.scale * y`, and its middle
 // column at `camera.x`.
 export function outputCamera(view, w, h, pose, shots = SHOTS) {

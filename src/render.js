@@ -15,8 +15,12 @@ import { isSign } from './hands.js';
 import { ARMS, compose, defaults, layerMatrix, point } from './skeleton.js';
 import { cover, grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
-import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
+import { createWarpEvaluator } from './warp.js';
+import { createShaper } from './shaper.js';
+import { createSoftPictures } from './soft-pictures.js';
+import { guides } from './guides.js';
 const rad = Math.PI / 180;
+const IDENTITY = [1, 0, 0, 1, 0, 0];
 // Where the skin of the neck goes over into the torso, below the old V cut.
 const COLLAR = { from: 528, to: 561 };
 // How much of its height the picture of the upper lashes keeps on a closed eye, and which of its rows lies where the lids meet.
@@ -58,7 +62,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     sizeOf = (side, least) => Math.max(least, ...masks.map((part) => part[side] + 2 * margin)),
     scratch = makeCanvas(sizeOf('width', 220), sizeOf('height', 180)),
     m = scratch.getContext('2d');
-  const buffers = new Map();
+  const buffers = new Map(), drawSoft = createSoftPictures(makeCanvas);
   const surface = createSurfaces(index, textures, makeCanvas, frame?.head);
   function draw(c, id, layers, alpha = 1) {
     const part = index[id],
@@ -96,21 +100,12 @@ export function createRenderer(doc, textures, makeCanvas) {
     m.restore();
     c.drawImage(scratch, x, y);
   }
-  // Sample a cubic through the joints in one common coordinate system for connected locks.
-  function flow(c, id, bent, layers, root, end, size = bodyUnit) {
-    const q = index[id],
-      patch = layers[id];
-    if (patch?.visible === false) return;
-    const opacity = patch?.opacity ?? 1;
-    if (opacity <= 0) return;
+  // Sample a cubic through the joints in one common coordinate system for connected locks. Tells how far a row moves, and by how
+  // much it gets wider on both sides.
+  function swayOf(id, bent, root, end, size) {
     const pad = Math.ceil(100 * Math.max(1, size)), curve = bent.map((shift) => shift * size);
-    if (!buffers.has(id))
-      buffers.set(id, makeCanvas(q.width + pad * 2, q.height));
-    const tile = buffers.get(id),
-      g = tile.getContext('2d');
-    g.clearRect(0, 0, tile.width, tile.height);
-    for (let y = 0; y < q.height; y += 2) {
-      const v = clamp((q.y + y - root) / (end - root), 0, 1),
+    const rowAt = (y) => {
+      const v = clamp((y - root) / (end - root), 0, 1),
         u = 1 - v;
       const dx =
         3 * u * u * v * curve[1] +
@@ -121,6 +116,24 @@ export function createRenderer(doc, textures, makeCanvas) {
       const flare = id === 'skirt'
         ? Math.min(pad - Math.abs(dx), 16 * size * v * v * Math.tanh(Math.abs(dx) / (20 * size)))
         : 0;
+      return { dx, flare };
+    };
+    return { pad, rowAt };
+  }
+  function flow(c, id, bent, layers, root, end, size = bodyUnit) {
+    const q = index[id],
+      patch = layers[id];
+    if (patch?.visible === false) return;
+    const opacity = patch?.opacity ?? 1;
+    if (opacity <= 0) return;
+    const { pad, rowAt } = swayOf(id, bent, root, end, size);
+    if (!buffers.has(id))
+      buffers.set(id, makeCanvas(q.width + pad * 2, q.height));
+    const tile = buffers.get(id),
+      g = tile.getContext('2d');
+    g.clearRect(0, 0, tile.width, tile.height);
+    for (let y = 0; y < q.height; y += 2) {
+      const { dx, flare } = rowAt(q.y + y);
       const height = Math.min(2, q.height - y);
       g.drawImage(
         textures[id],
@@ -137,6 +150,21 @@ export function createRenderer(doc, textures, makeCanvas) {
     c.save();
     c.globalAlpha *= opacity;
     drawPicture(c, tile, q, patch, q.x - pad);
+    c.restore();
+  }
+  // The same for a part with a mesh, whose bone is `matrix`. Without `bent`, the part does not bend.
+  function drawShaped(c, shaper, id, layers, matrix, bent, [root, end] = [], size = bodyUnit) {
+    const part = index[id], patch = layers[id], opacity = patch?.opacity ?? 1;
+    if (!part || patch?.visible === false || opacity <= 0) return;
+    const placed = compose(matrix, layerMatrix(part, patch)),
+      rowAt = bent?.some(Boolean) ? swayOf(id, bent, root, end, size).rowAt : null;
+    c.save();
+    c.globalAlpha *= opacity;
+    drawSoft(c, shaper, id, textures[id], [part.x, part.y], (x, y) => {
+      if (!rowAt) return point(placed, x, y);
+      const { dx, flare } = rowAt(y);
+      return point(placed, x + dx + flare * ((2 * (x - part.x)) / part.width - 1), y);
+    });
     c.restore();
   }
   // Between which rows something bends. The cloth and the tail of another character begin somewhere else, but in the same way.
@@ -173,6 +201,12 @@ export function createRenderer(doc, textures, makeCanvas) {
   });
   const faceLayers = [index.face, index.blush];
   let faceSheet, fc;
+  // A face that somebody has moved needs a larger grid. It stays the same one, as others keep what they know about it.
+  let faceGrid = null;
+  function largerFace(...ends) {
+    if (!faceGrid?.ends.every((end, i) => end === ends[i])) faceGrid = { ends, mesh: grid(specs.face, ends) };
+    return faceGrid.mesh;
+  }
   function paintFace(layers, p, rig) {
     const spec = specs.face;
     let x = spec.xs[0],
@@ -221,7 +255,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         right === spec.xs.at(-1) &&
         bottom === spec.ys.at(-1)
           ? topology.face
-          : grid(spec, [x, y, right, bottom]),
+          : largerFace(x, y, right, bottom),
     };
   }
 
@@ -235,7 +269,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     draw(c, 'upper' + side, layers, alpha);
     c.restore();
   }
-  function drawFeatures(c, p, rig, layers, meshes, head, warpOf, isolated) {
+  function drawFeatures(c, p, rig, layers, meshes, head, warpOf, isolated, shaper) {
     const project = (id, anchor, parts, compose) => {
       const solo = isolated?.find((name) => parts.includes(name));
       if (isolated && !solo) return;
@@ -252,7 +286,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         parts = [solo];
         compose = (ctx) => draw(ctx, solo, layers);
       }
-      surface(c, meshes, id, head, anatomy.onHead(mapped), parts, layers, compose);
+      surface(c, meshes, id, head, anatomy.onHead(mapped), parts, layers, compose, undefined, shaper);
     };
     project('nose', A.nose, ['nose']);
     for (const side of ['R', 'L']) {
@@ -410,6 +444,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     debug = {},
     warps = null,
     layerOrder = null,
+    shapes = null,
   ) {
     // Finish writing the atlas before reading it back for the final composite.
     const batch = beginWebGLFrame(makeCanvas) ? createLayerBatch(target) : null;
@@ -435,7 +470,12 @@ export function createRenderer(doc, textures, makeCanvas) {
     const isolated = visible.length === 1 || paired ? visible.map((p) => p.id) : null;
     const turn = blendTurn(p.yaw, p.pitch);
     const yaw = Math.sin(p.yaw * rad);
-    const warpOf = createWarpEvaluator(warps, p.yaw, p.pitch);
+    const warpOf = createWarpEvaluator(warps, p.yaw, p.pitch), shaper = createShaper(shapes, p.yaw, p.pitch, debug.shape);
+    // What follows the face from outside of its mesh. The places are those of the template.
+    const faceWarpOf = shaper.isSoft('face')
+      ? (id, x, y) => [warpOf?.(id, x, y), shaper.at(id, anatomy.fromHead([x, y]))?.map((by) => by / unit)]
+        .reduce(([dx, dy], move) => (move ? [dx + move[0], dy + move[1]] : [dx, dy]), [0, 0])
+      : warpOf;
     const strands = (state) => {
       const cap = hairSurface(p, rig, turn, state);
       // An ear of a human is a part of the face.
@@ -471,7 +511,7 @@ export function createRenderer(doc, textures, makeCanvas) {
           }
         : base;
       surface(target, meshes, id, matrices.head, anatomy.onHead(mapped), [id], offsets,
-        undefined, id === 'back' && hair.backUV ? backUV : undefined);
+        undefined, id === 'back' && hair.backUV ? backUV : undefined, shaper);
     };
     const bone = (id, fn) => {
       c.save();
@@ -479,18 +519,22 @@ export function createRenderer(doc, textures, makeCanvas) {
       fn();
       c.restore();
     };
-    const part = (id) => draw(c, id, layers);
-    const bendTorso = (key, patch) => {
+    const part = (id) => (shaper.isSoft(id) ? drawShaped(c, shaper, id, layers, IDENTITY) : draw(c, id, layers));
+    const cloth = (id) => (shaper.isSoft(id)
+      ? drawShaped(c, shaper, id, layers, IDENTITY, motion[id], spanOf(id))
+      : flow(c, id, motion[id], layers, ...spanOf(id)));
+    const bendTorso = (key, patch, isSeen = true) => {
       const placed = layerMatrix(index[key], patch);
-      return deform(topology[key], (x, y) =>
-        posed.skin(point(placed, x, y), turn, key === 'body' ? motion : null));
+      return shaper.shape(key, deform(topology[key], (x, y) =>
+        posed.skin(point(placed, x, y), turn, key === 'body' ? motion : null)), isSeen);
     };
     const body = bendTorso('body', layers.body);
-    const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(specs.body, vertices));
+    const [onTorso, onBody] = [bendTorso('body', undefined, false), body].map(({ vertices }) => follow(specs.body, vertices));
     const inFront = {};
+    const soft = { ...shaper, draw: (g, ...picture) => drawSoft(g, shaper, ...picture) };
     const drawArm = (id) => {
       const { mesh, sleeve, drawFront } =
-        arms[id].draw(c, armPoses[id], { chest: matrices.chest, layers, rankOf, onTorso, onBody });
+        arms[id].draw(c, armPoses[id], { chest: matrices.chest, layers, rankOf, onTorso, onBody, soft });
       if (mesh) meshes[id] = mesh;
       if (sleeve) meshes[id.replace('arm', 'sleeve')] = sleeve;
       inFront[id] = drawFront;
@@ -498,6 +542,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     // The bone rotates around the crown. Only the free tip bends further.
     const ear = (id) => {
       const curve = earCurve(motion, id);
+      if (shaper.isSoft(id)) return drawShaped(c, shaper, id, layers, matrices[id], curve, [A[id][1], index[id].y], unit);
       if (!curve[3]) return part(id);
       flow(c, id, curve, layers, A[id][1], index[id].y, unit);
     };
@@ -512,8 +557,8 @@ export function createRenderer(doc, textures, makeCanvas) {
           const [chinX, chinY] = anatomy.fromHead([874, 522]);
           const [x, y] = anatomy.toHead([chinX + (layers.face?.x || 0), chinY + (layers.face?.y || 0)]);
           let chin = localFace(x, y, p, rig.depth), { head } = matrices;
-          if (warpOf) {
-            const [dx, dy] = warpOf('face', x, y);
+          if (faceWarpOf) {
+            const [dx, dy] = faceWarpOf('face', x, y);
             chin[0] += dx;
             chin[1] += dy;
           }
@@ -561,7 +606,7 @@ export function createRenderer(doc, textures, makeCanvas) {
       const uv = onTemplate(face.base.uv);
       const local = blendVertices(uv, face.base === topology.face ? forms : faceKeyforms(uv), p, rig.depth);
       const puff = clamp(p.cheekPuff ?? 0, 0, 1);
-      meshes.face = {
+      meshes.face = shaper.shape('face', {
         ...face.base,
         vertices: local.map(([x, y], i) => {
           let px = x, py = y;
@@ -580,7 +625,7 @@ export function createRenderer(doc, textures, makeCanvas) {
           }
           return point(matrices.head, ...anatomy.fromHead([px, py]));
         }),
-      };
+      });
 
       const castShadow =
         layers.bangs?.visible === false ||
@@ -591,29 +636,34 @@ export function createRenderer(doc, textures, makeCanvas) {
       painters.face(c, meshes.face, face.source, face.x, face.y, castShadow,
         drawJaw && amount && (rig.jawLift || rig.jawFade) && (layers.face?.opacity ?? 1) > 0
           ? (tile) => {
-              const jaw = drawJaw(c, matrices.head, p, rig, amount, tile, layers.face, warpOf, neckMask);
+              const jaw = drawJaw(c, matrices.head, p, rig, amount, tile, layers.face, faceWarpOf, neckMask);
               if (jaw) meshes.jaw = jaw;
             }
           : null);
       if (isolated?.includes('shadow')) hairPart(c, 'shadow');
-      drawFeatures(c, p, rig, layers, meshes, matrices.head, warpOf, isolated);
+      drawFeatures(c, p, rig, layers, meshes, matrices.head, warpOf, isolated, shaper);
     };
     const stages = [
-      { id: 'tail', fn: () => flow(c, 'tail', motion.tail, layers, ...spanOf('tail')) },
+      { id: 'tail', fn: () => cloth('tail') },
       { id: 'back', fn: () => hairPart(c, 'back') },
       ...['armR', 'armL'].map((id) => ({ id, fn: () => drawArm(id) })),
       ...['thigh', 'calf', 'shoe'].flatMap((k) =>
         ['R', 'L'].map((s) => ({ id: k + s, fn: () => part(k + s) })),
       ),
-      { id: 'skirt', fn: () => flow(c, 'skirt', motion.skirt, layers, ...spanOf('skirt')) },
+      { id: 'skirt', fn: () => cloth('skirt') },
       { id: 'neck', fn: () => drawSkin('neck') },
       { id: 'body', fn: () => drawSkin('body') },
       {
         id: 'belt',
         fn: () => {
+          const shift = [yaw * 3 * bodyUnit, -p.breath * 3 * bodyUnit];
+          if (shaper.isSoft('belt')) {
+            const bone = compose(p.lean ? matrices.waist : IDENTITY, [1, 0, 0, 1, ...shift]);
+            return drawShaped(c, shaper, 'belt', layers, bone, motion.belt, spanOf('belt'));
+          }
           c.save();
           if (p.lean) c.transform(...matrices.waist);
-          c.translate(yaw * 3 * bodyUnit, -p.breath * 3 * bodyUnit);
+          c.translate(...shift);
           // Keep the blossom and gold ring fixed, bending only the fringe.
           if (motion.belt?.some(Boolean)) flow(c, 'belt', motion.belt, layers, ...spanOf('belt'));
           else part('belt');
@@ -621,7 +671,10 @@ export function createRenderer(doc, textures, makeCanvas) {
         },
       },
       ...['R', 'L'].map((s) => ({ id: 'mid' + s, fn: () => hairPart(c, 'mid' + s) })),
-      ...['earR', 'earL'].map((id) => ({ id, fn: () => (anatomy.isFixedEar(id) ? hairPart(c, id) : bone(id, () => ear(id))) })),
+      ...['earR', 'earL'].map((id) => ({ id, fn: () => {
+        if (anatomy.isFixedEar(id)) return hairPart(c, id);
+        return shaper.isSoft(id) ? ear(id) : bone(id, () => ear(id));
+      } })),
       { id: 'face', fn: drawFaceGroup },
       ...['sideR', 'sideL', 'bangs', 'flower'].map((name) => ({
         id: name,
@@ -641,141 +694,11 @@ export function createRenderer(doc, textures, makeCanvas) {
       drawPhysics(target, { contacts, group: debug.physicsGroup, pixelRatio: debug.pixelRatio, index, layers,
         matrices, p, rig, turn, motion, hair, warpOf, pivots: A, anatomy, posed, spanOf,
         sleeves: ARMS.map((id) => ({ id, points: armPoses[id].sleeveLine?.() })) });
-    return { matrices, meshes };
+    return { matrices, meshes, shown: shaper.shown, movesOf: shaper.movesOf };
   }
   /** Where the joints of an arm are as long as it rests: they belong to its pictures, and go wherever its layers are put. */
   render.jointsOf = (id, layers) => arms[id].jointsOf(layers);
   /** The signs that the hand of an arm can make, by their numbers. */
   render.signsOf = (id, layers) => arms[id].signsOf(layers);
   return render;
-}
-
-const meshGroups = {
-  body: ['armR', 'armL', 'sleeveR', 'sleeveL'],
-  rear: ['back', 'midR', 'midL'],
-  hair: ['bangs', 'sideR', 'sideL', 'flower'],
-  eyes: ['eyeR', 'eyeL'],
-  expression: ['nose', 'mouth'],
-};
-function guides(c, skeleton, bones, meshes, debug, warps, p, { fromHead }) {
-  c.save();
-  const scale = Math.hypot(c.getTransform().a, c.getTransform().b) || 1;
-  if (debug.mesh) {
-    for (const [key, { triangles, vertices }] of Object.entries(meshes)) {
-      if (
-        debug.mesh !== true &&
-        debug.mesh !== key &&
-        !meshGroups[debug.mesh]?.includes(key)
-      )
-        continue;
-      c.lineWidth = (['nose', 'mouth'].includes(key) ? 0.62 : 0.95) / scale;
-      c.strokeStyle =
-        key === 'face'
-          ? '#275baa88'
-          : key === 'body'
-            ? '#17776599'
-            : '#ba317966';
-      c.beginPath();
-      for (const [i, j, k] of triangles) {
-        c.moveTo(...vertices[i]);
-        c.lineTo(...vertices[j]);
-        c.lineTo(...vertices[k]);
-        c.closePath();
-      }
-      c.stroke();
-    }
-  }
-  if (debug.bones) {
-    for (const { id, start, tip } of skeleton) {
-      const a = point(bones[id], ...start),
-        b = point(bones[id], ...tip);
-      const angle = Math.atan2(b[1] - a[1], b[0] - a[0]),
-        s = (Math.sin(angle) * 6) / scale,
-        d = (Math.cos(angle) * 6) / scale;
-      const x = a[0] * 0.76 + b[0] * 0.24,
-        y = a[1] * 0.76 + b[1] * 0.24;
-      c.lineWidth = 1.6 / scale;
-      c.strokeStyle = '#fff';
-      c.fillStyle = '#8e1c56d9';
-      c.beginPath();
-      c.moveTo(...a);
-      c.lineTo(x + s, y - d);
-      c.lineTo(...b);
-      c.lineTo(x - s, y + d);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.arc(...a, 4 / scale, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-    }
-  }
-  if (debug.warp && p) {
-    const info = deformerHandles(warps, debug.warp.id, p.yaw, p.pitch);
-    if (info) {
-      const [x0, y0, x1, y1] = info.def.bounds;
-      const sample = (s, t) => {
-        const rx = x0 + (x1 - x0) * s,
-          ry = y0 + (y1 - y0) * t;
-        let px = rx,
-          py = ry;
-        for (const { def: d, grid } of info.chain) {
-          const [dx, dy] = evalGrid(grid, d.bounds, rx, ry);
-          px += dx;
-          py += dy;
-        }
-        return point(bones.head, ...fromHead([px, py]));
-      };
-      // Draw 5×5 subdivision curves (Live2D style) inside the 3×3 lattice.
-      c.lineWidth = 1.2 / scale;
-      c.strokeStyle = '#0d9488cc';
-      c.beginPath();
-      const steps = 16;
-      for (let i = 0; i <= 4; i++) {
-        const u = i / 4;
-        for (let k = 0; k <= steps; k++) {
-          const v = k / steps;
-          const pt = sample(u, v);
-          if (k === 0) c.moveTo(...pt);
-          else c.lineTo(...pt);
-        }
-        for (let k = 0; k <= steps; k++) {
-          const v = k / steps;
-          const pt = sample(v, u);
-          if (k === 0) c.moveTo(...pt);
-          else c.lineTo(...pt);
-        }
-      }
-      c.stroke();
-      // Connect the actual handles over the finer, curved surface grid.
-      c.lineWidth = 2 / scale;
-      c.strokeStyle = '#0f766e';
-      c.beginPath();
-      const handles = info.points.map(({ pos }) => point(bones.head, ...fromHead(pos)));
-      for (let i = 0; i < 3; i++) {
-        for (const [start, step] of [[i * 3, 1], [i, 3]]) {
-          c.moveTo(...handles[start]);
-          c.lineTo(...handles[start + step]);
-          c.lineTo(...handles[start + 2 * step]);
-        }
-      }
-      c.stroke();
-      // Draw the 9 draggable handles.
-      for (let i = 0; i < info.points.length; i++) {
-        const [hx, hy] = handles[i];
-        const active = debug.warp.active === i;
-        const hover = debug.warp.hover === i;
-        const r = (active ? 7.5 : hover ? 6.5 : 5.2) / scale;
-        c.lineWidth = 2 / scale;
-        c.strokeStyle = '#ffffff';
-        c.fillStyle = active ? '#e11d48' : hover ? '#f59e0b' : '#0f766e';
-        c.beginPath();
-        c.arc(hx, hy, r, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-      }
-    }
-  }
-  c.restore();
 }

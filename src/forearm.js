@@ -3,7 +3,7 @@ import { sleeveOf } from './arm-layers.js';
 import { cutAt } from './elbow.js';
 import { drawPicture } from './layer-picture.js';
 import { createPainter } from './mesh.js';
-import { between, point } from './skeleton.js';
+import { between, compose, layerMatrix, point } from './skeleton.js';
 import { hangSleeve, layOutSleeve } from './sleeve.js';
 
 // Whatever an arm has below its elbow: the sleeve with its inner side, the forearm in it, and the hand.
@@ -36,8 +36,15 @@ function perObject(work) {
   };
 }
 
-/** Draws a picture that is moved by nothing but the settings of its layer and a bone. */
-export function stamp(c, picture, bone, part, patch, left, top) {
+/**
+ * Draws a picture that is moved by nothing but the settings of its layer and a bone, unless its part has points that change its
+ * shape. `isChanging` tells whether there may be something else on the picture the next time.
+ */
+export function stamp(c, picture, bone, part, patch, { left = part.x, top = part.y, soft, isChanging } = {}) {
+  if (soft?.isSoft(part.id)) {
+    const placed = compose(bone, layerMatrix(part, patch));
+    return soft.draw(c, part.id, picture, [left, top], (x, y) => point(placed, x, y), isChanging);
+  }
   c.save();
   c.transform(...bone);
   drawPicture(c, picture, part, patch, left, top);
@@ -75,17 +82,18 @@ export function createForearm({ side, limbs, makeCanvas }, layHand) {
       names.filter((name) => name !== 'arm').map((name) => [name, cutPiece(name, joints, { insideAt: () => 1 })])));
 
   // Prepares one of the pieces that there are of a layer.
-  function layPiece(name, { left, top, source, sheet, skin }, { joints, fore, hang, layers }) {
+  function layPiece(name, { left, top, source, sheet, skin }, { joints, fore, hang, layers, soft }) {
     const { id, part } = limbs[name];
     if (!hang || !skin) {
       const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([s, t]) => [left + s * sheet.width, top + t * sheet.height]);
       return {
         reaches: corners.map((corner) => point(fore, ...point(joints.placed[name], ...corner))),
-        draw: (c) => stamp(c, sheet, fore, part, layers[id], left, top),
+        draw: (c) => stamp(c, sheet, fore, part, layers[id], { left, top, soft }),
       };
     }
     const { frame, half } = sleeve(joints),
-      mesh = hangSleeve(skin, hang, frame, half, fore);
+      bent = hangSleeve(skin, hang, frame, half, fore),
+      mesh = soft?.shape(id, bent) ?? bent;
     return { mesh, reaches: mesh.vertices, draw: (c) => painters[name](c, mesh, source, left, top) };
   }
 
@@ -114,7 +122,7 @@ export function createForearm({ side, limbs, makeCanvas }, layHand) {
     /**
      * Prepares all of it in a pose.
      * @param {object} state the `joints`, the `way` in which the elbow bends, how far the forearm is in `front` of the body, its
-     *   bone `fore`, how the sleeve hangs, and `layers`
+     *   bone `fore`, how the sleeve hangs, `layers`, and `soft`, which draws parts with points
      * @returns by the names of the layers the places that each one `reaches`, how to `draw` it, and its `mesh` if it has one
      */
     lay: (state) => Object.fromEntries(

@@ -120,6 +120,7 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
 
   elements.showWarp.checked = true;
   elements.tabs.children.find((b) => b.dataset.tab === 'warp').onclick();
+  elements.warpModes.children.find((b) => b.dataset.warp === 'grid').onclick();
   elements.centerWarp.onclick();
   tick(180);
   const screen = elements.screen;

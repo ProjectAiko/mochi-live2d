@@ -27,7 +27,7 @@ You are done when you see the small picture and “The character is showing in O
 - **Add expressions and motions.** In the **Live** tab they go on top of the idle motion, the camera or the mouse. **Clear** removes them all. You can also [make your own expressions](./README.md#make-your-own-expressions).
 - **Change the view.** Choose Full, Bust or Face under **Output picture**.
 - **Raise your arms.** Turn on [**Body** and **Arms**](./README.md#move-the-body-and-arms-too) in the camera options, and the character in OBS raises its arms too. Arm tracking is experimental. A source that was added with v0.7 is square and cuts them off. Open its **Properties** in OBS and make it wider, for example 1920 for a height of 1080. On a portrait canvas, choose Full under **Output picture** to keep the hands in the picture.
-- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a warp handle, or using the timeline in the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
+- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a point in the **Shape** tab, or using the timeline in the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
 - **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.
 
 ## Let viewers hear the character

@@ -63,6 +63,7 @@ export function createSurfaces(index, textures, makeCanvas, head = null) {
     layers,
     compose,
     mapUV,
+    shaper,
   ) {
     const single = !compose;
     const shift = single ? layers[id] : undefined;
@@ -166,7 +167,7 @@ export function createSurfaces(index, textures, makeCanvas, head = null) {
       pivotX = p.x + (shift?.x || 0) + p.width * (shift?.pivotX ?? 0.5);
       pivotY = p.y + (shift?.y || 0) + p.height * (shift?.pivotY ?? 0.5);
     }
-    const mesh = deform(item.mesh, (x, y) => {
+    const bent = deform(item.mesh, (x, y) => {
       const [u, v] = project(x, y);
       let tx = u + (shift?.x || 0);
       let ty = v + (shift?.y || 0);
@@ -178,6 +179,7 @@ export function createSurfaces(index, textures, makeCanvas, head = null) {
       }
       return point(bone, tx, ty);
     });
+    const mesh = shaper?.shape(id, bent) ?? bent;
     meshes[id] = mesh;
     const sampled = mapUV ? { ...mesh, uv: mesh.uv.map(mapUV) } : mesh;
     if (opacity < 1) {

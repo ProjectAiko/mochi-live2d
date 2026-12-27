@@ -46,4 +46,5 @@ Latest release [v0.9.0](./README.md) · 2026-12-26
 
 - [x] Automatic PSD part detection with manual fallback assignment
 - [x] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
+- [x] Shaping parts with points and triangles
 - [ ] Steadier arm tracking, and tracking for wrists and fingers

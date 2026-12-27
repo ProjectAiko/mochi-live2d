@@ -12,6 +12,7 @@ export function initialEdits(doc) {
     groups: structuredClone(doc.groups),
     rig: { ...defaults },
     warps: emptyWarps(),
+    shapes: {},
   };
 }
 

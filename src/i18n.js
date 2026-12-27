@@ -3,6 +3,7 @@ import { PARTS_TEXT } from './parts-text.js';
 import { FACE_TEXT } from './face-text.js';
 import { LIVE_TEXT } from './live-text.js';
 import { SPEECH_TEXT } from './speech-text.js';
+import { SHAPE_TEXT } from './shape-text.js';
 
 export const LANGS = [
   { id: 'ja', label: '日本語', sub: 'Japanese' },
@@ -43,6 +44,7 @@ export const DICT = {
   'ja': {
     ...LIVE_TEXT.ja,
     ...FACE_TEXT.ja,
+    ...SHAPE_TEXT.ja,
     ...SPEECH_TEXT.ja,
     ...CHAT_TEXT.ja,
     ...PARTS_TEXT.ja,
@@ -287,7 +289,7 @@ export const DICT = {
     'tab.physics': '物理',
     'tab.layer': 'レイヤー',
     'tab.rig': '骨格',
-    'tab.warp': '9軸',
+    'tab.warp': '変形',
 
     'pose.xyTitle': '顔の向き (XY 軸)',
     'pose.xyTip': 'ドラッグで顔の向きを調整、ダブルクリックで正面',
@@ -566,6 +568,7 @@ export const DICT = {
   'en': {
     ...LIVE_TEXT.en,
     ...FACE_TEXT.en,
+    ...SHAPE_TEXT.en,
     ...SPEECH_TEXT.en,
     ...CHAT_TEXT.en,
     ...PARTS_TEXT.en,
@@ -810,7 +813,7 @@ export const DICT = {
     'tab.physics': 'Phys',
     'tab.layer': 'Layer',
     'tab.rig': 'Rig',
-    'tab.warp': 'Warp',
+    'tab.warp': 'Shape',
 
     'pose.xyTitle': 'Head Angle (XY)',
     'pose.xyTip': 'Drag to turn head, double-click to center',
@@ -1089,6 +1092,7 @@ export const DICT = {
   'zh-TW': {
     ...LIVE_TEXT['zh-TW'],
     ...FACE_TEXT['zh-TW'],
+    ...SHAPE_TEXT['zh-TW'],
     ...SPEECH_TEXT['zh-TW'],
     ...CHAT_TEXT['zh-TW'],
     ...PARTS_TEXT['zh-TW'],
@@ -1333,7 +1337,7 @@ export const DICT = {
     'tab.physics': '物理',
     'tab.layer': '圖層',
     'tab.rig': '骨架',
-    'tab.warp': '九軸',
+    'tab.warp': '變形',
 
     'pose.xyTitle': '頭部轉向 (XY 軸)',
     'pose.xyTip': '拖曳調整頭部方向，雙擊回正',
@@ -1612,6 +1616,7 @@ export const DICT = {
   'zh-CN': {
     ...LIVE_TEXT['zh-CN'],
     ...FACE_TEXT['zh-CN'],
+    ...SHAPE_TEXT['zh-CN'],
     ...SPEECH_TEXT['zh-CN'],
     ...CHAT_TEXT['zh-CN'],
     ...PARTS_TEXT['zh-CN'],
@@ -1856,7 +1861,7 @@ export const DICT = {
     'tab.physics': '物理',
     'tab.layer': '图层',
     'tab.rig': '骨架',
-    'tab.warp': '九轴',
+    'tab.warp': '变形',
 
     'pose.xyTitle': '头部转向 (XY 轴)',
     'pose.xyTip': '拖动调整头部方向，双击回正',

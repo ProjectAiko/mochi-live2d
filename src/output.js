@@ -275,7 +275,7 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
     context.translate(camera.x, camera.y);
     context.scale(camera.scale, camera.scale);
     context.translate(-doc.w / 2, 0);
-    render(context, pose, motion, settings.layers, settings.rig, {}, settings.warps, settings.layerOrder);
+    render(context, pose, motion, settings.layers, settings.rig, {}, settings.warps, settings.layerOrder, settings.shapes);
     context.restore();
   }
 

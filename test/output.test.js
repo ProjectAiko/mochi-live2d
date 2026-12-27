@@ -284,6 +284,21 @@ test('Edits in the editor reach the output', async () => {
   assert.ok(output.pose.yaw > 25);
 });
 
+test('The points of a part change its shape in the output', async () => {
+  const { run, pixel, send } = open(), only = 'flower',
+    layers = Object.fromEntries(doc.parts.map(({ id }) => [id, { x: 0, y: 0, visible: id === only }])),
+    steps = Array.from({ length: 40 }, (_, i) => i / 40),
+    inked = () => steps.filter((x) => steps.some((y) => pixel(x, y)[3] > 0));
+  await send(settings('aiko', { layers }));
+  run(0.1);
+  const before = inked();
+  await send(settings('aiko', { layers, shapes: { [only]: { points: [[875, 300]], links: [], keys: { always: [[-200, 0]] } } } }));
+  run(0.1);
+  const after = inked();
+  assert.ok(before.length && after.length);
+  assert.ok(after.at(-1) < before.at(-1) - 0.1, `${after.at(-1)} is not to the left of ${before.at(-1)}`);
+});
+
 test('Damaged documents leave the picture as it is', async () => {
   const { run, pixel, send, output } = open();
   await send(settings('aiko', { keyframes: { yaw: [[0, 28], [100, 28]] } }));
@@ -297,6 +312,7 @@ test('Damaged documents leave the picture as it is', async () => {
     '{"format":"mochi-live/1","character":"aiko","settings":{"format":"other"}}',
     JSON.stringify({ format: 'mochi-character/1', name: 'x', parts: [] }),
     JSON.stringify(wild),
+    settings('aiko', { shapes: { bangs: { points: [[0]] } } }),
   ])
     await send(text);
   output.receive({ type: 'action', name: 'timeline' });

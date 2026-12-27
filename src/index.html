@@ -241,7 +241,7 @@
       <button data-tab="physics" data-i18n="tab.physics">物理</button>
       <button data-tab="layer" data-i18n="tab.layer">レイヤー</button>
       <button data-tab="rig" data-i18n="tab.rig">骨格</button>
-      <button data-tab="warp" data-i18n="tab.warp">9軸</button>
+      <button data-tab="warp" data-i18n="tab.warp">変形</button>
       <button data-tab="animation" data-i18n="kf.tab">動作</button>
       <button data-tab="speech" data-i18n="tab.speech">ボイス</button>
       <button data-tab="live" data-i18n="tab.live">配信</button>
@@ -505,17 +505,57 @@
 
       <section id="warp" hidden>
         <div class="card-box">
-          <div class="line"><h2 data-i18n="warp.title">9軸ワープデフォーマー</h2><label><input id="showWarp" type="checkbox" checked> <span data-i18n="warp.showGrid">格子を表示</span></label></div>
-          <select id="warpTarget" data-i18n-aria="warp.title" aria-label="9軸ワープデフォーマー"></select>
+          <div class="line">
+            <div id="warpModes" class="pill-group" role="group" data-i18n-aria="warp.modes" aria-label="変形の方法">
+              <button type="button" data-warp="points" aria-pressed="true" data-i18n="warp.points">変形ポイント</button>
+              <button type="button" data-warp="grid" aria-pressed="false" data-i18n="warp.grid">3×3 格子</button>
+            </div>
+            <label><input id="showWarp" type="checkbox" checked> <span data-i18n="warp.showGrid">格子を表示</span></label>
+          </div>
           <div class="presets" id="warpKeys" data-i18n-aria="aria.keys" aria-label="ワープの方向">
             <button id="upLeftWarp" data-i18n="dir.upLeft">↖ 左上</button><button id="upWarp" data-i18n="dir.up">↑ 上</button><button id="upRightWarp" data-i18n="dir.upRight">↗ 右上</button>
             <button id="leftWarp" data-i18n="dir.left">← 左</button><button id="centerWarp" data-i18n="dir.center">正面</button><button id="rightWarp" data-i18n="dir.right">右 →</button>
             <button id="downLeftWarp" data-i18n="dir.downLeft">↙ 左下</button><button id="downWarp" data-i18n="dir.down">↓ 下</button><button id="downRightWarp" data-i18n="dir.downRight">↘ 右下</button>
           </div>
+        </div>
+        <div id="pointCard" class="card-box">
+          <div class="line"><h2 data-i18n="warp.points">変形ポイント</h2><output id="pointCount"></output></div>
+          <select id="pointTarget" data-i18n-aria="shape.target" aria-label="パーツ"></select>
+          <div class="line point-auto">
+            <button id="pointsAuto" class="primary" type="button" data-i18n="shape.auto">自動で配置</button>
+            <select id="pointDensity" data-i18n-aria="shape.density" aria-label="点の細かさ">
+              <option value="coarse" data-i18n="shape.coarse">粗い</option>
+              <option value="medium" data-i18n="shape.medium" selected>標準</option>
+              <option value="fine" data-i18n="shape.fine">細かい</option>
+            </select>
+          </div>
+          <div id="pointTools" class="presets" role="group" data-i18n-aria="shape.tools" aria-label="ツール">
+            <button type="button" data-tool="move" aria-pressed="true" data-i18n="shape.move">変形</button>
+            <button type="button" data-tool="add" aria-pressed="false" data-i18n="shape.add">点を追加</button>
+            <button type="button" data-tool="link" aria-pressed="false" data-i18n="shape.link">線をつなぐ</button>
+          </div>
+          <p id="pointHint" class="point-hint"></p>
+          <div class="control">
+            <label for="pointReach" data-i18n="shape.reach">まわりへの影響</label>
+            <input id="pointReach" type="range" min="0" max="300" step="10" value="0">
+            <output id="pointReachValue">0 px</output>
+          </div>
+          <div class="control">
+            <label for="pointZoom" data-i18n="shape.zoom">拡大</label>
+            <input id="pointZoom" type="range" min="1" max="8" step="0.1" value="1">
+            <output id="pointZoomValue">1.0×</output>
+          </div>
+          <div class="check-row"><label><input id="pointsHere" type="checkbox"> <span data-i18n="shape.here">今の顔の向きだけに適用</span></label></div>
+          <div class="loops"><button id="pointRemove" type="button" data-i18n="shape.remove">選んだ点を削除</button><button id="pointsReset" type="button" data-i18n="shape.reset">形を戻す</button></div>
+          <button id="pointsClear" type="button" data-i18n="shape.clear">点をすべて削除</button>
+        </div>
+        <div id="gridCard" class="card-box" hidden>
+          <h2 data-i18n="warp.title">9軸ワープデフォーマー</h2>
+          <select id="warpTarget" data-i18n-aria="warp.title" aria-label="9軸ワープデフォーマー"></select>
           <div class="loops"><button id="warpMirror" class="primary" data-i18n="warp.mirror">左右ミラー</button><button id="warpCorners" data-i18n="warp.corners">四隅を自動合成</button></div>
           <div class="loops"><button id="warpResetKey" data-i18n="warp.resetKey">この方向を戻す</button><button id="warpResetAll" data-i18n="warp.resetAll">デフォーマー初期化</button></div>
+          <p id="warpHint" data-i18n="warp.hint">上の9方向を選び、キャンバス上の3×3制御点をドラッグして造形できます。保存JSONに含まれます。</p>
         </div>
-        <p id="warpHint" data-i18n="warp.hint">上の9方向を選び、キャンバス上の3×3制御点をドラッグして造形できます。保存JSONに含まれます。</p>
       </section>
 
       <section id="speech" hidden>

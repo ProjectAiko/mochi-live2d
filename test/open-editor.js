@@ -10,6 +10,8 @@ const BARS = {
   tabs: 'tab',
   exprBar: 'expr',
   recordSources: 'source',
+  warpModes: 'warp',
+  pointTools: 'tool',
   liveExpressions: 'name',
   liveActions: 'name',
   liveViews: 'view',
@@ -56,6 +58,10 @@ export async function openEditor(globals = {}) {
     append(...items) {
       for (const item of items) item.parent = this;
       this.children.push(...items);
+    }
+    replaceChildren(...items) {
+      this.children = [];
+      this.append(...items);
     }
     remove() {
       this.parent.children = this.parent.children.filter((item) => item !== this);

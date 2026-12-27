@@ -1,7 +1,7 @@
 import { towards } from './arm-line.js';
 import { handShown, mirrorOf } from './hand-pose.js';
 import { isSign, sideOfSign, SIGNS } from './hands.js';
-import { drawPicture } from './layer-picture.js';
+import { stamp } from './forearm.js';
 import { compose, layerMatrix, narrowedAlong, point } from './skeleton.js';
 
 const canSee = (patch) => patch?.visible !== false && (patch?.opacity ?? 1) > 0;
@@ -31,7 +31,7 @@ export function createHands({ parts, w }, textures, limbs, jointsOf) {
      * @param {'R' | 'L'} letter
      * @returns the places that it `reaches`, and how to `draw` it
      */
-    lay(letter, { joints, hand: bone, shown, layers }) {
+    lay(letter, { joints, hand: bone, shown, layers, soft }) {
       const own = limbs[letter].hand,
         sign = signs.get(shown.id),
         { part, texture } = sign ?? own,
@@ -47,8 +47,7 @@ export function createHands({ parts, w }, textures, limbs, jointsOf) {
         draw(c) {
           c.save();
           if (sign) c.globalAlpha *= patch?.opacity ?? 1;
-          c.transform(...matrix);
-          drawPicture(c, texture, part, patch);
+          stamp(c, texture, matrix, part, patch, { soft });
           c.restore();
         },
       };

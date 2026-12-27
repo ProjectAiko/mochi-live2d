@@ -8,6 +8,7 @@ import { readPersona } from './persona.js';
 import { readWind, windAt } from './wind.js';
 import { JOINTS, rad, readRig } from './skeleton.js';
 import { readWarps } from './warp.js';
+import { readShapes } from './shape-points.js';
 // Simulation time is independent of the display refresh rate. Angles in the UI are degrees.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const mix = (a, b, share) => a + (b - a) * share;
@@ -542,5 +543,6 @@ export function readSettings(doc, raw, onWarpLimit) {
   }
   if (obj.rig !== undefined) out.rig = readRig(obj.rig);
   if (obj.warps != null) out.warps = readWarps(obj.warps, onWarpLimit);
+  if (obj.shapes != null) out.shapes = readShapes(obj.shapes, doc.parts.map(({ id }) => id));
   return out;
 }

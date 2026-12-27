@@ -1362,6 +1362,20 @@ aside#rightPanel h2 {
   color: var(--mochi-muted);
 }
 
+/* The points that change the shape of a part */
+#pointCard .control {
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+}
+#pointCard .point-auto button {
+  flex: 1;
+}
+#pointCard .point-auto select {
+  width: auto;
+}
+#warp .pill-group button {
+  font-size: 11px;
+}
+
 #binding .control {
   grid-template-columns: 68px 1fr 38px;
 }

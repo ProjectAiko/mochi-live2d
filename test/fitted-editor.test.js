@@ -80,6 +80,7 @@ test('A handle of the grids is grabbed where the character shows it, and follows
     model = modelFor(doc, other.parts, doc.parts, other.joints);
   screen.getBoundingClientRect = () => ({ left: 0, top: 0 });
   e.tabs.children.find(({ dataset }) => dataset.tab === 'warp').onclick();
+  e.warpModes.children.find(({ dataset }) => dataset.warp === 'grid').onclick();
   e.showWarp.checked = true;
   e.warpTarget.value = 'face';
   e.warpTarget.onchange?.();

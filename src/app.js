@@ -54,6 +54,8 @@ import { createSayRow } from './say-row.js';
 import { createSpeechPanel } from './speech-panel.js';
 import { createTicker } from './ticker.js';
 import { createPartPicker } from './part-picker.js';
+import { createPointEditor } from './point-editor.js';
+import { followPictures, GROUPS } from './shape-points.js';
 import { exportPsdBuffer } from './psd.js';
 import { overridesOf, planUpdate, readCharacter, recordFor } from './psd-import.js';
 import {
@@ -689,6 +691,7 @@ async function main() {
     btn.onclick = () => {
       view = +btn.dataset.view;
       for (const b of $('views').children) b.classList.toggle('on', b === btn);
+      pointEditor.showView();
       invalidate();
     };
   for (const btn of $('tabs').children)
@@ -706,8 +709,10 @@ async function main() {
       if (activeTab === 'animation')
         (TRACKING.includes(mode) ? showTimeline : seekCustom)(preview === custom ? t : 0);
       else syncTimeline();
-      if (activeTab === 'warp' && view !== 2 && view !== 3)
-        $('views').children[2].onclick();
+      if (activeTab === 'warp') {
+        if (warpMode === 'points') pointEditor.showPart();
+        else if (view !== 2 && view !== 3) $('views').children[2].onclick();
+      }
       invalidate();
     };
 
@@ -2114,10 +2119,49 @@ async function main() {
 
   const warpTarget = $('warpTarget');
   for (const def of WARP_DEFS) warpTarget.add(new Option(tr('warp.' + def.id), def.id));
+  let warpMode = 'points', pointPointer = null;
+  // The rows of the stage that the view of the face shows are above this part of the character.
+  const BELOW_FACE = /^(body|belt|arm|cuff|fore|hand|skirt|tail|thigh|calf|shoe|back|mid)/;
+  const LEGS = /^(skirt|tail|thigh|calf|shoe)/;
+  const pointEditor = createPointEditor({
+    $, tr, makeCanvas,
+    getState: () => state,
+    setShapes: (shapes) => { state.shapes = shapes; },
+    getParts: () => doc.parts,
+    pictureOf: (id) => textures[id],
+    labelOf: (id) => (GROUPS[id] ? tr('shape.' + id) : labelFor(id)),
+    commit: () => {
+      commitEdit();
+      syncWarpButtons();
+    },
+    directionNow: () => activeTurnId(pose.yaw, pose.pitch),
+    faceDirection: () => currentWarpKey(),
+    pause: () => mode === 'paused' || changeMode('paused'),
+    showPart(id) {
+      const widest = LEGS.test(id) ? 0 : BELOW_FACE.test(id) ? 1 : 2;
+      if (view > widest || widest === 2 && view < 2) $('views').children[widest].onclick();
+      syncWarpButtons();
+    },
+    say: (text) => (text ? $('status').textContent = text : updateModeStatus()),
+    redraw: () => invalidate(),
+  });
+  const showsPoints = () => activeTab === 'warp' && warpMode === 'points' && !aligning;
+  for (const button of $('warpModes').children)
+    button.onclick = () => {
+      pointEditor.release();
+      warpMode = button.dataset.warp;
+      for (const other of $('warpModes').children) other.setAttribute('aria-pressed', String(other === button));
+      $('pointCard').hidden = warpMode !== 'points';
+      $('gridCard').hidden = warpMode !== 'grid';
+      if (warpMode === 'points') pointEditor.showPart();
+      else if (view !== 2 && view !== 3) $('views').children[2].onclick();
+      syncWarpButtons();
+      invalidate();
+    };
   function syncWarpButtons() {
-    const keys = state.warps[warpTarget.value];
+    const keys = state.warps[warpTarget.value], shaped = pointEditor.directions;
     for (const id of TURN_IDS)
-      $(id + 'Warp').classList.toggle('edited', isGridNonZero(keys?.[id]));
+      $(id + 'Warp').classList.toggle('edited', warpMode === 'points' ? shaped.includes(id) : isGridNonZero(keys?.[id]));
   }
   warpTarget.onchange = () => {
     syncWarpButtons();
@@ -2129,7 +2173,8 @@ async function main() {
       $('rest').onclick();
       pose.yaw = key.yaw;
       pose.pitch = key.pitch;
-      if (view !== 2 && view !== 3) $('views').children[2].onclick();
+      if (warpMode === 'grid' && view !== 2 && view !== 3) $('views').children[2].onclick();
+      pointEditor.sync();
       syncPose();
       invalidate();
     };
@@ -2207,6 +2252,7 @@ async function main() {
     previousJaw = jawSettings(jawEnabled() ? state.rig : defaults);
     syncLayer();
     syncRig();
+    pointEditor.sync();
     syncWarpButtons();
     syncGroup();
     syncHistory();
@@ -2226,7 +2272,7 @@ async function main() {
   }
 
   function moveHistory(direction) {
-    if (layerDrag || warpDrag || recorder.isBusy) return;
+    if (layerDrag || warpDrag || pointEditor.isDragging || recorder.isBusy) return;
     // A value being tried out is the latest change, so undo drops it first.
     if (auditioning && direction < 0) return seekCustom(t);
     const next = history.move(direction);
@@ -2239,6 +2285,7 @@ async function main() {
   }
 
   function setAlignment(enabled) {
+    pointEditor.release();
     // On air the camera still moves the outputs.
     if (enabled && !live?.isActive && (camStream || camOpening)) changeMode('manual');
     if (layerDrag) endLayerDrag(true);
@@ -2287,6 +2334,7 @@ async function main() {
     });
   }
   screen.onkeydown = (e) => {
+    if (showsPoints() && $('showWarp').checked && pointEditor.pressKey(e)) return e.preventDefault();
     const cur = currentLayer();
     if (!aligning || layerDrag || $('layerOriginal').checked || !cur.visible || cur.locked) return;
     const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -2320,7 +2368,7 @@ async function main() {
   }
   const headToModel = (place) => point(lastHead, ...(model.frame?.head.from(...place) ?? place));
   function pickWarpHandle(mx, my) {
-    if (activeTab !== 'warp' || !$('showWarp').checked || !lastCamera)
+    if (activeTab !== 'warp' || warpMode !== 'grid' || !$('showWarp').checked || !lastCamera)
       return -1;
     const info = deformerHandles(
       state.warps,
@@ -2355,8 +2403,14 @@ async function main() {
     state.layers[id] = compactLayer({ ...currentLayer(id), [jointOf(id).joint]: place });
     syncPosition();
   }
+  screen.onwheel = (e) => {
+    const place = showsPoints() && screenToModel(e.clientX, e.clientY);
+    if (!place) return;
+    e.preventDefault();
+    pointEditor.zoomAt(place, -e.deltaY / 400);
+  };
   screen.onpointerdown = (e) => {
-    if (warpDrag || layerDrag || e.button !== 0) return;
+    if (warpDrag || layerDrag || pointEditor.isDragging || e.button !== 0) return;
     if (recorder.isRunning) {
       // On a touch screen the finger takes the place of the mouse.
       if (mode !== 'mouse' || e.pointerType !== 'touch') recorder.stop();
@@ -2384,6 +2438,13 @@ async function main() {
     if (activeTab !== 'warp' || !$('showWarp').checked) return;
     const m = screenToModel(e.clientX, e.clientY);
     if (!m) return;
+    if (showsPoints()) {
+      screen.focus?.({ preventScroll: true });
+      if (!pointEditor.press(m, lastCamera.ratio / lastCamera.scale)) return;
+      pointPointer = e.pointerId;
+      screen.setPointerCapture?.(e.pointerId);
+      return;
+    }
     const idx = pickWarpHandle(m[0], m[1]);
     if (idx < 0) return;
     const keyId = currentWarpKey();
@@ -2439,6 +2500,12 @@ async function main() {
       invalidate();
       return;
     }
+    if (pointEditor.isDragging) return void (e.pointerId === pointPointer && pointEditor.move(m));
+    if (showsPoints()) {
+      const isOver = $('showWarp').checked && pointEditor.isOver(m, lastCamera.ratio / lastCamera.scale);
+      if (screen.style) screen.style.cursor = isOver ? 'pointer' : '';
+      return;
+    }
     const h = pickWarpHandle(m[0], m[1]);
     if (h !== warpHover) {
       warpHover = h;
@@ -2451,6 +2518,7 @@ async function main() {
       endLayerDrag(e.type === 'pointercancel' || e.type === 'lostpointercapture');
       return;
     }
+    if (pointEditor.isDragging) return void (e.pointerId === pointPointer && pointEditor.release());
     if (!warpDrag || e.pointerId !== warpDrag.pointerId) return;
     warpDrag = null;
     commitEdit();
@@ -2481,12 +2549,15 @@ async function main() {
       state = {
         rig: { ...defaults },
         warps: emptyWarps(),
+        shapes: {},
         ...readSettings(doc, await file.text(), () => { limited = true; }),
       };
+      pointEditor.cancel();
       restoreTimeline();
       commitEdit();
       previousJaw = jawSettings(defaults);
       syncRig();
+      pointEditor.sync();
       syncWarpButtons();
       dyn.reset();
       syncGroup();
@@ -2539,6 +2610,7 @@ async function main() {
         {},
         settings.warps,
         settings.layerOrder,
+        settings.shapes,
       );
       tctx.restore();
       return thumbCanvas.toDataURL('image/png');
@@ -2570,6 +2642,7 @@ async function main() {
     if (sequence !== switchSequence) return;
     if (layerDrag) endLayerDrag(true);
     warpDrag = null;
+    pointEditor.cancel();
     // Missing art is a property of the stored character, even when browser
     // settings are unavailable or predate the transparent placeholders.
     const missing = nextParts.filter((p) => p.missing).map((p) => p.id);
@@ -2601,6 +2674,7 @@ async function main() {
     render = createRenderer(model, textures, makeCanvas);
     live?.changed('character');
     syncActiveCharLabels();
+    pointEditor.syncTargets();
     syncEdits();
     renderCharacterGrid();
     invalidate();
@@ -2912,6 +2986,8 @@ async function main() {
         const updatedState = withVisibility(loadedState, added, true);
         // An order that somebody has made stays.
         if (hasOwnOrder(updatedState, existing?.layerOrder)) updatedState.layerOrder = plan.layerOrder;
+        updatedState.shapes = followPictures(updatedState.shapes, Object.keys(plan.changed), before.parts, after.parts,
+          updatedState.layers);
         for (const id of Object.keys(plan.changed)) {
           const patch = updatedState.layers[id];
           if (patch) updatedState.layers[id] = withoutOffset(patch, doc);
@@ -3003,7 +3079,7 @@ async function main() {
       layerStage.draw(context, original ? {} : state.layers, original ? null : part.value,
         0, false, original ? null : state.layerOrder);
     } else {
-      render(context, stagePose(), motion, state.layers, state.rig, {}, state.warps, state.layerOrder);
+      render(context, stagePose(), motion, state.layers, state.rig, {}, state.warps, state.layerOrder, state.shapes);
     }
     canvas.toBlob((blob) => download(blob, fileName));
   }
@@ -3084,7 +3160,8 @@ async function main() {
       screen.height = h;
     }
     const top = screen.clientWidth < 640 ? 50 * ratio : 12 * ratio;
-    lastCamera = { ratio, ...stageCamera(view, w, h, aligning ? neutral : stagePose(), top, shots) };
+    const camera = stageCamera(view, w, h, aligning ? neutral : stagePose(), top, shots);
+    lastCamera = { ratio, ...(showsPoints() ? pointEditor.camera(camera, w, h) : camera) };
     const { scale, tx, ty, originX, originY } = lastCamera;
     c.clearRect(0, 0, w, h);
     c.save();
@@ -3114,8 +3191,9 @@ async function main() {
         mesh:
           $('mesh').checked &&
           ($('surface').value === 'all' || $('surface').value),
+        shape: showsPoints() && $('showWarp').checked ? pointEditor.target : null,
         warp:
-          activeTab === 'warp' && $('showWarp').checked
+          activeTab === 'warp' && warpMode === 'grid' && $('showWarp').checked
             ? {
                 id: warpTarget.value,
                 hover: warpHover,
@@ -3125,8 +3203,10 @@ async function main() {
       },
       state.warps,
       state.layerOrder,
+      state.shapes,
     );
     lastHead = result.matrices.head;
+    if (showsPoints() && $('showWarp').checked) pointEditor.draw(c, result, ratio / scale);
     c.restore();
   }
 
@@ -3304,6 +3384,7 @@ async function main() {
     if (warpTarget.options) {
       for (const opt of warpTarget.options) opt.textContent = tr('warp.' + opt.value);
     }
+    pointEditor.syncTargets();
     for (const opt of $('idleStyle').children) opt.textContent = tr('idle.' + opt.value);
     if ($('langSelect')) $('langSelect').value = uiPrefs.lang;
     syncCamPrivacy();

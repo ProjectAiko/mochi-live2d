@@ -43,7 +43,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 
 - **Layer editing.** Drag parts on the canvas and adjust position, scale, rotation, opacity and stacking order, or lock a layer to protect it. The original PNGs never change. See [Adjust layers](#adjust-layers).
 - **Your own characters.** Import a layered PSD as a new character. Its layers do not need special names. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration) and [Import other PSDs](#import-other-psds).
-- **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
+- **Head turns and shapes.** Put points on a part and drag them to change its shape. Each of the nine directions also has its own 3×3 warp grid. See [Change the shape of a part](#change-the-shape-of-a-part).
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt, sleeves and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
 - **Speech.** Type a line, and the character says it out loud while its mouth and head move along. See [Let the character speak](#let-the-character-speak).
@@ -126,6 +126,19 @@ When you select an arm, an orange dot shows where it bends. When you select a ha
 Undo keeps up to 100 steps, and one drag counts as one step. Switching characters or reloading the page clears the history.
 
 Aiko's back hair already has an 8 px correction to the left in its base position. Leave the horizontal offset at 0.
+
+## Change the shape of a part
+
+In the **Shape** tab, you can put points on the hair, the eyes, the mouth, the clothes and other parts, and drag them to change the shape. The points connect into triangles by themselves, and the picture between them follows smoothly.
+
+1. Choose a part. The view moves closer to it. To get even closer, use **Zoom** or the mouse wheel.
+2. Choose **Place Points for Me** to cover the whole part. To place them yourself, choose **Add Points** and click the part.
+3. Choose **Shape** and drag a point. With a higher **Pull Nearby Points**, the points around it come along.
+4. To change how the points are connected, choose **Connect** and click two of them, one after the other.
+
+The new shape follows the physics and the movements of the body. Turn on **Only for this head direction** to change it for that direction alone, for example to correct the fringe or the outline of the face when the head is turned.
+
+⌘/Ctrl + Z takes a change back, and Delete removes the selected point. The arrow keys move it by 1 px, or by 10 px with Shift, and Page Up and Page Down select another one. A part can have up to 300 points.
 
 ## Make the character move
 

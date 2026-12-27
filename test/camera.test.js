@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { neutral } from '../src/motion.js';
-import { mixCamera, outputCamera, stageCamera } from '../src/camera.js';
+import { closeUp, mixCamera, outputCamera, stageCamera } from '../src/camera.js';
 import { VIEWS } from '../src/live-protocol.js';
 
 const doc = JSON.parse(readFileSync('dist/mochi.model.json', 'utf8'));
@@ -54,4 +54,18 @@ test('The stage keeps the framing of earlier versions', () => {
   assert.equal(full.tx, 320 + 70 * base);
   assert.ok(Math.abs(full.ty - (12 + (688 * 0.16) / 2 - 75 * base)) < 1e-9);
   assert.equal(stageCamera(3, 640, 700, neutral, 12).originY, 117);
+});
+
+test('A close look has its place in the middle, but shows nothing from beyond the edges', () => {
+  const camera = { scale: 0.5, tx: 300, ty: 20, originX: 875, originY: 100, ratio: 1 };
+  const seen = ([x, y], zoom) => {
+    const { scale, tx, ty, originX, originY } = closeUp(camera, [x, y], zoom, 640, 480);
+    return [scale, tx + (x - originX) * scale, ty + (y - originY) * scale];
+  };
+
+  assert.deepEqual(closeUp(camera, [900, 420], 1, 640, 480), camera);
+  assert.deepEqual(seen([900, 420], 2), [1, 320, 240]);
+  assert.deepEqual(seen([900, 420], 6), [3, 320, 240]);
+  // The upper edge is at row 60.
+  assert.deepEqual(seen([900, 60], 4), [2, 320, 0]);
 });

@@ -1,0 +1,340 @@
+// Lets somebody put points on a part, connect them, and drag them to change its shape.
+import { closeUp } from './camera.js';
+import { clamp } from './motion.js';
+import { boxOf, pointsFor, shapedParts } from './part-points.js';
+import { onPicture, onStage, stretched, unstretched } from './shaper.js';
+import {
+  addPoint, ALWAYS, dragPoint, EMPTY, GROUPS, movesAt, MOST_POINTS, netOf, placePoint, removePoint, resetKey, spreadAnew,
+  toggleLink,
+} from './shape-points.js';
+
+// How close to a point the pointer has to be, in pixels of the screen.
+const GRIP = 13;
+// The keys that move the selected point.
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const TEAL = '#0f766e';
+// How much of the stage a part takes up when somebody chooses it, and how close they can get.
+const FILL = 0.6;
+const [CLOSE_VIEW, CLOSEST_VIEW] = [4, 8];
+
+function drawLines(c, at, pairs, color, width) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.beginPath();
+  for (const [i, j] of pairs) {
+    c.moveTo(...at[i]);
+    c.lineTo(...at[j]);
+  }
+  c.stroke();
+}
+function drawNet(c, at, { triangles, rim }, links, selected, pixel) {
+  const lines = triangles.length ? triangles.flatMap(([i, j, k]) => [[i, j], [j, k], [k, i]]) : rim;
+  c.save();
+  drawLines(c, at, lines, '#ffffff80', 2.2 * pixel);
+  drawLines(c, at, lines, TEAL + 'c0', pixel);
+  drawLines(c, at, links, '#d97706', 2.2 * pixel);
+  c.lineWidth = 1.6 * pixel;
+  c.strokeStyle = '#fff';
+  for (const [i, place] of at.entries()) {
+    c.beginPath();
+    c.arc(...place, (i === selected ? 6.5 : 4.4) * pixel, 0, Math.PI * 2);
+    c.fillStyle = i === selected ? '#e11d48' : TEAL;
+    c.fill();
+    c.stroke();
+  }
+  c.restore();
+}
+
+/**
+ * @param {object} host
+ * @param {(id: string) => HTMLElement} host.$
+ * @param {(key: string, values?: object) => string} host.tr
+ * @param {(id: string) => string} host.labelOf the name of a part
+ * @param {() => { shapes: object, layers: object }} host.getState
+ * @param {(shapes: object) => void} host.setShapes
+ * @param {() => void} host.commit keeps what has changed
+ * @param {() => object[]} host.getParts
+ * @param {(id: string) => CanvasImageSource} host.pictureOf
+ * @param {() => string | null} host.directionNow the direction that the head turns to, if it is one of the nine
+ * @param {() => string} host.faceDirection turns the head to the closest one of them
+ * @param {() => void} host.pause
+ * @param {(id: string) => void} host.showPart makes sure that the stage shows a part
+ * @param {(text?: string) => void} host.say shows a message, or what the stage usually says
+ * @param {() => void} host.redraw
+ * @param {(width: number, height: number) => HTMLCanvasElement} host.makeCanvas
+ */
+export function createPointEditor(host) {
+  const { $, tr, getState, redraw } = host, target = $('pointTarget');
+  let tool = 'move', selected = -1, drag = null, last = null;
+  // Without a `zoom`, it is found out for the part when it is drawn.
+  let zoom = null, spot = null, middle = null;
+
+  const shapeOf = () => getState().shapes[target.value] ?? EMPTY;
+  const isOnlyHere = () => $('pointsHere').checked;
+  const keyNow = () => (isOnlyHere() ? host.directionNow() : ALWAYS);
+  function change(shape) {
+    const { [target.value]: _, ...others } = getState().shapes;
+    host.setShapes(shape.points.length ? { ...others, [target.value]: shape } : others);
+    redraw();
+  }
+  function finish(shape) {
+    drag = null;
+    change(shape);
+    host.commit();
+    sync();
+  }
+
+  function sync() {
+    const { points, keys } = shapeOf();
+    if (selected >= points.length) selected = -1;
+    for (const button of $('pointTools').children) button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
+    $('pointCount').textContent = tr('shape.count', { n: points.length });
+    $('pointRemove').disabled = selected < 0;
+    $('pointsClear').disabled = !points.length;
+    $('pointsReset').disabled = !keys[keyNow() ?? ''];
+    $('pointReachValue').textContent = `${$('pointReach').value} px`;
+    $('pointHint').textContent = tr(points.length || tool === 'add' ? `shape.hint.${tool}` : 'shape.hint.empty');
+  }
+
+  function syncTargets() {
+    const before = target.value, ids = shapedParts(host.getParts());
+    target.replaceChildren(...ids.map((id) => new Option(host.labelOf(id), id)));
+    target.value = ids.includes(before) ? before : ids[0] ?? '';
+    selected = -1;
+    zoom = spot = null;
+    sync();
+  }
+
+  function setZoom(value) {
+    zoom = clamp(value, 1, CLOSEST_VIEW);
+    $('pointZoom').value = String(zoom);
+    $('pointZoomValue').textContent = `${zoom.toFixed(1)}×`;
+  }
+  function lookAtPart() {
+    host.showPart(target.value);
+    zoom = spot = null;
+  }
+
+  function layersOf(id) {
+    const { layers } = getState();
+    return host.getParts().filter((part) => !part.missing && (GROUPS[id]?.includes(part.id) || part.id === id)).map((part) => ({
+      picture: host.pictureOf(part.id), width: part.width, height: part.height,
+      // Whatever has several layers is put together where their settings tell. So is the face, with the blush.
+      x: part.x + (GROUPS[id] || id === 'face' ? layers[part.id]?.x ?? 0 : 0),
+      y: part.y + (GROUPS[id] || id === 'face' ? layers[part.id]?.y ?? 0 : 0),
+    }));
+  }
+
+  // Where the stage shows the points.
+  function handles() {
+    const meshes = last?.shown[target.value];
+    if (!meshes?.length) return [];
+    // The part may have got another point since it was drawn.
+    const moves = last.movesOf(target.value) ?? [];
+    return onStage(meshes, shapeOf().points).map((home, i) => {
+      const { at, stretch } = home ?? { at: [NaN, NaN], stretch: [1, 0, 0, 1] },
+        [dx, dy] = stretched(stretch, moves[i] ?? [0, 0]);
+      return [at[0] + dx, at[1] + dy];
+    });
+  }
+  function pick([x, y], pixel) {
+    return handles().reduce((best, [u, v], i) => {
+      const far = Math.hypot(u - x, v - y);
+      return far < best.far ? { i, far } : best;
+    }, { i: -1, far: GRIP * pixel }).i;
+  }
+
+  const tools = {
+    add(index, place) {
+      let at = index;
+      if (at < 0) {
+        const before = shapeOf(), spot = onPicture(last.shown[target.value], place), after = spot ? addPoint(before, spot) : before;
+        if (after === before) return before.points.length >= MOST_POINTS && host.say(tr('shape.full', { n: MOST_POINTS }));
+        change(after);
+        at = after.points.length - 1;
+      }
+      selected = at;
+      drag = { kind: 'place', index: at, from: shapeOf() };
+    },
+    link(index) {
+      if (index < 0 || selected < 0 || index === selected) return void (selected = index === selected ? -1 : index);
+      const before = shapeOf(), after = toggleLink(before, selected, index);
+      selected = -1;
+      if (after === before) return host.say(tr('shape.blocked'));
+      finish(after);
+    },
+    move(index, place) {
+      selected = index;
+      if (index < 0) return;
+      const shape = shapeOf(), key = keyNow(), { stretch } = onStage(last.shown[target.value], shape.points)[index];
+      drag = { kind: 'move', index, key, start: place, from: movesAt(shape, key), stretch };
+    },
+  };
+
+  function choose(next) {
+    release();
+    tool = next;
+    selected = -1;
+    sync();
+    redraw();
+  }
+  function remove() {
+    if (selected < 0) return;
+    const shape = removePoint(shapeOf(), selected);
+    selected = -1;
+    finish(shape);
+  }
+  function release() {
+    if (!drag) return;
+    drag = null;
+    host.commit();
+    sync();
+  }
+
+  function select(by) {
+    const { points } = shapeOf();
+    if (!points.length) return;
+    selected = (Math.max(selected, by > 0 ? -1 : 0) + by + points.length) % points.length;
+    host.say(tr('shape.selected', { i: selected + 1, n: points.length }));
+    sync();
+    redraw();
+  }
+  function nudge([dx, dy]) {
+    const shape = shapeOf(), home = last?.shown[target.value] && onStage(last.shown[target.value], shape.points)[selected];
+    if (!home) return;
+    // The head has to turn first, as with the pointer.
+    if (tool !== 'add' && isOnlyHere() && !host.directionNow()) return void host.faceDirection();
+    host.pause();
+    const [x, y] = shape.points[selected];
+    if (tool === 'add') return finish(placePoint(shape, selected, [x + dx, y + dy]));
+    const key = keyNow(), by = unstretched(home.stretch, [dx, dy]);
+    finish(dragPoint(shape, key, selected, movesAt(shape, key), by, Number($('pointReach').value)));
+  }
+
+  for (const button of $('pointTools').children) button.onclick = () => choose(button.dataset.tool);
+  target.onchange = () => {
+    drag = null;
+    selected = -1;
+    lookAtPart();
+    sync();
+    redraw();
+  };
+  $('pointsHere').onchange = () => {
+    if (isOnlyHere()) host.faceDirection();
+    sync();
+    redraw();
+  };
+  $('pointReach').oninput = sync;
+  $('pointZoom').oninput = () => {
+    setZoom(Number($('pointZoom').value));
+    redraw();
+  };
+  $('pointRemove').onclick = remove;
+  $('pointsAuto').onclick = () => {
+    const layers = layersOf(target.value);
+    if (!layers.length) return;
+    selected = -1;
+    tool = 'move';
+    finish(spreadAnew(shapeOf(), pointsFor(layers, $('pointDensity').value, host.makeCanvas)));
+  };
+  $('pointsReset').onclick = () => finish(resetKey(shapeOf(), keyNow() ?? host.faceDirection()));
+  $('pointsClear').onclick = () => {
+    selected = -1;
+    finish(EMPTY);
+  };
+
+  return {
+    sync, syncTargets,
+    showPart: lookAtPart,
+    /** Shows all that a view of the stage has. */
+    showView: () => setZoom(1),
+    /** The camera of the stage, closer to the part. */
+    camera(camera, w, h) {
+      if (!spot) {
+        const layers = layersOf(target.value);
+        if (!layers.length) return camera;
+        const { x, y, width, height } = boxOf(layers);
+        spot = [x + width / 2, y + height / 2];
+        if (zoom === null) setZoom(Math.min(CLOSE_VIEW, FILL * w / width / camera.scale, FILL * h / height / camera.scale));
+      }
+      const close = closeUp(camera, spot, zoom, w, h);
+      middle = [(w / 2 - close.tx) / close.scale + close.originX, (h / 2 - close.ty) / close.scale + close.originY];
+      return close;
+    },
+    /** Goes closer or further away with the wheel. What is below the pointer stays there. */
+    zoomAt(place, by) {
+      if (drag || !middle) return;
+      const before = zoom;
+      setZoom(zoom * Math.exp(by));
+      spot = middle.map((value, n) => place[n] + (value - place[n]) * before / zoom);
+      redraw();
+    },
+    get target() {
+      return target.value;
+    },
+    get isDragging() {
+      return !!drag;
+    },
+    /** The directions at which the shape of this part is different. */
+    get directions() {
+      return Object.keys(shapeOf().keys);
+    },
+    /**
+     * @param {[number, number]} place where on the stage the pointer is
+     * @param {number} pixel how large a pixel of the screen is there
+     * @returns whether something is being dragged now
+     */
+    press(place, pixel) {
+      if (!last?.shown[target.value]) return host.say(tr('shape.hidden')), false;
+      const index = pick(place, pixel);
+      // The head has to turn first. What is on the screen would not be there any longer.
+      if (tool === 'move' && index >= 0 && isOnlyHere() && !host.directionNow()) {
+        host.faceDirection();
+        sync();
+        return false;
+      }
+      host.pause();
+      host.say();
+      tools[tool](index, place);
+      sync();
+      redraw();
+      return !!drag;
+    },
+    move(place) {
+      if (!drag) return;
+      const { kind, index, key, start, from, stretch } = drag;
+      if (kind === 'place') {
+        const spot = onPicture(last.shown[target.value], place);
+        return spot && change(placePoint(from, index, spot));
+      }
+      const by = unstretched(stretch, [place[0] - start[0], place[1] - start[1]]);
+      change(dragPoint(shapeOf(), key, index, from, by, Number($('pointReach').value)));
+    },
+    /** Whether the pointer is over something that it can take. */
+    isOver: (place, pixel) => !!last?.shown[target.value] && (tool === 'add' || pick(place, pixel) >= 0),
+    release,
+    /** Lets go of everything, as the character is another one now. */
+    cancel() {
+      drag = last = null;
+      selected = -1;
+    },
+    /** @returns whether a key on the stage does something here */
+    pressKey({ key, shiftKey }) {
+      if (['Delete', 'Backspace'].includes(key)) remove();
+      else if (key === 'PageDown' || key === 'PageUp') drag || select(key === 'PageDown' ? 1 : -1);
+      else if (ARROWS[key]) drag || nudge(ARROWS[key].map((value) => value * (shiftKey ? 10 : 1)));
+      else return false;
+      return true;
+    },
+    /**
+     * Shows the points over the character.
+     * @param {{ shown: object, movesOf: Function }} result what the renderer returned
+     */
+    draw(c, result, pixel) {
+      last = result;
+      const { points, links } = shapeOf(), at = handles();
+      if (!at.length) return;
+      drawNet(c, at, netOf({ points, links }), links, selected, pixel);
+    },
+  };
+}

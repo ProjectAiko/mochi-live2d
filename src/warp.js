@@ -2,7 +2,7 @@ import { turns } from './turns.js';
 import { clamp } from './motion.js';
 
 // Keep a hand-sculpted key local to its neighboring cells.
-function turnWeights(yaw, pitch) {
+export function turnWeights(yaw, pitch) {
   const axis = (v) => {
     const t = clamp(v / 30, -1, 1);
     return [Math.max(0, -t), 1 - Math.abs(t), Math.max(0, t)];
