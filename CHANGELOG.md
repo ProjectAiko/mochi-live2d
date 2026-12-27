@@ -15,7 +15,8 @@
 - 「バスト」「顔」「頭頂」の表示範囲と OBS の画面が、キャラクターの頭と肩の位置に合うようになりました。
 - 閉じた目の絵がないキャラクターも、上まつげを使ってまばたきします。
 - 絵の大きいキャラクターを表示しても、動きが遅くならないようにしました。
-- パーツに点を置き、ドラッグして形を変えられるようになりました。点は自動で三角形につながり、つなぎ方を自分で決めることもできます。髪、目、口、服、手足に使え、揺れや体の動きにも付いてきます。1 つの顔の向きだけで形を変えることもできます。
+- パーツに点を置き、ドラッグして形を変えられるようになりました。点は自動で三角形につながり、つなぎ方を自分で決めることもできます。髪、目、口、服、手足に使え、揺れや体の動きにも付いてきます。
+- 点で変える形は、動きに合わせて切り替えられます。顔の向き、目を閉じる、口を開ける、体を傾ける、腕を上げる動きごとに形を作れます。途中の動きでは、形も少しずつ変わります。
 - 「9軸」タブの名前を「変形」に変えました。これまでの 3×3 のワープ格子も、同じタブで使えます。
 - 点で変えた形は設定 JSON、バックアップ、OBS にも反映されます。v0.9 以前で開いて保存し直すと、点は失われます。
 
@@ -30,7 +31,8 @@
 - The Bust, Face and Crown views, and the picture in OBS, follow the head and the shoulders of the character.
 - Characters without a picture of closed eyes blink with their upper lashes.
 - Characters with large pictures no longer slow the editor down.
-- You can put points on a part and drag them to change its shape. The points connect into triangles by themselves, and you can also decide which ones are connected. This works for the hair, the eyes, the mouth, the clothes and the limbs, and the shape follows the physics and the movements of the body. A shape can also apply to a single direction of the head.
+- You can put points on a part and drag them to change its shape. The points connect into triangles by themselves, and you can also decide which ones are connected. This works for the hair, the eyes, the mouth, the clothes and the limbs, and the shape follows the physics and the movements of the body.
+- These shapes can depend on what the character does. Make one for a direction of the head, closed eyes, an open mouth, a leaning body or a raised arm, and it comes in little by little on the way there.
 - The Warp tab is now called Shape. The 3×3 warp grids are still there.
 - The settings JSON, backups and OBS include these shapes. Opening and saving them in v0.9 or earlier loses the points.
 
@@ -45,7 +47,8 @@
 - 「半身」「臉部」「頭頂」的畫面範圍，以及 OBS 裡的畫面，都會對準角色的頭和肩膀。
 - 沒有閉眼圖的角色，會用上睫毛來眨眼。
 - 圖比較大的角色不會再讓畫面變慢。
-- 可以在部位上放點，拖曳點來改變形狀。點和點會自動連成三角形，也可以自己決定怎麼連。頭髮、眼睛、嘴巴、衣服和手腳都能用，變形後會跟著物理擺動和身體動作走，也可以只套用在某一個轉頭方向。
+- 可以在部位上放點，拖曳點來改變形狀。點和點會自動連成三角形，也可以自己決定怎麼連。頭髮、眼睛、嘴巴、衣服和手腳都能用，變形後會跟著物理擺動和身體動作走。
+- 用點調的形狀可以跟著動作變。轉頭、閉眼、張嘴、身體傾斜、舉手都能各調一種形狀，動作做到一半時，形狀也會變一半。
 - 「九軸」分頁改名為「變形」，原本的 3×3 變形網格也在這裡。
 - 設定 JSON、備份和 OBS 都會帶著這些形狀。用 v0.9 以前的版本開啟再存檔，點會消失。
 
@@ -60,7 +63,8 @@
 - “半身”“脸部”“头顶”的画面范围，以及 OBS 里的画面，都会对准角色的头和肩膀。
 - 没有闭眼图的角色，会用上睫毛来眨眼。
 - 图比较大的角色不会再让画面变慢。
-- 可以在部位上放点，拖动点来改变形状。点和点会自动连成三角形，也可以自己决定怎么连。头发、眼睛、嘴巴、衣服和手脚都能用，变形后会跟着物理摆动和身体动作走，也可以只应用在某一个转头方向。
+- 可以在部位上放点，拖动点来改变形状。点和点会自动连成三角形，也可以自己决定怎么连。头发、眼睛、嘴巴、衣服和手脚都能用，变形后会跟着物理摆动和身体动作走。
+- 用点调的形状可以跟着动作变。转头、闭眼、张嘴、身体倾斜、举手都能各调一种形状，动作做到一半时，形状也会变一半。
 - “九轴”标签页改名为“变形”，原本的 3×3 变形网格也在这里。
 - 设置 JSON、备份和 OBS 都会带着这些形状。用 v0.9 以前的版本打开再保存，点会消失。
 

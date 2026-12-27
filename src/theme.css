@@ -1372,6 +1372,11 @@ aside#rightPanel h2 {
 #pointCard .point-auto select {
   width: auto;
 }
+#pointCard .point-label {
+  margin: 2px 0 -4px;
+  font-size: 11px;
+  color: var(--mochi-muted);
+}
 #warp .pill-group button {
   font-size: 11px;
 }

@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shotsOf, stageCamera } from '../src/camera.js';
 import { neutral } from '../src/motion.js';
-import { openEditor } from './open-editor.js';
+import { createWindow, openEditor, poseRows, TextUrl } from './open-editor.js';
 import { doc } from './arm-stage.js';
 
 const near = (actual, expected, far = 1.5) =>
   actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) <= far, `${actual} is not ${expected}`));
 
 // The tab for shapes with one part, in the view that it comes with.
-async function openShapes(part, view) {
-  const editor = await openEditor(), { elements: e, tick, downloads } = editor, { screen } = e;
+async function openShapes(part, view, isLive = false) {
   let now = 0;
-  const show = () => tick(now += 20);
+  const globals = isLive ? { window: createWindow({}), URL: TextUrl, performance: { now: () => now } } : {};
+  const { elements: e, tick, downloads } = await openEditor(globals), { screen } = e;
+  const show = (ms = 20) => tick(now += ms);
   screen.getBoundingClientRect = () => ({ left: 0, top: 0 });
   e.showWarp.checked = true;
   e.pointReach.value = '0';
@@ -44,6 +45,7 @@ async function openShapes(part, view) {
   const choose = (tool) => e.pointTools.children.find(({ dataset }) => dataset.tool === tool).onclick();
   return { e, at, closest, saved, drag, choose, show, click: (place) => drag(place, place) };
 }
+const whenever = (e, key) => e.pointKeys.children.find(({ dataset }) => dataset.when === key).onclick();
 const CORNERS = [[800, 960], [950, 960], [800, 1080], [950, 1080]];
 
 test('Points are added with a click, and change the shape of a part when somebody drags them', async () => {
@@ -89,6 +91,76 @@ test('Lines, single points and the whole set go again', async () => {
   assert.deepEqual([skirt.points.length, skirt.links], [3, [[0, 2]]]);
   e.pointsClear.onclick();
   assert.deepEqual((await saved()).shapes, {});
+});
+
+test('A shape for a pose is made in that pose, and the character goes back to it first', async () => {
+  const { e, saved, drag, show } = await openShapes('skirt', 0), { lean } = poseRows(e), leaning = () => +lean.children[1].value;
+  e.pointsAuto.onclick();
+  show();
+  whenever(e, 'leanRight');
+  show();
+  assert.equal(leaning(), 10);
+  drag([875, 1020], [905, 1020]);
+  const { keys } = (await saved()).shapes.skirt;
+  assert.deepEqual(Object.keys(keys), ['leanRight']);
+  assert.ok(e.pointKeys.children.find(({ dataset }) => dataset.when === 'leanRight').classList.contains('edited'));
+
+  lean.children[1].value = 4;
+  lean.children[1].oninput();
+  show();
+  e.screen.onkeydown({ key: 'PageDown', preventDefault() {} });
+  e.screen.onkeydown({ key: 'ArrowUp', preventDefault() {} });
+  assert.equal(leaning(), 10);
+  assert.deepEqual((await saved()).shapes.skirt.keys, keys, 'This key only leans the body');
+  whenever(e, 'turn');
+  assert.equal(leaning(), 0, 'The pose is over');
+  whenever(e, 'leanRight');
+  whenever(e, 'always');
+  assert.equal(leaning(), 0);
+});
+
+test('Nobody changes the shape of a direction while a face covers it', async () => {
+  const { e, saved, drag, show } = await openShapes('skirt', 0, true);
+  e.pointsAuto.onclick();
+  show();
+  whenever(e, 'turn');
+  show();
+  e.liveExpressions.children.find(({ dataset }) => dataset.name === 'surprised').onclick();
+  for (let i = 0; i < 4; i++) show(250);
+  drag([875, 1020], [905, 1020]);
+  assert.deepEqual((await saved()).shapes.skirt.keys, {});
+  assert.match(e.status.textContent, /終わって|等/);
+});
+
+test('The view goes along when a pose takes a part somewhere else', async () => {
+  const { e, at, saved, choose, show } = await openShapes('cuffR', 1), { screen } = e;
+  choose('add');
+  whenever(e, 'raiseR');
+  show();
+  await null;
+  show();
+  // In this view, the raised cuff is on the left, far above its place in the picture.
+  const pointer = at([200, 470]);
+  screen.onpointerdown(pointer);
+  screen.onpointerup(pointer);
+  const [[x, y]] = (await saved()).shapes.cuffR.points;
+  assert.ok(x > 400 && x < 720 && y > 1050 && y < 1300, `${x} ${y}`);
+
+  e.pointTarget.value = 'handR';
+  e.pointTarget.onchange();
+  show();
+  whenever(e, 'always');
+  show();
+  const closer = +e.pointZoom.value;
+  whenever(e, 'raiseR');
+  show();
+  assert.equal(+e.pointZoom.value, 1);
+  assert.ok(closer > 2, `${closer}`);
+  const { textContent } = e.status;
+  whenever(e, 'always');
+  show();
+  assert.notEqual(e.status.textContent, textContent);
+  assert.equal(+e.pointZoom.value, closer);
 });
 
 test('A drag that something interrupts leaves the other points alone', async () => {
@@ -162,8 +234,7 @@ test('A shape for one direction leaves the others alone', async () => {
   show();
   const { points } = (await saved()).shapes.bangs;
   assert.ok(points.length > 20, `${points.length}`);
-  e.pointsHere.checked = true;
-  e.pointsHere.onchange();
+  whenever(e, 'turn');
   show();
   const [x, y] = points.reduce((best, place) => (Math.hypot(place[0] - 875, place[1] - 300) <
     Math.hypot(best[0] - 875, best[1] - 300) ? place : best));

@@ -470,7 +470,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     const isolated = visible.length === 1 || paired ? visible.map((p) => p.id) : null;
     const turn = blendTurn(p.yaw, p.pitch);
     const yaw = Math.sin(p.yaw * rad);
-    const warpOf = createWarpEvaluator(warps, p.yaw, p.pitch), shaper = createShaper(shapes, p.yaw, p.pitch, debug.shape);
+    const warpOf = createWarpEvaluator(warps, p.yaw, p.pitch), shaper = createShaper(shapes, p, debug.shape);
     // What follows the face from outside of its mesh. The places are those of the template.
     const faceWarpOf = shaper.isSoft('face')
       ? (id, x, y) => [warpOf?.(id, x, y), shaper.at(id, anatomy.fromHead([x, y]))?.map((by) => by / unit)]

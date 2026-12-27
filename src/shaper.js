@@ -1,7 +1,7 @@
 // Moves the meshes of the parts as their points tell. It comes after everything else that moves a part, and goes along with that.
 import { influence, sharesAt } from './triangles.js';
-import { ALWAYS, netOf } from './shape-points.js';
-import { turnWeights, TURN_IDS } from './warp.js';
+import { weigher } from './shape-keys.js';
+import { netOf } from './shape-points.js';
 
 // The cells of a mesh are no larger than so many pixels, or a point would only move what is halfway to the next one.
 const FINE = 14;
@@ -78,8 +78,8 @@ function stretches({ uv, triangles }, vertices) {
   return sums;
 }
 
-function movesNow({ points, keys }, weights) {
-  const shares = [[ALWAYS, 1], ...TURN_IDS.map((id, i) => [id, weights[i]])].filter(([key, share]) => share && keys[key]);
+function movesNow({ points, keys }, weightOf) {
+  const shares = Object.keys(keys).map((key) => [key, weightOf(key)]).filter(([, share]) => share);
   if (!shares.length) return null;
   return points.map((_, i) => [0, 1].map((n) => shares.reduce((sum, [key, share]) => sum + share * keys[key][i][n], 0)));
 }
@@ -88,12 +88,13 @@ const UNTOUCHED = { shown: {}, isSoft: () => false, shape: (id, mesh) => mesh, a
 
 /**
  * @param {Record<string, object>} [shapes] the points of all parts, see shape-points.js
+ * @param {object} pose what the character does
  * @param {string} [edited] the part whose points somebody is looking at
  */
-export function createShaper(shapes, yaw, pitch, edited) {
-  const weights = turnWeights(yaw, pitch), shown = {}, moved = new Map();
+export function createShaper(shapes, pose, edited) {
+  const weigh = weigher(pose), shown = {}, moved = new Map();
   for (const [id, shape] of Object.entries(shapes ?? {})) {
-    const moves = shape.points.length ? movesNow(shape, weights) : null;
+    const moves = shape.points.length ? movesNow(shape, (key) => weigh(key, id)) : null;
     if (moves) moved.set(id, { moves, net: netFor(shape.points, netOf(shape)) });
   }
   if (!moved.size && !edited) return UNTOUCHED;

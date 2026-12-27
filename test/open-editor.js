@@ -11,6 +11,7 @@ const BARS = {
   exprBar: 'expr',
   recordSources: 'source',
   warpModes: 'warp',
+  pointKeys: 'when',
   pointTools: 'tool',
   liveExpressions: 'name',
   liveActions: 'name',

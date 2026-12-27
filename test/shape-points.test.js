@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ALWAYS } from '../src/shape-keys.js';
 import {
-  addPoint, ALWAYS, dragPoint, EMPTY, followPictures, MOST_POINTS, movesAt, placePoint, readShapes, removePoint, resetKey, scatter,
+  addPoint, dragPoint, EMPTY, followPictures, MOST_POINTS, movesAt, placePoint, readShapes, removePoint, resetKey, scatter,
   spreadAnew, toggleLink,
 } from '../src/shape-points.js';
 
@@ -104,6 +105,13 @@ test('A file brings the points of the parts that a character has', () => {
 
   assert.deepEqual(readShapes(raw, ['bangs', 'skirt']), { bangs: shape, mouth: shape });
   assert.equal(readShapes(undefined, []), undefined);
+});
+
+test('A file keeps the shapes of all directions and poses, and nothing that is unknown', () => {
+  const keys = ['always', 'left', 'blink', 'open', 'leanLeft', 'leanRight', 'raiseR', 'raiseL'],
+    skirt = { points: [[1, 2]], links: [], keys: Object.fromEntries(keys.map((key) => [key, [[3, 4]]])) };
+
+  assert.deepEqual(readShapes({ skirt: { ...skirt, keys: { ...skirt.keys, dance: 'x' } } }, ['skirt']), { skirt });
 });
 
 test('A file whose points make no sense is refused', () => {

@@ -2,16 +2,19 @@
 import { closeUp } from './camera.js';
 import { clamp } from './motion.js';
 import { boxOf, pointsFor, shapedParts } from './part-points.js';
+import { ALWAYS, POSES, weigher } from './shape-keys.js';
 import { onPicture, onStage, stretched, unstretched } from './shaper.js';
 import {
-  addPoint, ALWAYS, dragPoint, EMPTY, GROUPS, movesAt, MOST_POINTS, netOf, placePoint, removePoint, resetKey, spreadAnew,
+  addPoint, dragPoint, EMPTY, GROUPS, movesAt, MOST_POINTS, netOf, placePoint, removePoint, resetKey, spreadAnew,
   toggleLink,
 } from './shape-points.js';
+import { TURN_IDS } from './warp.js';
 
 // How close to a point the pointer has to be, in pixels of the screen.
 const GRIP = 13;
 // The keys that move the selected point.
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const TURN = 'turn';
 const TEAL = '#0f766e';
 // How much of the stage a part takes up when somebody chooses it, and how close they can get.
 const FILL = 0.6;
@@ -57,6 +60,9 @@ function drawNet(c, at, { triangles, rim }, links, selected, pixel) {
  * @param {(id: string) => CanvasImageSource} host.pictureOf
  * @param {() => string | null} host.directionNow the direction that the head turns to, if it is one of the nine
  * @param {() => string} host.faceDirection turns the head to the closest one of them
+ * @param {() => object} host.getPose
+ * @param {() => object} host.getShown what the stage shows, which can be something else while the character speaks or acts
+ * @param {(pose: object) => void} host.takePose makes the character do that and nothing else, but the head stays in its direction
  * @param {() => void} host.pause
  * @param {(id: string) => void} host.showPart makes sure that the stage shows a part
  * @param {(text?: string) => void} host.say shows a message, or what the stage usually says
@@ -67,11 +73,34 @@ export function createPointEditor(host) {
   const { $, tr, getState, redraw } = host, target = $('pointTarget');
   let tool = 'move', selected = -1, drag = null, last = null;
   // Without a `zoom`, it is found out for the part when it is drawn.
-  let zoom = null, spot = null, middle = null;
+  let zoom = null, spot = null, middle = null, isMoving = false, zoomBefore = null;
+  // What a change of the shape is for: the key of a pose, `TURN` for the direction that the head has now, or always.
+  let when = ALWAYS;
 
   const shapeOf = () => getState().shapes[target.value] ?? EMPTY;
-  const isOnlyHere = () => $('pointsHere').checked;
-  const keyNow = () => (isOnlyHere() ? host.directionNow() : ALWAYS);
+  const keyNow = () => (when === TURN ? host.directionNow() : when);
+  // Halfway to a pose only half of a change would be seen.
+  const isThere = () => (POSES[when] ? weigher(host.getPose())(when, target.value) === 1 : !!keyNow());
+  // Speech and actions cover the pose for as long as they take.
+  const isSeen = () => weigher(host.getShown())(keyNow(), target.value) === 1;
+  function goThere() {
+    if (POSES[when]) host.takePose(POSES[when].pose);
+    else host.faceDirection();
+    isMoving = true;
+  }
+  function chooseWhen(next) {
+    release();
+    const before = when;
+    when = next;
+    if (POSES[before] && !POSES[when]) {
+      host.takePose({});
+      isMoving = true;
+    }
+    if (when === ALWAYS) host.say();
+    else if (!isThere()) goThere();
+    sync();
+    redraw();
+  }
   function change(shape) {
     const { [target.value]: _, ...others } = getState().shapes;
     host.setShapes(shape.points.length ? { ...others, [target.value]: shape } : others);
@@ -88,6 +117,11 @@ export function createPointEditor(host) {
     const { points, keys } = shapeOf();
     if (selected >= points.length) selected = -1;
     for (const button of $('pointTools').children) button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
+    for (const button of $('pointKeys').children) {
+      const { when: key } = button.dataset;
+      button.setAttribute('aria-pressed', String(key === when));
+      button.classList.toggle('edited', key === TURN ? TURN_IDS.some((id) => keys[id]) : !!keys[key]);
+    }
     $('pointCount').textContent = tr('shape.count', { n: points.length });
     $('pointRemove').disabled = selected < 0;
     $('pointsClear').disabled = !points.length;
@@ -101,7 +135,7 @@ export function createPointEditor(host) {
     target.replaceChildren(...ids.map((id) => new Option(host.labelOf(id), id)));
     target.value = ids.includes(before) ? before : ids[0] ?? '';
     selected = -1;
-    zoom = spot = null;
+    zoom = spot = zoomBefore = null;
     sync();
   }
 
@@ -112,7 +146,7 @@ export function createPointEditor(host) {
   }
   function lookAtPart() {
     host.showPart(target.value);
-    zoom = spot = null;
+    zoom = spot = zoomBefore = null;
   }
 
   function layersOf(id) {
@@ -123,6 +157,25 @@ export function createPointEditor(host) {
       x: part.x + (GROUPS[id] || id === 'face' ? layers[part.id]?.x ?? 0 : 0),
       y: part.y + (GROUPS[id] || id === 'face' ? layers[part.id]?.y ?? 0 : 0),
     }));
+  }
+
+  // A raised arm is somewhere else than its picture. The view goes there, too.
+  function follow() {
+    isMoving = false;
+    // This is while the stage is drawn, and another picture can only be asked for after that.
+    Promise.resolve().then(redraw);
+    const places = last.shown[target.value]?.flatMap(({ before }) => before) ?? [];
+    if (!places.length) {
+      // A raised hand shows its palm, which is another picture.
+      zoomBefore ??= zoom;
+      setZoom(1);
+      return host.say(tr('shape.hidden'));
+    }
+    if (zoomBefore) setZoom(zoomBefore);
+    zoomBefore = null;
+    const ends = [0, 1].map((n) => places.reduce(([low, high], place) =>
+      [Math.min(low, place[n]), Math.max(high, place[n])], [Infinity, -Infinity]));
+    spot = ends.map(([low, high]) => (low + high) / 2);
   }
 
   // Where the stage shows the points.
@@ -148,7 +201,8 @@ export function createPointEditor(host) {
     add(index, place) {
       let at = index;
       if (at < 0) {
-        const before = shapeOf(), spot = onPicture(last.shown[target.value], place), after = spot ? addPoint(before, spot) : before;
+        const before = shapeOf(), spot = onPicture(last.shown[target.value], place),
+          after = spot ? addPoint(before, spot) : before;
         if (after === before) return before.points.length >= MOST_POINTS && host.say(tr('shape.full', { n: MOST_POINTS }));
         change(after);
         at = after.points.length - 1;
@@ -202,8 +256,9 @@ export function createPointEditor(host) {
   function nudge([dx, dy]) {
     const shape = shapeOf(), home = last?.shown[target.value] && onStage(last.shown[target.value], shape.points)[selected];
     if (!home) return;
-    // The head has to turn first, as with the pointer.
-    if (tool !== 'add' && isOnlyHere() && !host.directionNow()) return void host.faceDirection();
+    // The character has to get there first, as with the pointer.
+    if (tool !== 'add' && !isThere()) return goThere();
+    if (tool !== 'add' && !isSeen()) return host.say(tr('shape.busy'));
     host.pause();
     const [x, y] = shape.points[selected];
     if (tool === 'add') return finish(placePoint(shape, selected, [x + dx, y + dy]));
@@ -219,11 +274,7 @@ export function createPointEditor(host) {
     sync();
     redraw();
   };
-  $('pointsHere').onchange = () => {
-    if (isOnlyHere()) host.faceDirection();
-    sync();
-    redraw();
-  };
+  for (const button of $('pointKeys').children) button.onclick = () => chooseWhen(button.dataset.when);
   $('pointReach').oninput = sync;
   $('pointZoom').oninput = () => {
     setZoom(Number($('pointZoom').value));
@@ -237,7 +288,10 @@ export function createPointEditor(host) {
     tool = 'move';
     finish(spreadAnew(shapeOf(), pointsFor(layers, $('pointDensity').value, host.makeCanvas)));
   };
-  $('pointsReset').onclick = () => finish(resetKey(shapeOf(), keyNow() ?? host.faceDirection()));
+  $('pointsReset').onclick = () => {
+    if (!isThere()) goThere();
+    finish(resetKey(shapeOf(), keyNow()));
+  };
   $('pointsClear').onclick = () => {
     selected = -1;
     finish(EMPTY);
@@ -272,6 +326,10 @@ export function createPointEditor(host) {
     get target() {
       return target.value;
     },
+    /** Whether the character stays in a pose, so that somebody can make a shape for it. */
+    get isPosing() {
+      return !!POSES[when];
+    },
     get isDragging() {
       return !!drag;
     },
@@ -287,12 +345,13 @@ export function createPointEditor(host) {
     press(place, pixel) {
       if (!last?.shown[target.value]) return host.say(tr('shape.hidden')), false;
       const index = pick(place, pixel);
-      // The head has to turn first. What is on the screen would not be there any longer.
-      if (tool === 'move' && index >= 0 && isOnlyHere() && !host.directionNow()) {
-        host.faceDirection();
+      // The character has to get there first. What is on the screen would not be there any longer.
+      if (tool === 'move' && index >= 0 && !isThere()) {
+        goThere();
         sync();
         return false;
       }
+      if (tool === 'move' && index >= 0 && !isSeen()) return host.say(tr('shape.busy')), false;
       host.pause();
       host.say();
       tools[tool](index, place);
@@ -332,6 +391,7 @@ export function createPointEditor(host) {
      */
     draw(c, result, pixel) {
       last = result;
+      if (isMoving) follow();
       const { points, links } = shapeOf(), at = handles();
       if (!at.length) return;
       drawNet(c, at, netOf({ points, links }), links, selected, pixel);

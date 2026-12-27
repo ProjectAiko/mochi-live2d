@@ -204,3 +204,17 @@ test('A microphone that does not open says why', async () => {
   await settle();
   assert.match(bare.status.textContent, /マイク非対応/);
 });
+
+test('The mouth stays open for its shape while the microphone is on', async () => {
+  const { elements: e, wait } = await openWithVoice([['rest', 5]]),
+    choose = (key) => e.pointKeys.children.find(({ dataset }) => dataset.when === key).onclick();
+  e.tabs.children.find(({ dataset }) => dataset.tab === 'warp').onclick();
+  e.micToggle.onclick();
+  await settle();
+  choose('open');
+  wait(0.5);
+  assert.equal(sliderValues(e).open, 1);
+  choose('always');
+  wait(0.1);
+  assert.equal(sliderValues(e).open, 0);
+});

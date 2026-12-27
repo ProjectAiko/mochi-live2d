@@ -1,12 +1,9 @@
 // The points that somebody has put on the parts of a character to change their shape. Every part has its own ones, and each point
-// can be somewhere else in every direction that the head turns to. Nothing in here changes an object that it gets.
+// can be somewhere else in every direction and pose, see shape-keys.js. Nothing in here changes an object that it gets.
 import { clamp } from './motion.js';
+import { shapeKeys } from './shape-keys.js';
 import { canLink, influence, linksOf, triangulate } from './triangles.js';
-import { TURN_IDS } from './warp.js';
 
-/** The key of what applies wherever the head turns. Each direction adds something to it. */
-export const ALWAYS = 'always';
-export const SHAPE_KEYS = [ALWAYS, ...TURN_IDS];
 /** The eyes and the mouth consist of several layers that change their shape together. */
 export const GROUPS = {
   eyeR: ['browR', 'whiteR', 'irisR', 'glintR', 'lowerR', 'upperR', 'shutR'],
@@ -158,7 +155,7 @@ function readShape(raw) {
   if (!isObject(keys)) throw Error('error.points');
   // Points that lie on each other cannot be connected.
   const isFree = points.every(([x, y], i) => points.slice(0, i).every(([u, v]) => Math.hypot(u - x, v - y) >= APART / 2));
-  const known = SHAPE_KEYS.filter((key) => keys[key] !== undefined);
+  const known = shapeKeys().filter((key) => keys[key] !== undefined);
   const isWhole = known.every((key) => Array.isArray(keys[key]) && keys[key].length === points.length &&
     keys[key].every((move) => isPair(move, (value) => Number.isFinite(value) && Math.abs(value) <= LIMIT)));
   if (!isFree || !isWhole) throw Error('error.points');

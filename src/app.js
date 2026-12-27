@@ -2136,6 +2136,14 @@ async function main() {
     },
     directionNow: () => activeTurnId(pose.yaw, pose.pitch),
     faceDirection: () => currentWarpKey(),
+    getPose: () => pose,
+    getShown: () => stagePose(),
+    takePose(next) {
+      const { yaw, pitch } = pose, isTurned = activeTurnId(yaw, pitch);
+      $('rest').onclick();
+      Object.assign(pose, isTurned ? { yaw, pitch } : {}, next);
+      syncPose();
+    },
     pause: () => mode === 'paused' || changeMode('paused'),
     showPart(id) {
       const widest = LEGS.test(id) ? 0 : BELOW_FACE.test(id) ? 1 : 2;
@@ -3280,7 +3288,8 @@ async function main() {
   // The microphone moves the mouth. A camera or a timeline gets it back as soon as nobody speaks.
   function followVoice() {
     const { voice, loud, ...mouth } = microphone.listen(camOpts.micSens),
-      share = ['camera', 'play'].includes(mode) ? voice : 1;
+      isHeld = mode === 'paused' && showsPoints() && pointEditor.isPosing,
+      share = isHeld ? 0 : ['camera', 'play'].includes(mode) ? voice : 1;
     for (const [key, value] of Object.entries(mouth)) pose[key] = (pose[key] ?? 0) * (1 - share) + value * share;
     $('micToggle')?.style?.setProperty('--mic-lvl', Math.round(loud * 100) + '%');
     invalidate();

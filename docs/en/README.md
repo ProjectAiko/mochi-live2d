@@ -136,7 +136,11 @@ In the **Shape** tab, you can put points on the hair, the eyes, the mouth, the c
 3. Choose **Shape** and drag a point. With a higher **Pull Nearby Points**, the points around it come along.
 4. To change how the points are connected, choose **Connect** and click two of them, one after the other.
 
-The new shape follows the physics and the movements of the body. Turn on **Only for this head direction** to change it for that direction alone, for example to correct the fringe or the outline of the face when the head is turned.
+The new shape follows the physics and the movements of the body.
+
+Under **When to Use This Shape**, you can limit a shape to a certain movement: the current direction of the head, closed eyes, an open mouth, a leaning body or a raised arm. The character takes that pose, and you drag the points in it. On the way to the pose, the shape changes little by little. Several shapes can add up.
+
+> A raised arm shows the palm, which is another picture. The points on the usual picture of the hand do nothing then.
 
 ⌘/Ctrl + Z takes a change back, and Delete removes the selected point. The arrow keys move it by 1 px, or by 10 px with Shift, and Page Up and Page Down select another one. A part can have up to 300 points.
 
