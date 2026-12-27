@@ -24,7 +24,7 @@ Mochi Live2D Studio 是在瀏覽器裡執行的 2D 角色編輯器。內建角�
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/%E7%B7%9A%E4%B8%8A%E8%A9%A6%E7%94%A8-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="線上試用 Mochi Live2D Studio"></a>
 </p>
 
-不用安裝，也不用註冊。v0.9.0 已於 2026-12-26 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
+不用安裝，也不用註冊。v0.10.0 已於 2026-12-27 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
 
 **在自己的電腦建置**，需要 Node.js 22 以上：
 
@@ -221,7 +221,7 @@ Aiko 的後髮已經在基準位置向左校正 8 px，水平位移維持 0 就�
 - **Windows。** 在 Windows 設定裡搜尋「環境變數」，加到你的帳戶的環境變數。
 - **Linux。** 執行 `systemctl edit ollama.service`，在 `[Service]` 下面加上 `Environment="OLLAMA_ORIGINS=https://projectaiko.github.io"`，再重新啟動服務。
 
-LM Studio 要在伺服器設定裡打開 CORS。Chrome 問能不能連到這台電腦時，請按允許。Safari 不能從線上版連到電腦裡的 AI，請用 Chrome 或 Firefox。直接從檔案打開的頁面，Ollama 不接受。
+LM Studio 要在伺服器設定裡打開 CORS。瀏覽器問能不能連到這台電腦時，請按允許。Safari 不能從線上版連到電腦裡的 AI，請用 Chrome 或 Firefox。直接從檔案打開的頁面，Ollama 不接受。
 
 ### 換手勢
 
@@ -364,7 +364,7 @@ npm test           # 執行測試
 
 ## 開發路線圖
 
-下一版 v1.0 可以匯入別人做的 PSD，並依角色的比例自動決定骨架和擺動方式。接下來預計改善手臂、手腕和手指的追蹤。完整規劃見[開發路線圖](./ROADMAP.md)。
+下一版 v1.0 預計讓手臂追蹤更穩定，並加入手腕和手指的追蹤。完整規劃見[開發路線圖](./ROADMAP.md)。
 
 ## 授權
 

@@ -2,7 +2,7 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
-## [Unreleased]
+## [0.10.0] - 2026-12-27
 
 ### 日本語
 - ほかの人が作った PSD も読み込めるようになりました。レイヤー名を固定の ID に直す必要はありません。日本語、英語、中国語のレイヤー名とフォルダー名、重なり方と位置から、どのパーツかを見分けます。

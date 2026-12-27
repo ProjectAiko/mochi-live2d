@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.9.0](./README.md) · 2026-12-26
+Latest release [v0.10.0](./README.md) · 2026-12-27
 
 ## v0.4 Character Editor (Completed)
 
@@ -42,9 +42,12 @@ Latest release [v0.9.0](./README.md) · 2026-12-26
 - [x] The voice of the character straight into OBS
 - [x] A microphone that hears the five vowels, for the shape of the mouth
 
-## v1.0 General Character Creation
+## v0.10 General Character Creation (Completed)
 
 - [x] Automatic PSD part detection with manual fallback assignment
 - [x] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
 - [x] Shaping parts with points and triangles
+
+## v1.0 Arm, Wrist & Finger Tracking
+
 - [ ] Steadier arm tracking, and tracking for wrists and fingers

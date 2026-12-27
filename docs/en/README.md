@@ -24,7 +24,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
 </p>
 
-Nothing to install and no account needed. Version v0.9.0 was released on 2026-12-26. See the [changelog](../../CHANGELOG.md).
+Nothing to install and no account needed. Version v0.10.0 was released on 2026-12-27. See the [changelog](../../CHANGELOG.md).
 
 **To build it yourself**, you need Node.js 22 or newer:
 
@@ -221,7 +221,7 @@ To use Ollama from the online version, set the environment variable `OLLAMA_ORIG
 - **Windows.** Search for "environment variables" in the Windows settings and add it to those of your account.
 - **Linux.** Run `systemctl edit ollama.service`, add `Environment="OLLAMA_ORIGINS=https://projectaiko.github.io"` under `[Service]`, and restart the service.
 
-In LM Studio, turn on CORS in the server settings. If Chrome asks whether the page may connect to your computer, allow it. Safari cannot reach an AI on your computer from the online version, so use Chrome or Firefox. Ollama does not accept a page that was opened from a file.
+In LM Studio, turn on CORS in the server settings. If your browser asks whether the page may connect to your computer, allow it. Safari cannot reach an AI on your computer from the online version, so use Chrome or Firefox. Ollama does not accept a page that was opened from a file.
 
 ### Make a hand sign
 
@@ -364,7 +364,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-Next is v1.0, which imports PSDs that other people made, and fits the bones and the way things swing to the proportions of each character. Better tracking of arms, wrists and fingers is planned to follow. See the [full roadmap](./ROADMAP.md).
+Next is v1.0, which is planned to make arm tracking steadier, and to track wrists and fingers. See the [full roadmap](./ROADMAP.md).
 
 ## License
 
