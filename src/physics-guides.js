@@ -1,11 +1,13 @@
 import { bend } from './head-shape.js';
 import { placement, transformPoint } from './layer-stage.js';
-import { earMotion, point, skinTorso, rad } from './skeleton.js';
+import { earMotion, point, rad } from './skeleton.js';
 
 export function earCurve(motion, id) {
   const flex = 10 * Math.tanh(earMotion(motion, id.at(-1), 3) / 9);
   return Math.abs(flex) < 0.01 ? [0, 0, 0, 0] : [0, 0, 0.25 * flex, flex];
 }
+
+const DOWN = [0.08, 0.36, 0.64, 0.92];
 
 // Sample the same posed surfaces as the artwork. Each chain starts at
 // the fixed attachment and has three progressively more flexible joints.
@@ -21,7 +23,16 @@ export function physicsChains({
   warpOf,
   pivots,
   sleeves,
+  anatomy,
+  posed,
+  spanOf,
 }) {
+  const { frame, unit, bodyUnit, toHead, fromHead, fromBody } = anatomy;
+  // The rows were chosen for the pictures of the template. In any other picture, a chain runs down its middle.
+  const down = (id, share = 0.5) => {
+    const { x, y, width, height } = index[id] ?? { x: 0, y: 0, width: 0, height: 0 };
+    return DOWN.map((row) => [x + width * share, y + height * row]);
+  };
   const isHidden = (id) => layers[id]?.visible === false || layers[id]?.opacity === 0;
   const chains = sleeves
     .filter(({ id, points }) => points && !isHidden(id))
@@ -36,11 +47,11 @@ export function physicsChains({
       points: samples.map(([x, y]) => project(x, y, place)),
     });
   };
-  function lock(group, id, samples) {
-    add(group, id, samples, (x, y, place) => {
+  function lock(group, id, usual, share) {
+    add(group, id, frame ? down(id, share).map(toHead) : usual, (x, y, place) => {
       const [u, v] = hair[id](x, y);
       const [dx, dy] = warpOf?.(id, x, y) ?? [0, 0];
-      return point(matrices.head, ...place(u + dx, v + dy));
+      return point(matrices.head, ...place(...fromHead([u + dx, v + dy])));
     });
   }
   lock('bangs', 'bangs', [
@@ -67,6 +78,7 @@ export function physicsChains({
         [320, 815],
         [247, 1060],
       ]),
+      0.5 + d * 0.3,
     );
     lock(
       'side' + side,
@@ -89,16 +101,17 @@ export function physicsChains({
       ]),
     );
     const id = 'ear' + side;
-    const [x, y] = pivots[id];
+    if (anatomy.isFixedEar(id)) continue;
+    const [x, y] = pivots[id], step = frame ? (y - index[id].y) / 3.2 : 57;
     const curve = earCurve(motion, id);
     add(
       'ears',
       id,
-      [0, 1, 2, 3].map((i) => [x + d * i * 20, y - i * 57]),
+      [0, 1, 2, 3].map((i) => [x + d * i * 20 * unit, y - i * step]),
       (u, v, place) =>
         point(
           matrices[id],
-          ...place(u + bend(curve, (v - y) / (index[id].y - y)), v),
+          ...place(u + unit * bend(curve, (v - y) / (index[id].y - y)), v),
         ),
     );
   }
@@ -110,17 +123,19 @@ export function physicsChains({
       [875, 640],
       [875, 680],
       [875, 720],
-    ],
-    (x, y, place) => skinTorso(matrices, ...place(x, y), p, rig, turn, motion),
+    ].map(fromBody),
+    (x, y, place) => posed.skin(place(x, y), turn, motion),
   );
-  function flow(id, samples, root, end) {
-    add(id, id, samples, (x, y, place) => {
+  function flow(id, usual) {
+    if (!index[id]) return;
+    const [root, end] = spanOf(id), rows = down(id).map(([x], i) => [x, root + ((end - root) * i) / 3]);
+    add(id, id, frame ? rows : usual, (x, y, place) => {
       const [u, v] = place(
-        x + bend(motion[id] ?? [0, 0, 0, 0], (y - root) / (end - root)),
+        x + bodyUnit * bend(motion[id] ?? [0, 0, 0, 0], (y - root) / (end - root)),
         y,
       );
       return id === 'belt'
-        ? [u + 3 * Math.sin(p.yaw * rad), v - 3 * p.breath]
+        ? [u + 3 * bodyUnit * Math.sin(p.yaw * rad), v - 3 * bodyUnit * p.breath]
         : [u, v];
     });
   }
@@ -132,8 +147,6 @@ export function physicsChains({
       [877, 1145],
       [877, 1255],
     ],
-    925,
-    1260,
   );
   flow(
     'belt',
@@ -143,8 +156,6 @@ export function physicsChains({
       [824, 1010],
       [824, 1040],
     ],
-    946,
-    1046,
   );
   flow(
     'tail',
@@ -154,8 +165,6 @@ export function physicsChains({
       [640, 1780],
       [990, 2030],
     ],
-    1170,
-    2070,
   );
   return chains;
 }
@@ -189,7 +198,7 @@ export function drawPhysics(c, state) {
     c.stroke();
   }
   if (contacts) {
-    const [right, left] = contacts.map((trace) => trace.map((s) => s.limit));
+    const { isShown } = state.posed, [right, left] = contacts.map((trace) => trace.map((s) => isShown(s.limit)));
     path([...right, ...left.reverse()]);
     c.closePath();
     c.fillStyle = '#ec457320';
@@ -205,7 +214,7 @@ export function drawPhysics(c, state) {
           layers[key]?.opacity === 0
         )
           return;
-        dot(edge, '#ff952e', 3);
+        dot(isShown(edge), '#ff952e', 3);
         last = i;
       });
     }

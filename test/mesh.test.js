@@ -593,6 +593,18 @@ test('createPainter uses shared WebGL2 backend when available and caches static 
   assert.equal(clears, 2);
   assert.equal(calls.texImage2D, 2);
 
+  // A character that is too large for the atlas gets a larger one with its next picture, and keeps it.
+  const large = deform(grid({ xs: [0, atlas.width + 40], ys: [0, 90] }), (x, y) => [x, y]), before = atlas.width;
+  p1(target, large, staticSrc, 0, 0);
+  assert.notEqual(drawn.at(-1)[0], atlas);
+  assert.equal(atlas.width, before, 'the pictures of this frame are still needed');
+  for (let i = 0; i < 2; i++) {
+    beginWebGLFrame(makeCanvas);
+    p1(target, large, staticSrc, 0, 0);
+    assert.equal(drawn.at(-1)[0], atlas);
+    assert.deepEqual([atlas.width, atlas.height], [2 * before, 2 * before]);
+  }
+
   gl.isContextLost = () => true;
   assert.equal(beginWebGLFrame(makeCanvas), false);
   p1(target, mesh, staticSrc, 0, 0);

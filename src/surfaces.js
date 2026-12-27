@@ -12,8 +12,8 @@ function lines(lo, hi, step) {
 }
 // Align the two layers to a common six-pixel lattice through the hair
 // parting, regardless of how much transparent padding each PNG contained.
-function detailLines(lo, hi, step, start, end) {
-  const fine = lines(start, end, 6).filter((n) => n > lo && n < hi);
+function detailLines(lo, hi, step, start, end, size) {
+  const fine = lines(start, end, 6 * size).filter((n) => n > lo && n < hi);
   if (!fine.length) return lines(lo, hi, step);
   return [
     ...lines(lo, fine[0], step).slice(0, -1),
@@ -23,11 +23,11 @@ function detailLines(lo, hi, step, start, end) {
 }
 // A static texture only needs triangles that contain ink. Include the
 // adjacent texels touched by bilinear filtering at the edges.
-function trimMesh(mesh, image, left, top, rear) {
+function trimMesh(mesh, image, left, top, rear, toHead) {
   const { data, width, height } = image;
   mesh.triangles = mesh.triangles.filter((indices) => {
     const [a, b, c] = indices.map((i) => mesh.uv[i]);
-    if (rear && [a,b,c].some(([x,y]) => y < 378 && Math.abs(x - 867) < 147))
+    if (rear && [a, b, c].map(toHead).some(([x, y]) => y < 378 && Math.abs(x - 867) < 147))
       return true;
     const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) - left - 0.5));
     const x1 = Math.min(
@@ -47,13 +47,17 @@ function trimMesh(mesh, image, left, top, rear) {
     return false;
   });
 }
-export function createSurfaces(index, textures, makeCanvas) {
-  const cache = new Map();
+/** `head` is the frame of a head with other proportions than the one of the template, see frame.js. */
+export function createSurfaces(index, textures, makeCanvas, head = null) {
+  // A larger head has larger triangles, as nothing on it bends more than on the template.
+  const size = Math.max(1, head?.scale ?? 1);
+  const cache = new Map(), toHead = ([x, y]) => (head ? head.to(x, y) : [x, y]),
+    parting = [[807, 188], [927, 272]].map(([x, y]) => (head ? head.from(x, y) : [x, y]));
   return function surface(
     c,
     meshes,
     id,
-    head,
+    bone,
     project,
     items,
     layers,
@@ -97,7 +101,7 @@ export function createSurfaces(index, textures, makeCanvas) {
       item.width !== width ||
       item.height !== height
     ) {
-      const step =
+      const step = size * (
         id === 'back'
           ? 28
           : id === 'nose'
@@ -106,16 +110,16 @@ export function createSurfaces(index, textures, makeCanvas) {
               ? 18
               : id.startsWith('eye')
                 ? 11
-                : 5;
+                : 5);
       // The small V marks in the part span less than two ordinary rows.
       // Give the two overlapping textures the same sampling in that region.
       const crown = id === 'back' || id === 'bangs';
       const mesh = grid({
         xs: crown
-          ? detailLines(left, right, step, 807, 927)
+          ? detailLines(left, right, step, parting[0][0], parting[1][0], size)
           : lines(left, right, step),
         ys: crown
-          ? detailLines(top, bottom, step, 188, 272)
+          ? detailLines(top, bottom, step, parting[0][1], parting[1][1], size)
           : lines(top, bottom, step),
       });
       const canvas = makeCanvas(width, height),
@@ -134,7 +138,7 @@ export function createSurfaces(index, textures, makeCanvas) {
         ctx.drawImage(textures[id], pad, pad);
         item.source = ctx.getImageData(0, 0, width, height);
         // The rear hair samples a moving region of its texture.
-        trimMesh(mesh, item.source, left, top, id === 'back');
+        trimMesh(mesh, item.source, left, top, id === 'back', toHead);
       }
       cache.set(id, item);
     }
@@ -172,7 +176,7 @@ export function createSurfaces(index, textures, makeCanvas) {
         tx = pivotX + dx * cos - dy * sin;
         ty = pivotY + dx * sin + dy * cos;
       }
-      return point(head, tx, ty);
+      return point(bone, tx, ty);
     });
     meshes[id] = mesh;
     const sampled = mapUV ? { ...mesh, uv: mesh.uv.map(mapUV) } : mesh;

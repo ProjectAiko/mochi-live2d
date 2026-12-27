@@ -168,6 +168,18 @@ void main() {
 // without exhausting browser WebGL context limits.
 const glBackends = new WeakMap();
 
+// The atlas has room for the template. A character with larger pictures gets a larger one, but not one that a phone could not
+// hold.
+const ATLAS = 2048;
+const LARGEST_ATLAS = 4096;
+// Changing its size empties a canvas, so this waits until nothing of the last frame is needed any longer.
+function growAtlas(backend) {
+  const size = Math.min(backend.canvas.width * 2, LARGEST_ATLAS, backend.maxTex);
+  if (!backend.isFull || size <= backend.canvas.width) return;
+  backend.canvas.width = backend.canvas.height = size;
+  backend.isFull = false;
+}
+
 function resetAtlas(backend) {
   backend.packX = 1;
   backend.packY = 1;
@@ -178,6 +190,7 @@ function resetAtlas(backend) {
 export function beginWebGLFrame(makeCanvas) {
   const backend = getWebGL2(makeCanvas);
   if (!backend || backend.lost || backend.gl.isContextLost?.()) return false;
+  growAtlas(backend);
   resetAtlas(backend);
   return true;
 }
@@ -199,7 +212,7 @@ function getWebGL2(makeCanvas) {
   let backend = null;
   try {
     // Room for the full rear hair, torso and face, plus the expression tiles.
-    const canvas = makeCanvas(2048, 2048);
+    const canvas = makeCanvas(ATLAS, ATLAS);
     const gl = canvas?.getContext?.('webgl2', {
       alpha: true,
       antialias: false,
@@ -258,6 +271,7 @@ function getWebGL2(makeCanvas) {
             vboCap: 0,
             iboCap: 0,
             lastIndexKey: null,
+            isFull: false,
             lost: false,
           };
           resetAtlas(backend);
@@ -363,7 +377,11 @@ export function createPainter(makeCanvas) {
     const atlasH = gl.drawingBufferHeight ?? backend.canvas.height;
     if (atlasW !== backend.canvas.width || atlasH !== backend.canvas.height)
       return false;
-    if (pw + 1 > atlasW || ph + 1 > atlasH) return false;
+    const giveUp = () => {
+      backend.isFull = true;
+      return false;
+    };
+    if (pw + 1 > atlasW || ph + 1 > atlasH) return giveUp();
     let slotX = backend.packX;
     let slotY = backend.packY;
     let nextRowH = backend.rowH;
@@ -372,7 +390,7 @@ export function createPainter(makeCanvas) {
       slotY += nextRowH;
       nextRowH = 0;
     }
-    if (slotY + ph > atlasH) return false;
+    if (slotY + ph > atlasH) return giveUp();
     backend.packX = slotX + pw;
     backend.packY = slotY;
     backend.rowH = Math.max(nextRowH, ph);

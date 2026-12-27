@@ -8,22 +8,26 @@ import { createSurfaces } from './surfaces.js';
 import { createLayerBatch } from './layer-batch.js';
 import { around, drawPicture } from './layer-picture.js';
 import { hairSurface, featureSurface } from './head-shape.js';
+import { createAnatomy } from './anatomy.js';
 import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
 import { createArms } from './arms.js';
 import { isSign } from './hands.js';
-import { ARMS, defaults, layerMatrix, point, poseBones, skinTorso } from './skeleton.js';
+import { ARMS, compose, defaults, layerMatrix, point } from './skeleton.js';
 import { cover, grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
 const rad = Math.PI / 180;
 // Where the skin of the neck goes over into the torso, below the old V cut.
 const COLLAR = { from: 528, to: 561 };
+// How much of its height the picture of the upper lashes keeps on a closed eye, and which of its rows lies where the lids meet.
+const CLOSED = { height: 0.45, at: 0.45 };
 // The neck lies under that much of the torso up there if both were painted for each other.
 const SHARED = 0.5;
 // Let one continuous skin surface own the neck. Crossfade into the torso below the V cut, keeping the shoulders and collar
 // intact. Clothes that were painted to lie on a neck stay whole.
-function blendCollar({ body: at, neck }, { body, neck: skin }) {
-  const data = body.data.slice(), rows = clamp(COLLAR.to + 1 - at.y, 0, body.height);
+function blendCollar({ body: at, neck }, { body, neck: skin }, frame) {
+  const data = body.data.slice(), rowAt = (y) => (frame ? frame.from(0, y)[1] : y),
+    place = frame ? frame.to : (x, y) => [x, y], rows = clamp(Math.ceil(rowAt(COLLAR.to + 1)) - at.y, 0, body.height);
   const alphaOfNeck = (x, y) =>
     (x < 0 || y < 0 || x >= skin.width || y >= skin.height ? 0 : skin.data[(y * skin.width + x) * 4 + 3]);
   let all = 0, under = 0;
@@ -33,24 +37,29 @@ function blendCollar({ body: at, neck }, { body, neck: skin }) {
       if (!data[i]) continue;
       all++;
       if (alphaOfNeck(Math.round(x + at.x - neck.x), Math.round(y + at.y - neck.y)) > 200) under++;
-      const end = COLLAR.to - 19 * clamp((Math.abs(x + at.x - 875) - 23) / 12, 0, 1),
-        t = clamp((at.y + y - COLLAR.from) / (end - COLLAR.from), 0, 1);
+      const [u, v] = place(x + at.x, at.y + y), end = COLLAR.to - 19 * clamp((Math.abs(u - 875) - 23) / 12, 0, 1),
+        t = clamp((v - COLLAR.from) / (end - COLLAR.from), 0, 1);
       data[i] *= t * t * (3 - 2 * t);
     }
   }
   return under < all * SHARED ? body : { width: body.width, height: body.height, data };
 }
+const SPANS = {
+  tail: { rows: [1170, 2070], share: 0.095 }, skirt: { rows: [925, 1260], share: 0.155 }, belt: { rows: [946, 1046], share: 0.6 },
+};
 // Compositing is shared by the desktop browser and the headless render tests.
 export function createRenderer(doc, textures, makeCanvas) {
   const index = Object.fromEntries(doc.parts.map((p) => [p.id, p])),
-    A = doc.pivots;
+    A = doc.pivots, anatomy = createAnatomy(doc), { unit, bodyUnit, frame } = anatomy,
+    // The rows on which the lids meet
+    lids = { R: doc.joints?.eyes.R.lids ?? 426, L: doc.joints?.eyes.L.lids ?? 426 };
   // Whatever is inside of a mask is put together here. There are characters with large eyes.
   const masks = doc.parts.filter(({ id }) => doc.parts.some(({ mask }) => mask === id)), margin = 48,
     sizeOf = (side, least) => Math.max(least, ...masks.map((part) => part[side] + 2 * margin)),
     scratch = makeCanvas(sizeOf('width', 220), sizeOf('height', 180)),
     m = scratch.getContext('2d');
   const buffers = new Map();
-  const surface = createSurfaces(index, textures, makeCanvas);
+  const surface = createSurfaces(index, textures, makeCanvas, frame?.head);
   function draw(c, id, layers, alpha = 1) {
     const part = index[id],
       patch = layers[id];
@@ -62,7 +71,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     drawPicture(c, textures[id], part, patch);
     c.restore();
   }
-  function clipped(c, mask, inside, layers, moveX = 0, moveY = 0, lid = 1) {
+  function clipped(c, mask, inside, layers, moveX = 0, moveY = 0, lid = 1, lidAt = 0) {
     if (layers[mask]?.visible === false) return;
     const part = index[mask],
       x = part.x + (layers[mask]?.x || 0) - margin,
@@ -80,7 +89,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     m.drawImage(
       textures[mask],
       margin,
-      margin + (426 - part.y - (layers[mask]?.y || 0)) * (1 - lid),
+      margin + (lidAt - part.y - (layers[mask]?.y || 0)) * (1 - lid),
       part.width,
       part.height * lid,
     );
@@ -88,13 +97,13 @@ export function createRenderer(doc, textures, makeCanvas) {
     c.drawImage(scratch, x, y);
   }
   // Sample a cubic through the joints in one common coordinate system for connected locks.
-  function flow(c, id, curve, layers, root, end) {
+  function flow(c, id, bent, layers, root, end, size = bodyUnit) {
     const q = index[id],
       patch = layers[id];
     if (patch?.visible === false) return;
     const opacity = patch?.opacity ?? 1;
     if (opacity <= 0) return;
-    const pad = 100;
+    const pad = Math.ceil(100 * Math.max(1, size)), curve = bent.map((shift) => shift * size);
     if (!buffers.has(id))
       buffers.set(id, makeCanvas(q.width + pad * 2, q.height));
     const tile = buffers.get(id),
@@ -110,7 +119,7 @@ export function createRenderer(doc, textures, makeCanvas) {
       // Fabric fans out below the waistband. Reserve room for both edges
       // even when a strong gust has already moved the entire row sideways.
       const flare = id === 'skirt'
-        ? Math.min(100 - Math.abs(dx), 16 * v * v * Math.tanh(Math.abs(dx) / 20))
+        ? Math.min(pad - Math.abs(dx), 16 * size * v * v * Math.tanh(Math.abs(dx) / (20 * size)))
         : 0;
       const height = Math.min(2, q.height - y);
       g.drawImage(
@@ -130,14 +139,20 @@ export function createRenderer(doc, textures, makeCanvas) {
     drawPicture(c, tile, q, patch, q.x - pad);
     c.restore();
   }
+  // Between which rows something bends. The cloth and the tail of another character begin somewhere else, but in the same way.
+  const spanOf = (id) => {
+    const { rows, share } = SPANS[id], { y, height } = index[id];
+    return frame ? [y + share * height, y + height] : rows;
+  };
   const specs = Object.fromEntries(Object.entries(doc.meshes).map(([key, spec]) => [key, cover(spec, index[key])])),
     topology = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, grid(spec)]));
-  const forms = faceKeyforms(topology.face.uv);
+  const onTemplate = (uv) => (frame ? uv.map(anatomy.toHead) : uv), forms = faceKeyforms(onTemplate(topology.face.uv));
   const painters = Object.fromEntries(
     Object.keys(topology).map((key) => [key, createPainter(makeCanvas)]),
   );
-  const skin = sampleSkin(index.face, textures.face, makeCanvas);
-  const drawJaw = createJaw(makeCanvas, index.face, textures.face, skin);
+  const skin = sampleSkin(index.face, textures.face, makeCanvas, anatomy.fromHead);
+  // The underside of the jaw was painted for the template. Any other face has its own style.
+  const drawJaw = frame ? null : createJaw(makeCanvas, index.face, textures.face, skin);
   const skinSources = {};
   for (const key of ['neck', 'body']) {
     const { width, height } = index[key],
@@ -146,7 +161,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     ctx.drawImage(textures[key], 0, 0);
     skinSources[key] = ctx.getImageData(0, 0, width, height);
   }
-  const blendedBody = blendCollar(index, skinSources);
+  const blendedBody = blendCollar(index, skinSources, frame?.body);
   const arms = createArms(doc, textures, makeCanvas, skinSources.body);
   // An arm has two bones that meet at its elbow, and a third one if its hand is a layer. Where they are depends on its pictures.
   const skeletonOf = (layers) => doc.skeleton.flatMap((bone) => {
@@ -187,7 +202,10 @@ export function createRenderer(doc, textures, makeCanvas) {
     fc.translate(-x, -y);
     const part = (id, a = 1) => draw(fc, id, layers, a);
     part('face');
-    shadeFace(fc, p, rig, layers.nose);
+    fc.save();
+    if (frame) fc.transform(...frame.head.pen);
+    shadeFace(fc, p, rig, layers.nose, frame && skin, unit);
+    fc.restore();
     part('blush');
     const blushBoost = clamp((p.blush ?? 0) + (p.cheekPuff ?? 0) * 0.35, 0, 1);
     if (blushBoost > 0) part('blush', blushBoost);
@@ -207,11 +225,21 @@ export function createRenderer(doc, textures, makeCanvas) {
     };
   }
 
+  // Without a picture of a closed eye, the upper lashes come down and turn over.
+  function closeWithLashes(c, side, layers, alpha) {
+    const lashes = index['upper' + side];
+    if (!lashes) return;
+    c.save();
+    c.translate(0, lids[side] - lashes.y - lashes.height * CLOSED.at);
+    around(c, [lashes.x + lashes.width / 2, lashes.y + lashes.height * CLOSED.at], 0, 1, -CLOSED.height);
+    draw(c, 'upper' + side, layers, alpha);
+    c.restore();
+  }
   function drawFeatures(c, p, rig, layers, meshes, head, warpOf, isolated) {
     const project = (id, anchor, parts, compose) => {
       const solo = isolated?.find((name) => parts.includes(name));
       if (isolated && !solo) return;
-      const base = featureSurface(id, anchor, p, rig);
+      const base = featureSurface(id, anatomy.toHead(anchor), p, rig);
       const mapped = warpOf
         ? (x, y) => {
             const [u, v] = base(x, y);
@@ -224,7 +252,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         parts = [solo];
         compose = (ctx) => draw(ctx, solo, layers);
       }
-      surface(c, meshes, id, head, mapped, parts, layers, compose);
+      surface(c, meshes, id, head, anatomy.onHead(mapped), parts, layers, compose);
     };
     project('nose', A.nose, ['nose']);
     for (const side of ['R', 'L']) {
@@ -260,7 +288,7 @@ export function createRenderer(doc, textures, makeCanvas) {
             wide * 5.5;
           const rotBrow =
             d * (browMood < 0 ? browMood * 0.34 : browMood * 0.26 - Math.max(0, sideOffset) * 0.14);
-          ctx.translate(dxBrow, dyBrow);
+          ctx.translate(dxBrow * unit, dyBrow * unit);
           around(ctx, [bx, by], rotBrow);
           part('brow');
           ctx.restore();
@@ -273,7 +301,7 @@ export function createRenderer(doc, textures, makeCanvas) {
           ctx.save();
           ctx.globalAlpha *= clamp((0.88 - shut) / 0.18, 0, 1);
           ctx.save();
-          around(ctx, [A[side][0], 426], 0, 1, lidOpen);
+          around(ctx, [A[side][0], lids[side]], 0, 1, lidOpen);
           part('white');
           ctx.restore();
           const gx = clamp(p.gaze ?? 0, -1, 1);
@@ -285,12 +313,13 @@ export function createRenderer(doc, textures, makeCanvas) {
             'white' + side,
             ['iris' + side, 'glint' + side],
             layers,
-            gx * 16 + Math.sin(p.yaw * rad) * 3 * (1 - clamp(Math.abs(gx) * 2.5, 0, 1)),
-            -gy * 11 - Math.sin(p.pitch * rad) * 2 * (1 - clamp(Math.abs(gy) * 2.5, 0, 1)),
+            (gx * 16 + Math.sin(p.yaw * rad) * 3 * (1 - clamp(Math.abs(gx) * 2.5, 0, 1))) * unit,
+            (-gy * 11 - Math.sin(p.pitch * rad) * 2 * (1 - clamp(Math.abs(gy) * 2.5, 0, 1))) * unit,
             lid,
+            lids[side],
           );
           ctx.restore();
-          around(ctx, [A[side][0], 426], 0, 1, lidOpen);
+          around(ctx, [A[side][0], lids[side]], 0, 1, lidOpen);
           part('lower');
           part('upper', clamp(lid * 3, 0, 1));
           ctx.restore();
@@ -302,10 +331,12 @@ export function createRenderer(doc, textures, makeCanvas) {
             const ux = up.x + up.width * 0.5;
             const uy = up.y + up.height * 0.5;
             ctx.save();
-            ctx.translate(0, 11);
+            ctx.translate(0, 11 * unit);
             around(ctx, [ux, uy], 0, 1.02, 0.82);
             part('upper', shutAlpha);
             ctx.restore();
+          } else if (index['shut' + side]?.missing) {
+            closeWithLashes(ctx, side, layers, shutAlpha);
           } else {
             part('shut', shutAlpha);
           }
@@ -332,7 +363,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         const syOpen = clamp(0.14 + 0.90 * p.open, 0.14, 1.12);
         ctx.save();
         if (mX !== 0) {
-          ctx.translate(mX * 7, 0);
+          ctx.translate(mX * 7 * unit, 0);
           around(ctx, A.mouth, mX * 0.08);
         }
         if (closed > 0) {
@@ -384,7 +415,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     const batch = beginWebGLFrame(makeCanvas) ? createLayerBatch(target) : null;
     const c = batch ?? target;
     p = { ...p, jawLift: rig.jawLift ?? 1 };
-    const matrices = poseBones(doc, p, motion, rig),
+    const posed = anatomy.pose(p, motion, rig), { matrices } = posed,
       meshes = {},
       armPoses = {};
     for (const [i, side] of ['R', 'L'].entries()) {
@@ -407,15 +438,18 @@ export function createRenderer(doc, textures, makeCanvas) {
     const warpOf = createWarpEvaluator(warps, p.yaw, p.pitch);
     const strands = (state) => {
       const cap = hairSurface(p, rig, turn, state);
-      return { ...cap, ...longHair(p, rig, turn, state, cap) };
+      // An ear of a human is a part of the face.
+      const ears = (x, y) => localFace(x, y, p, rig.depth);
+      return { ...cap, ...longHair(p, rig, turn, state, cap), earR: ears, earL: ears };
     };
     let hair = strands(motion);
     const contacts = debug.contacts ? [] : null;
     if (contacts || motion.sideL.some(Boolean) || motion.sideR.some(Boolean)) {
       const zero = [0, 0, 0, 0];
       const rest = strands({ ...motion, sideL: zero, sideR: zero });
-      hair = constrainLocks(hair, rest, matrices, p, rig, turn, motion, contacts, { index, layers, warpOf });
+      hair = constrainLocks(hair, rest, posed.model, p, rig, turn, motion, contacts, { index, layers, warpOf, anatomy, posed });
     }
+    const backUV = (place) => anatomy.fromHead(hair.backUV(anatomy.toHead(place)));
     const hairPart = (target, id) => {
       // A manually adjusted shadow is relative to the fringe.
       let offsets = layers;
@@ -436,8 +470,8 @@ export function createRenderer(doc, textures, makeCanvas) {
             return [u + dx, v + dy];
           }
         : base;
-      surface(target, meshes, id, matrices.head, mapped, [id], offsets,
-        undefined, id === 'back' ? hair.backUV : undefined);
+      surface(target, meshes, id, matrices.head, anatomy.onHead(mapped), [id], offsets,
+        undefined, id === 'back' && hair.backUV ? backUV : undefined);
     };
     const bone = (id, fn) => {
       c.save();
@@ -449,7 +483,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     const bendTorso = (key, patch) => {
       const placed = layerMatrix(index[key], patch);
       return deform(topology[key], (x, y) =>
-        skinTorso(matrices, ...point(placed, x, y), p, rig, turn, key === 'body' ? motion : null));
+        posed.skin(point(placed, x, y), turn, key === 'body' ? motion : null));
     };
     const body = bendTorso('body', layers.body);
     const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(specs.body, vertices));
@@ -465,7 +499,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     const ear = (id) => {
       const curve = earCurve(motion, id);
       if (!curve[3]) return part(id);
-      flow(c, id, curve, layers, A[id][1], index[id].y);
+      flow(c, id, curve, layers, A[id][1], index[id].y, unit);
     };
     const jawShade =
       layers.face?.visible === false
@@ -475,9 +509,9 @@ export function createRenderer(doc, textures, makeCanvas) {
     let inset, neckMask;
     const castJaw = jawShade || amount * rig.jawShadow
       ? (ctx) => {
-          const x = 874 + (layers.face?.x || 0);
-          const y = 522 + (layers.face?.y || 0);
-          const chin = localFace(x, y, p, rig.depth);
+          const [chinX, chinY] = anatomy.fromHead([874, 522]);
+          const [x, y] = anatomy.toHead([chinX + (layers.face?.x || 0), chinY + (layers.face?.y || 0)]);
+          let chin = localFace(x, y, p, rig.depth), { head } = matrices;
           if (warpOf) {
             const [dx, dy] = warpOf('face', x, y);
             chin[0] += dx;
@@ -489,10 +523,12 @@ export function createRenderer(doc, textures, makeCanvas) {
           for (let i = 1; i < inset.length; i++) ctx.lineTo(...inset[i]);
           ctx.closePath();
           ctx.clip();
-          shadeThroat(ctx, matrices.head, chin, p, rig, skin);
-          shadeJaw(ctx, matrices.head, chin, p.yaw / 30, p.pitch / 30,
-            jawShade, amount * rig.jawShadow);
-
+          if (frame) {
+            head = compose(head, [unit, 0, 0, unit, ...anatomy.fromHead(chin)]);
+            chin = [0, 0];
+          }
+          shadeThroat(ctx, head, chin, p, rig, skin);
+          shadeJaw(ctx, head, chin, p.yaw / 30, p.pitch / 30, jawShade, amount * rig.jawShadow);
         }
       : null;
     const drawSkin = (key) => {
@@ -514,7 +550,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         key === 'neck' ? castJaw : null,
         key === 'neck' && layers.face?.visible !== false ? (tile) => {
           neckMask = tile;
-          inset = traceNeck(tile);
+          inset = traceNeck(tile, !frame);
         } : null,
       );
       c.restore();
@@ -522,18 +558,14 @@ export function createRenderer(doc, textures, makeCanvas) {
     };
     const drawFaceGroup = () => {
       const face = paintFace(layers, p, rig);
-      const local = blendVertices(
-        face.base.uv,
-        face.base === topology.face ? forms : faceKeyforms(face.base.uv),
-        p,
-        rig.depth,
-      );
+      const uv = onTemplate(face.base.uv);
+      const local = blendVertices(uv, face.base === topology.face ? forms : faceKeyforms(uv), p, rig.depth);
       const puff = clamp(p.cheekPuff ?? 0, 0, 1);
       meshes.face = {
         ...face.base,
         vertices: local.map(([x, y], i) => {
           let px = x, py = y;
-          const [ux, uy] = face.base.uv[i];
+          const [ux, uy] = uv[i];
           if (puff > 0) {
             const wy = Math.exp(-(((uy - 472) / 36) ** 2));
             const side = ux - 874;
@@ -546,7 +578,7 @@ export function createRenderer(doc, textures, makeCanvas) {
             px += dx;
             py += dy;
           }
-          return point(matrices.head, px, py);
+          return point(matrices.head, ...anatomy.fromHead([px, py]));
         }),
       };
 
@@ -567,13 +599,13 @@ export function createRenderer(doc, textures, makeCanvas) {
       drawFeatures(c, p, rig, layers, meshes, matrices.head, warpOf, isolated);
     };
     const stages = [
-      { id: 'tail', fn: () => flow(c, 'tail', motion.tail, layers, 1170, 2070) },
+      { id: 'tail', fn: () => flow(c, 'tail', motion.tail, layers, ...spanOf('tail')) },
       { id: 'back', fn: () => hairPart(c, 'back') },
       ...['armR', 'armL'].map((id) => ({ id, fn: () => drawArm(id) })),
       ...['thigh', 'calf', 'shoe'].flatMap((k) =>
         ['R', 'L'].map((s) => ({ id: k + s, fn: () => part(k + s) })),
       ),
-      { id: 'skirt', fn: () => flow(c, 'skirt', motion.skirt, layers, 925, 1260) },
+      { id: 'skirt', fn: () => flow(c, 'skirt', motion.skirt, layers, ...spanOf('skirt')) },
       { id: 'neck', fn: () => drawSkin('neck') },
       { id: 'body', fn: () => drawSkin('body') },
       {
@@ -581,15 +613,15 @@ export function createRenderer(doc, textures, makeCanvas) {
         fn: () => {
           c.save();
           if (p.lean) c.transform(...matrices.waist);
-          c.translate(yaw * 3, -p.breath * 3);
+          c.translate(yaw * 3 * bodyUnit, -p.breath * 3 * bodyUnit);
           // Keep the blossom and gold ring fixed, bending only the fringe.
-          if (motion.belt?.some(Boolean)) flow(c, 'belt', motion.belt, layers, 946, 1046);
+          if (motion.belt?.some(Boolean)) flow(c, 'belt', motion.belt, layers, ...spanOf('belt'));
           else part('belt');
           c.restore();
         },
       },
       ...['R', 'L'].map((s) => ({ id: 'mid' + s, fn: () => hairPart(c, 'mid' + s) })),
-      ...['earR', 'earL'].map((id) => ({ id, fn: () => bone(id, () => ear(id)) })),
+      ...['earR', 'earL'].map((id) => ({ id, fn: () => (anatomy.isFixedEar(id) ? hairPart(c, id) : bone(id, () => ear(id))) })),
       { id: 'face', fn: drawFaceGroup },
       ...['sideR', 'sideL', 'bangs', 'flower'].map((name) => ({
         id: name,
@@ -604,10 +636,10 @@ export function createRenderer(doc, textures, makeCanvas) {
     for (const stage of stages) stage.fn();
     batch?.flush();
     if (debug.mesh || debug.bones || debug.warp)
-      guides(target, skeletonOf(layers), matrices, meshes, debug, warps, p);
+      guides(target, skeletonOf(layers), matrices, meshes, debug, warps, p, anatomy);
     if (contacts || debug.physicsGroup)
       drawPhysics(target, { contacts, group: debug.physicsGroup, pixelRatio: debug.pixelRatio, index, layers,
-        matrices, p, rig, turn, motion, hair, warpOf, pivots: A,
+        matrices, p, rig, turn, motion, hair, warpOf, pivots: A, anatomy, posed, spanOf,
         sleeves: ARMS.map((id) => ({ id, points: armPoses[id].sleeveLine?.() })) });
     return { matrices, meshes };
   }
@@ -625,7 +657,7 @@ const meshGroups = {
   eyes: ['eyeR', 'eyeL'],
   expression: ['nose', 'mouth'],
 };
-function guides(c, skeleton, bones, meshes, debug, warps, p) {
+function guides(c, skeleton, bones, meshes, debug, warps, p, { fromHead }) {
   c.save();
   const scale = Math.hypot(c.getTransform().a, c.getTransform().b) || 1;
   if (debug.mesh) {
@@ -693,7 +725,7 @@ function guides(c, skeleton, bones, meshes, debug, warps, p) {
           px += dx;
           py += dy;
         }
-        return point(bones.head, px, py);
+        return point(bones.head, ...fromHead([px, py]));
       };
       // Draw 5×5 subdivision curves (Live2D style) inside the 3×3 lattice.
       c.lineWidth = 1.2 / scale;
@@ -720,7 +752,7 @@ function guides(c, skeleton, bones, meshes, debug, warps, p) {
       c.lineWidth = 2 / scale;
       c.strokeStyle = '#0f766e';
       c.beginPath();
-      const handles = info.points.map(({ pos }) => point(bones.head, ...pos));
+      const handles = info.points.map(({ pos }) => point(bones.head, ...fromHead(pos)));
       for (let i = 0; i < 3; i++) {
         for (const [start, step] of [[i * 3, 1], [i, 3]]) {
           c.moveTo(...handles[start]);

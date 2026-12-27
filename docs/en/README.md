@@ -42,7 +42,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 ## Features
 
 - **Layer editing.** Drag parts on the canvas and adjust position, scale, rotation, opacity and stacking order, or lock a layer to protect it. The original PNGs never change. See [Adjust layers](#adjust-layers).
-- **Your own characters.** Import a layered PSD as a new character. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration).
+- **Your own characters.** Import a layered PSD as a new character. Its layers do not need special names. The built-in Aiko stays untouched. See [Make a model from one illustration](#make-a-model-from-one-illustration) and [Import other PSDs](#import-other-psds).
 - **Head turns and face shape.** Each of the nine directions has its own 3×3 warp grid. Drag the handles to reshape the face.
 - **Physics.** Set gain, stiffness, damping and wind separately for the hair, ears, tail, skirt, sleeves and other parts.
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
@@ -80,6 +80,21 @@ You can start from a single flat illustration. An AI tool separates the layers; 
 5. Adjust positions with **Align layers**, test head turns and expressions, then save a copy with **Back up project**.
 
 Sections 5 and 6 of the prompt file cover PSD assembly and the full checklist.
+
+## Import other PSDs
+
+A PSD without the fixed IDs can be imported as it is.
+
+1. Open **Characters & Files**, select **Choose PSD to Import**, and pick the PSD.
+2. **Match Layers to Parts** opens. It shows which part each layer was taken for, judging by the names of layers and folders (Japanese, English or Chinese), their order and their position.
+3. Check the layers under **To check**. Point at one to see where it is in the picture on the left. If it is wrong, choose the part and the side again, or **Do not use**.
+4. Select **Import Like This**. Your choices are saved and used again by **Update PSD**.
+
+Backgrounds, weapons, effects and hidden layers are only used if you choose them. If a part has several layers, they become one picture.
+
+The import finds the face, the eyes, the shoulders and the waist in the pictures, and fits the bones, the warp grids and the camera views to them. Hair, tails and skirts swing to suit their length, which you can change in the **Physics** tab. If there is no picture of closed eyes, the upper lashes close the eye.
+
+> A character moves best if it faces you, and if both eyes, the mouth, the face, the neck, the body and each arm are on layers of their own.
 
 ## Adjust layers
 
@@ -295,7 +310,7 @@ Separating layers with AI happens outside the editor. Your illustration is uploa
 
 Exported layers are named `fixed English ID · display name`. The same back hair layer is `back · Back Hair` in English and `back · 後ろ髪` in Japanese.
 
-When you rename a layer, **keep the ID and separator at the start**. Import matches the ID first, so a PSD exported in another language still works. Legacy Chinese names are also accepted. The PSD made by `npm run build` always uses Japanese names.
+When you rename a layer, **keep the ID and separator at the start**. Import matches the ID first, so a PSD exported in another language still works. Layers without an ID are recognized by their name and position (see [Import other PSDs](#import-other-psds)). Legacy Chinese names are also accepted. The PSD made by `npm run build` always uses Japanese names.
 
 ## FAQ
 
@@ -303,7 +318,7 @@ When you rename a layer, **keep the ID and separator at the start**. Import matc
 
 **Do I need all 62 layers?** No. Skip the parts your character does not have, but include the ones needed for movement, such as the eyes and mouth.
 
-**Why does it say "No matching parts"?** The layer names do not match. Use the PNG file names, such as `Hair_Back`, or keep the ID at the start of each exported name.
+**Why does it say "This PSD has no layer that can be used"?** No layer with a picture was found. Keep the layers separate and rasterize them before you save.
 
 **Can I import a GIMP `.xcf`?** No. Export it as a `.psd` in GIMP first.
 
@@ -332,7 +347,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-Next is v1.0, which is planned to recognize the parts in the layers of a PSD, and to fit bones and warp grids to the proportions of each character. See the [full roadmap](./ROADMAP.md).
+Next is v1.0, which imports PSDs that other people made, and fits the bones and the way things swing to the proportions of each character. Better tracking of arms, wrists and fingers is planned to follow. See the [full roadmap](./ROADMAP.md).
 
 ## License
 

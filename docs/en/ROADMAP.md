@@ -44,6 +44,6 @@ Latest release [v0.9.0](./README.md) · 2026-12-26
 
 ## v1.0 General Character Creation
 
-- [ ] Automatic PSD part detection with manual fallback assignment
-- [ ] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
+- [x] Automatic PSD part detection with manual fallback assignment
+- [x] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
 - [ ] Steadier arm tracking, and tracking for wrists and fingers

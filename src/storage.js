@@ -109,6 +109,7 @@ export function createCharacterStore(options = {}) {
       ...(record.layerParts && { layerParts: structuredClone(record.layerParts) }),
       ...(record.borrowed && { borrowed: { ...record.borrowed } }),
       ...(record.layerOrder && { layerOrder: [...record.layerOrder] }),
+      ...(record.joints && { joints: structuredClone(record.joints) }),
       createdAt: record.createdAt || now,
       updatedAt: now,
     };

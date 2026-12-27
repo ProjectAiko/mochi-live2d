@@ -75,6 +75,14 @@ export function placesOf(limbs, placed) {
   return { places, step };
 }
 
+// An elbow is found by lengths that were measured on the template, so the arm is looked at in that size.
+function findElbowOf(places, step, shoulder, chosen, size) {
+  if (size === 1) return findElbow(places, step, shoulder, chosen);
+  const smaller = (place) => place && place.map((value) => value / size), larger = (place) => place.map((value) => value * size),
+    found = findElbow(places.map(smaller), step / size, smaller(shoulder), smaller(chosen));
+  return { ...found, at: chosen ?? larger(found.at), hand: larger(found.hand), half: found.half * size };
+}
+
 // The hand with its wrist, if it has a layer.
 function handOf(limb, placed, elbow, chosen) {
   if (!limb) return null;
@@ -88,7 +96,7 @@ function handOf(limb, placed, elbow, chosen) {
 /**
  * Finds the joints of an arm wherever the settings of its layers have put them.
  * @param {ReturnType<typeof readLimbs>} limbs
- * @param {[number, number]} shoulder
+ * @param {[number, number, number?]} shoulder and how large the arm is, compared with the one of the template
  * @param {number} side in which the arm is raised, -1 or 1
  * @returns a function of these settings. It returns the same object as long as they stay the same. In there, `elbow` is what
  *   findElbow has found in the picture of the arm. `at`, `wrist` and `tip` are the joints and the end of the hand on the stage at
@@ -98,7 +106,7 @@ export function createJoints(limbs, shoulder, side) {
   const all = Object.values(limbs);
   const find = remember((placed, chosenElbow, chosenWrist) => {
     const { places, step } = placesOf(limbs, placed),
-      elbow = findElbow(places, step, pointBefore(placed.arm, ...shoulder), chosenElbow),
+      elbow = findElbowOf(places, step, pointBefore(placed.arm, ...shoulder), chosenElbow, shoulder[2] ?? 1),
       [at, tip] = [elbow.at, elbow.hand].map((place) => point(placed.arm, ...place)),
       hand = handOf(limbs.hand, placed.hand, at, chosenWrist),
       [x, y] = hand?.wrist ?? tip;

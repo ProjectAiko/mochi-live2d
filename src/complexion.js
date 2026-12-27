@@ -1,9 +1,22 @@
 // Add soft colour to the existing skin in bind space, before the face mesh
 // and the hair shadow. The edge is clipped by the original painted alpha.
-export function shadeFace(ctx, p, rig, nose) {
+// The colours were chosen for this skin. On any other one they are as much darker, and a face that is not covered by as much
+// hair needs less of them.
+const PAINTED_FOR = [253, 232, 220];
+const LESS = 0.4;
+function onSkin(color, skin) {
+  const shades = [1, 3, 5].map((at, n) => {
+    const shade = parseInt(color.slice(at, at + 2), 16);
+    return Math.min(255, Math.round((shade * skin[n]) / PAINTED_FOR[n]));
+  });
+  return '#' + shades.map((shade) => shade.toString(16).padStart(2, '0')).join('');
+}
+
+/** `skin` is the colour of a face with other proportions than the one of the template, and `unit` is how large it is. */
+export function shadeFace(ctx, p, rig, nose, skin = null, unit = 1) {
   const yaw = p.yaw / 30,
     pitch = p.pitch / 30;
-  const strength = rig.shade * rig.depth;
+  const strength = rig.shade * rig.depth * (skin ? LESS : 1);
   if (!strength || (!yaw && !pitch)) return;
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
@@ -13,8 +26,9 @@ export function shadeFace(ctx, p, rig, nose) {
     ctx.translate(x, y);
     ctx.scale(w, h);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, color);
-    g.addColorStop(1, color + '00');
+    const shade = skin ? onSkin(color, skin) : color;
+    g.addColorStop(0, shade);
+    g.addColorStop(1, shade + '00');
     ctx.fillStyle = g;
     ctx.globalAlpha = Math.min(1, amount * strength);
     ctx.fillRect(-1, -1, 2, 2);
@@ -34,8 +48,8 @@ export function shadeFace(ctx, p, rig, nose) {
   // The nose layer supplies the ink and glint. Only add the soft cast shadow.
   if (nose?.visible !== false)
     wash(
-      871 + 6 * yaw + (nose?.x || 0),
-      448 + (nose?.y || 0),
+      871 + 6 * yaw + (nose?.x || 0) / unit,
+      448 + (nose?.y || 0) / unit,
       9,
       9,
       '#ce6264',

@@ -1,4 +1,5 @@
 import { isOptional } from './hands.js';
+import { readJoints } from './joints.js';
 import { readSettings } from './motion.js';
 import { compactLayer } from './layer-stage.js';
 import { wasBuiltIn } from './replaced-art.js';
@@ -25,15 +26,16 @@ export function createEditStore(doc) {
   const memory = new Map();
   const key = (id) => 'mochi-edits-v1:' + doc.id + ':' + id;
 
-  function load(id) {
+  /** `model` tells how the springs of the character are set unless somebody has changed them. */
+  function load(id, model = doc) {
     let raw = memory.get(id);
     if (!raw) {
       try {
         raw = globalThis.localStorage?.getItem(key(id));
       } catch {}
     }
-    if (!raw) return initialEdits(doc);
-    return { ...initialEdits(doc), ...readSettings(doc, raw) };
+    if (!raw) return initialEdits(model);
+    return { ...initialEdits(model), ...readSettings(doc, raw) };
   }
 
   function save(id, state, persistent = true) {
@@ -120,6 +122,7 @@ export function projectFile(doc, name, state) {
     format: 'mochi-character/1',
     name,
     settings: settingsFile(doc, state),
+    ...(doc.joints && { joints: doc.joints }),
     parts: doc.parts.map(({ id, x, y, width, height, url, missing }) => ({
       id,
       x,
@@ -175,6 +178,7 @@ export function readProject(doc, raw) {
     name: project.name.trim(),
     updates,
     unmatched: [],
+    joints: readJoints(project.joints),
     state: {
       ...initialEdits(doc),
       ...readSettings(doc, project.settings),

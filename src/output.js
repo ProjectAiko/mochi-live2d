@@ -1,5 +1,6 @@
-import { mixCamera, outputCamera } from './camera.js';
+import { mixCamera, outputCamera, shotsOf } from './camera.js';
 import { createAssetBuilder } from './character-assets.js';
+import { modelFor } from './character-model.js';
 import { initialEdits, readProject, withVisibility } from './edit-state.js';
 import { idlePose } from './idle.js';
 import { picked } from './keyframes.js';
@@ -77,7 +78,8 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
     wanted = null,
     settings = initialEdits(doc),
     shown = BUILTIN_CHARACTER_ID,
-    render = createRenderer(doc, textures, makeCanvas);
+    render = createRenderer(doc, textures, makeCanvas),
+    shots = shotsOf(doc);
   let last = null,
     pose = { ...neutral },
     target = null,
@@ -103,7 +105,9 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
     if (!live && (settings.idle !== idle || idle === 'timeline')) performer.cut();
     if (shown === next.id) return;
     shown = next.id;
-    render = createRenderer({ ...doc, parts: next.parts }, next.textures, makeCanvas);
+    const model = modelFor(doc, next.parts, doc.parts, next.joints);
+    render = createRenderer(model, next.textures, makeCanvas);
+    shots = shotsOf(model);
     dynamics.reset();
   }
 
@@ -111,11 +115,11 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
     const turn = ++loading,
       id = documentId(text);
     if (id !== artwork.id) {
-      const { updates } = readProject(doc, project);
+      const { updates, joints } = readProject(doc, project);
       building = buildAssets(Object.fromEntries(updates.map((p) => [p.id, p])));
       const assets = await building;
       if (turn !== loading) return;
-      artwork = { id, text, ...assets };
+      artwork = { id, text, joints, ...assets };
     }
     show();
   }
@@ -254,7 +258,7 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
   }
 
   function moveCamera(dt) {
-    camera = outputCamera(options.view, canvas.width, canvas.height, pose);
+    camera = outputCamera(options.view, canvas.width, canvas.height, pose, shots);
     if (cameraTime >= VIEW_TIME) return;
     cameraTime += dt;
     camera = mixCamera(cameraFrom, camera, smooth(Math.min(1, cameraTime / VIEW_TIME)));

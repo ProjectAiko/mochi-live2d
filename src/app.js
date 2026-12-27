@@ -41,7 +41,9 @@ import {
 } from './motion.js';
 import { defaults, point, rigControls } from './skeleton.js';
 import { createRenderer } from './render.js';
-import { stageCamera } from './camera.js';
+import { shotsOf, stageCamera } from './camera.js';
+import { measureCharacter, modelFor, storedParts } from './character-model.js';
+import { refitGroups } from './physics-fit.js';
 import { createAssetBuilder } from './character-assets.js';
 import { startOutput } from './output.js';
 import { createLivePanel } from './live-panel.js';
@@ -192,7 +194,10 @@ async function main() {
 
   const screen = $('screen'),
     c = screen.getContext('2d');
-  let render = createRenderer(doc, textures, makeCanvas);
+  // The model with the bones of the character that is on the stage
+  let model = doc,
+    shots = shotsOf(model),
+    render = createRenderer(model, textures, makeCanvas);
   const layerStage = createLayerStage(doc, textures, makeCanvas);
   const edits = createEditStore(doc);
   const dyn = new Dynamics();
@@ -1507,7 +1512,7 @@ async function main() {
           editor: {
             read: {
               character: () =>
-                isBuiltInCharacter(activeCharId) ? null : projectFile(doc, 'character', initialEdits(doc)),
+                isBuiltInCharacter(activeCharId) ? null : projectFile(model, 'character', initialEdits(doc)),
               // What an AI is told about the character is nothing for viewers.
               settings: () => settingsFile(doc, { ...state, persona: undefined }),
               tracks: () => state.keyframes,
@@ -1580,7 +1585,7 @@ async function main() {
     firm: [0.7, 1.65, 1.35, 0.7],
   };
   function profileValues(name) {
-    return doc.groups[group.value].map((v, i) =>
+    return model.groups[group.value].map((v, i) =>
       clamp(Math.round(v * profiles[name][i] * 100) / 100, ...limits[i]));
   }
   function syncPreset() {
@@ -1663,7 +1668,7 @@ async function main() {
     refreshPhysics();
   };
   $('resetGroup').onclick = () => {
-    state.groups[group.value] = [...doc.groups[group.value]];
+    state.groups[group.value] = [...model.groups[group.value]];
     commitEdit();
     syncGroup();
     refreshPhysics();
@@ -2300,17 +2305,20 @@ async function main() {
     const cx = (clientX - rect.left) * lastCamera.ratio;
     const cy = (clientY - rect.top) * lastCamera.ratio;
     return [
-      (cx - lastCamera.tx) / lastCamera.scale + doc.w / 2,
+      (cx - lastCamera.tx) / lastCamera.scale + lastCamera.originX,
       (cy - lastCamera.ty) / lastCamera.scale + lastCamera.originY,
     ];
   }
+  // Where the template has what is at a place of the stage
   function modelToHead(mx, my) {
     const [a, b, ch, d, e, f] = lastHead;
     const det = a * d - b * ch || 1;
     const dx = mx - e,
       dy = my - f;
-    return [(d * dx - ch * dy) / det, (-b * dx + a * dy) / det];
+    const place = [(d * dx - ch * dy) / det, (-b * dx + a * dy) / det];
+    return model.frame?.head.to(...place) ?? place;
   }
+  const headToModel = (place) => point(lastHead, ...(model.frame?.head.from(...place) ?? place));
   function pickWarpHandle(mx, my) {
     if (activeTab !== 'warp' || !$('showWarp').checked || !lastCamera)
       return -1;
@@ -2325,7 +2333,7 @@ async function main() {
     let best = -1,
       bestD = hit;
     for (let i = 0; i < info.points.length; i++) {
-      const [hx, hy] = point(lastHead, ...info.points[i].pos);
+      const [hx, hy] = headToModel(info.points[i].pos);
       const dist = Math.hypot(mx - hx, my - hy);
       if (dist < bestD) {
         bestD = dist;
@@ -2510,18 +2518,18 @@ async function main() {
     el.classList?.toggle?.('error', !!isError);
   }
 
-  function renderCharacterThumbnail(targetRender, settings = initialEdits(doc)) {
+  function renderCharacterThumbnail(targetRender, settings = initialEdits(doc), shot = shotsOf(doc).thumbnail) {
     try {
       const w = 220,
         h = 260;
       const thumbCanvas = makeCanvas(w, h);
       const tctx = thumbCanvas.getContext('2d');
       if (!tctx) return '';
-      const scale = Math.min(w / 920, h / 1100);
+      const scale = Math.min(w / shot.width, h / shot.height);
       tctx.save();
       tctx.translate(w / 2, 10);
       tctx.scale(scale, scale);
-      tctx.translate(-doc.w / 2, -20);
+      tctx.translate(-shot.middle, -shot.top);
       targetRender(
         tctx,
         { ...neutral },
@@ -2537,6 +2545,11 @@ async function main() {
     } catch {
       return '';
     }
+  }
+
+  function thumbnailOf({ parts, textures: pictures }, joints, settings) {
+    const own = modelFor(doc, parts, builtInParts, joints);
+    return renderCharacterThumbnail(createRenderer(own, pictures, makeCanvas), settings, shotsOf(own).thumbnail);
   }
 
   function syncActiveCharLabels() {
@@ -2560,7 +2573,7 @@ async function main() {
     // Missing art is a property of the stored character, even when browser
     // settings are unavailable or predate the transparent placeholders.
     const missing = nextParts.filter((p) => p.missing).map((p) => p.id);
-    const loaded = edits.load(resolvedId);
+    const fitted = modelFor(doc, nextParts, builtInParts, targetCustom?.joints), loaded = edits.load(resolvedId, fitted);
     const nextState = missing.length ? withVisibility(loaded, missing, false) : loaded;
     for (const np of nextParts) {
       const live = partById.get(np.id);
@@ -2583,7 +2596,9 @@ async function main() {
     try {
       if (persistentStorage) localStorage.setItem(ACTIVE_CHAR_KEY, activeCharId);
     } catch {}
-    render = createRenderer(doc, textures, makeCanvas);
+    model = { ...fitted, parts: doc.parts };
+    shots = shotsOf(model);
+    render = createRenderer(model, textures, makeCanvas);
     live?.changed('character');
     syncActiveCharLabels();
     syncEdits();
@@ -2806,7 +2821,7 @@ async function main() {
 
   $('backupProject').onclick = () => {
     const name = getActiveCharName();
-    const project = projectFile(doc, name, state);
+    const project = projectFile(model, name, state);
     download(new Blob([JSON.stringify(project)], { type: 'application/json' }),
       name.replace(/[\\/:*?"<>|]+/g, '_') + '.mochi.json');
   };
@@ -2869,12 +2884,9 @@ async function main() {
       if (targetCharId) {
         const plan = planUpdate(existing, payload);
         const built = await buildCharacterAssets(plan.partOverrides);
-        const thumbRender = createRenderer(
-          { ...doc, parts: built.parts },
-          built.textures,
-          makeCanvas,
-        );
-        const thumbnail = renderCharacterThumbnail(thumbRender, { ...initialEdits(doc), layerOrder: plan.layerOrder });
+        // A character that has its own joints keeps having some.
+        const joints = measureCharacter(built, payload.isKnown && !existing.joints, makeCanvas);
+        const thumbnail = thumbnailOf(built, joints, { ...initialEdits(doc), layerOrder: plan.layerOrder });
         saving = true;
         const updated = await charStore.update(targetCharId, {
           partOverrides: plan.changed,
@@ -2882,6 +2894,7 @@ async function main() {
           borrowed: plan.borrowed,
           layerParts: plan.layerParts,
           layerOrder: plan.layerOrder,
+          joints,
           sourceFile: file.name,
           updatedCount: Object.keys(plan.partOverrides).length,
           thumbnail,
@@ -2890,7 +2903,9 @@ async function main() {
         // The PSD now contains the adjusted coordinates. Keep unrelated
         // offsets and all rig settings, but don't apply imported offsets twice.
         // A part supplied for the first time may have been hidden by the import.
-        const loadedState = edits.load(targetCharId);
+        const before = modelFor(doc, storedParts(builtInParts, existing.partOverrides), builtInParts, existing.joints),
+          after = modelFor(doc, built.parts, builtInParts, joints), stored = edits.load(targetCharId, before);
+        const loadedState = { ...stored, groups: refitGroups(stored.groups, before.groups, after.groups) };
         const added = Object.keys(plan.changed).filter(
           (id) => !existing?.partOverrides?.[id] && loadedState.layers[id]?.visible === false,
         );
@@ -2918,16 +2933,12 @@ async function main() {
         const { missing, expected, required } = missingParts(doc, Object.keys(partOverrides));
         const hideMissing = missing.length > 0;
         const built = await buildCharacterAssets(partOverrides);
-        const thumbRender = createRenderer(
-          { ...doc, parts: built.parts },
-          built.textures,
-          makeCanvas,
-        );
-        const ordered = payload.state ?? (payload.layerOrder && { ...initialEdits(doc), layerOrder: payload.layerOrder });
-        const newState = hideMissing
-          ? withVisibility(ordered ?? initialEdits(doc), missing, false)
-          : ordered;
-        const thumbnail = renderCharacterThumbnail(thumbRender, newState);
+        // A backup knows the joints of its character. An older one was made for those of the template.
+        const joints = restore ? payload.joints : measureCharacter(built, payload.isKnown, makeCanvas),
+          { groups } = modelFor(doc, built.parts, builtInParts, joints), initial = { ...initialEdits(doc), groups };
+        const ordered = payload.state ?? (payload.layerOrder && { ...initial, layerOrder: payload.layerOrder });
+        const newState = hideMissing ? withVisibility(ordered ?? initial, missing, false) : ordered;
+        const thumbnail = thumbnailOf(built, joints, newState);
         saving = true;
         const saved = await charStore.save({
           name: charName,
@@ -2938,6 +2949,7 @@ async function main() {
           hideMissing,
           borrowed: payload.borrowed,
           layerParts: recordFor(payload),
+          joints,
           layerOrder: payload.state ? null : payload.layerOrder,
         });
         saving = false;
@@ -3072,13 +3084,13 @@ async function main() {
       screen.height = h;
     }
     const top = screen.clientWidth < 640 ? 50 * ratio : 12 * ratio;
-    const { scale, tx, ty, originY } = stageCamera(view, w, h, aligning ? neutral : stagePose(), top);
-    lastCamera = { ratio, scale, tx, ty, originY };
+    lastCamera = { ratio, ...stageCamera(view, w, h, aligning ? neutral : stagePose(), top, shots) };
+    const { scale, tx, ty, originX, originY } = lastCamera;
     c.clearRect(0, 0, w, h);
     c.save();
     c.translate(tx, ty);
     c.scale(scale, scale);
-    c.translate(-doc.w / 2, -originY);
+    c.translate(-originX, -originY);
     if (aligning) {
       const original = $('layerOriginal').checked;
       layerStage.draw(c, original ? {} : state.layers, original ? null : part.value,

@@ -120,14 +120,15 @@ export function poseBones(doc, p, motion, rig = defaults) {
     lean = (p.lean ?? 0) * rad;
   const spineAngle = 0.03 * yaw,
     neckAngle = roll * 0.24 * rig.follow;
-  const [crownX, crownY] = crownOffset(p, rig);
+  // A head may be larger or smaller than the body it is on. Then it also moves by more or less.
+  const { headUnit = 1 } = doc, [crownX, crownY] = crownOffset(p, rig).map((shift) => shift * headUnit);
   const key = blendTurn(p.yaw, p.pitch);
   const channels = {
     waist: [lean],
     chest: [spineAngle, 0, -17 * p.breath],
     neck: [neckAngle, yaw * 4 * rig.follow, 0],
     // People keep their head level when they lean.
-    head: [roll - spineAngle - neckAngle - lean, 4 * yaw, 14 * pitch],
+    head: [roll - spineAngle - neckAngle - lean, 4 * yaw * headUnit, 14 * pitch * headUnit],
   };
 
   for (const side of ['L', 'R']) {

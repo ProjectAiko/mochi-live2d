@@ -41,9 +41,10 @@ function glide(t) {
 
 // How a place on the stage follows an arm: the share of the turn that it takes part in, and the share by which its distance from
 // the joint grows when the arm is raised. side is the direction in which that happens, -1 or 1.
-function bendAt([jx, jy], side, [x, y]) {
-  const inwards = (jx - x) * side,
-    down = y - jy,
+// The joint of a character that is larger or smaller than the template also has the size of its arms.
+function bendAt([jx, jy, size = 1], side, [x, y]) {
+  const inwards = ((jx - x) * side) / size,
+    down = (y - jy) / size,
     away = Math.max(1, Math.hypot(inwards, down)),
     near = Math.min(1, away / CLOSE),
     angle = Math.atan2(down, inwards) / rad,
@@ -77,7 +78,7 @@ export function holdOf({ left, top, ink, samples }, placed, joint, side) {
   if (!ink.some(staysBehind)) return 0;
   const reaches = Float64Array.from(samples, (sample) => {
     const { place: [x, y], share } = bendOf(...sample);
-    return Math.hypot(x - joint[0], y - joint[1]) * Math.min(1, 4 * (1 - share));
+    return (Math.hypot(x - joint[0], y - joint[1]) / (joint[2] ?? 1)) * Math.min(1, 4 * (1 - share));
   });
   return 1 - ramp(reaches.sort().at(-1 - Math.floor(DIRT * reaches.length)) ?? Infinity, ...SHOULDER);
 }
@@ -101,13 +102,13 @@ function cut({ width, height, data }, seam, opacity) {
 
 // How the corners of a mesh follow the arm. holdAt tells how much the shoulder holds on to a row, and shareAt how much of the
 // turn of the forearm a place takes part in.
-function skinOf({ uv }, bendOf, [jx, jy], side, holdAt, shareAt = () => 0) {
+function skinOf({ uv }, bendOf, [jx, jy, size = 1], side, holdAt, shareAt = () => 0) {
   return uv.map(([u, v]) => {
     const { place, share, swell } = bendOf(u, v),
       [x, y] = place,
       held = holdAt(v),
       // the nearest place of the torso that holds on to the arm
-      glued = [side < 0 ? Math.max(x, jx) : Math.min(x, jx), Math.max(y, jy - COLLAR)];
+      glued = [side < 0 ? Math.max(x, jx) : Math.min(x, jx), Math.max(y, jy - COLLAR * size)];
     return { place, glued, share: 1 - (1 - share) * held, swell: swell * held, fore: shareAt(u, v) };
   });
 }

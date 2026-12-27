@@ -10,7 +10,11 @@
 - 1 つのパーツが何枚ものレイヤーに分かれていても、元の順番で 1 枚にまとめます。両目を 1 枚に描いたレイヤーは左右に分けます。レイヤーマスク、クリッピング、不透明度、主な描画モードも反映します。
 - 開いた口か閉じた口の片方しかない PSD では、足りない口の形にもう一方の絵を使います。
 - 顔、首、体が Aiko より大きいキャラクターでも、絵が途中で切れなくなりました。
-- 今の段階では、体型が Aiko と大きく違うと、動かしたときに位置がずれます。静止画は元の PSD と同じです。
+- 体型が Aiko と違うキャラクターも、自然に動くようになりました。読み込むときに顔、目、肩、腰の位置を絵から見つけて、骨格とワープ格子を合わせます。以前に読み込んだキャラクターは、「PSD更新」で同じ PSD をもう一度読み込むと合わせられます。
+- 髪、しっぽ、スカートなどの揺れ方の初期値が、長さに合わせて変わります。短いものは速く、長いものはゆっくり揺れます。
+- 「バスト」「顔」「頭頂」の表示範囲と OBS の画面が、キャラクターの頭と肩の位置に合うようになりました。
+- 閉じた目の絵がないキャラクターも、上まつげを使ってまばたきします。
+- 絵の大きいキャラクターを表示しても、動きが遅くならないようにしました。
 
 ### English
 - You can now import PSD files that other people made, without renaming their layers. The editor works out which part each layer is from its Japanese, English or Chinese name, its folders, and where it lies.
@@ -18,7 +22,11 @@
 - A part that consists of many layers becomes one picture, in the order of the file. A layer that shows both eyes is split. Layer masks, clipping, opacity and the common blend modes count as well.
 - If a PSD only has an open or a closed mouth, that picture also serves for the mouth shapes that are missing.
 - Characters whose face, neck or body is larger than Aiko's are no longer cut off.
-- For now, a character whose build is very different from Aiko's looks right at rest, but its parts slip out of place when it moves.
+- Characters whose build is different from Aiko's now move naturally. The import finds the face, the eyes, the shoulders and the waist in the pictures, and fits the bones and the warp grids to them. For a character that you imported earlier, choose Update PSD and pick the same file again.
+- How hair, tails and skirts swing at first now depends on how long they are. Short ones swing quickly, long ones slowly.
+- The Bust, Face and Crown views, and the picture in OBS, follow the head and the shoulders of the character.
+- Characters without a picture of closed eyes blink with their upper lashes.
+- Characters with large pictures no longer slow the editor down.
 
 ### 繁體中文
 - 可以匯入別人做的 PSD 了，不用先把圖層改成固定的 ID。編輯器會看日文、英文或中文的圖層名稱、資料夾名稱、上下順序和位置，認出每個圖層是哪個部位。
@@ -26,7 +34,11 @@
 - 一個部位分成很多圖層時，會照原本的順序合成一張。兩隻眼睛畫在同一層時會自動分成左右。圖層遮罩、剪裁、不透明度和常見的混合模式也會算進去。
 - PSD 只有張開或閉上的其中一種嘴巴時，缺少的嘴形會先用另一張圖代替。
 - 臉、脖子或身體比 Aiko 大的角色，圖不會再被切掉。
-- 現階段，體型和 Aiko 差很多的角色靜止時和原圖一樣，但動起來部位會跑掉。
+- 體型和 Aiko 不同的角色也能自然地動了。匯入時會從圖裡找出臉、眼睛、肩膀和腰的位置，讓骨架和變形網格配合這個角色。之前匯入的角色，按「更新 PSD」再選一次同一個檔案就會套用。
+- 頭髮、尾巴和裙子的擺動預設值會依長度調整，短的擺得快，長的擺得慢。
+- 「半身」「臉部」「頭頂」的畫面範圍，以及 OBS 裡的畫面，都會對準角色的頭和肩膀。
+- 沒有閉眼圖的角色，會用上睫毛來眨眼。
+- 圖比較大的角色不會再讓畫面變慢。
 
 ### 简体中文
 - 可以导入别人做的 PSD 了，不用先把图层改成固定的 ID。编辑器会看日文、英文或中文的图层名称、文件夹名称、上下顺序和位置，认出每个图层是哪个部位。
@@ -34,7 +46,11 @@
 - 一个部位分成很多图层时，会照原本的顺序合成一张。两只眼睛画在同一层时会自动分成左右。图层蒙版、剪贴、不透明度和常见的混合模式也会算进去。
 - PSD 只有张开或闭上的其中一种嘴巴时，缺少的嘴形会先用另一张图代替。
 - 脸、脖子或身体比 Aiko 大的角色，图不会再被切掉。
-- 现阶段，体型和 Aiko 差很多的角色静止时和原图一样，但动起来部位会跑掉。
+- 体型和 Aiko 不同的角色也能自然地动了。导入时会从图里找出脸、眼睛、肩膀和腰的位置，让骨骼和变形网格配合这个角色。之前导入的角色，点击“更新 PSD”再选一次同一个文件就会应用。
+- 头发、尾巴和裙子的摆动默认值会按长度调整，短的摆得快，长的摆得慢。
+- “半身”“脸部”“头顶”的画面范围，以及 OBS 里的画面，都会对准角色的头和肩膀。
+- 没有闭眼图的角色，会用上睫毛来眨眼。
+- 图比较大的角色不会再让画面变慢。
 
 ## [0.9.0] - 2026-12-26
 

@@ -29,14 +29,19 @@ function section(y, d) {
   return [mix(d < 0 ? 1 : 2), mix(3)];
 }
 
+const asIs = (place) => place;
+
 // The layer stage rotates and scales around a translated pivot. Evaluate the
 // collision after those edits, then map the response back to the input mesh.
-function layerMap(id, index, layers) {
+// `from` and `to` lead to the picture and back from where the template has the same place.
+function layerMap(id, index, layers, from = asIs, to = asIs) {
   const patch = layers[id];
   if (!patch || !index[id]) return (x, y) => [x, y];
   const layer = placement(index[id], layers);
-  return (x, y) =>
-    transformPoint(layer, x + (patch.x ?? 0), y + (patch.y ?? 0));
+  return (x, y) => {
+    const [u, v] = from([x, y]);
+    return to(transformPoint(layer, u + (patch.x ?? 0), v + (patch.y ?? 0)));
+  };
 }
 
 export function constrainLocks(
@@ -48,11 +53,13 @@ export function constrainLocks(
   turn,
   motion,
   traces,
-  { index = {}, layers = {}, warpOf } = {},
+  { index = {}, layers = {}, warpOf, anatomy = {}, posed = {} } = {},
 ) {
+  const { fromHead = asIs, toHead = asIs, fromBody = asIs, toBody = asIs, unit = 1 } = anatomy,
+    { toTemplate = asIs, skin = ([x, y]) => skinTorso(matrices, x, y, p, rig, turn, motion) } = posed;
   const head = matrices.head;
   const result = { ...hair };
-  const face = layerMap('face', index, layers);
+  const face = layerMap('face', index, layers, fromHead, toHead);
   const torso = layerMap('body', index, layers);
   const enabled = (id) =>
     !index[id]?.missing &&
@@ -64,7 +71,7 @@ export function constrainLocks(
     for (const key of ['side' + side, 'mid' + side]) {
       const upper = key.startsWith('side');
       const offsets = new Map();
-      const place = layerMap(key, index, layers);
+      const place = layerMap(key, index, layers, fromHead, toHead);
       const angle = (layers[key]?.rotation ?? 0) * rad;
       const scale = layers[key]?.scale ?? 1;
       const dx = Math.cos(angle) / scale,
@@ -84,16 +91,18 @@ export function constrainLocks(
         const approaching = inward > 0;
         if (approaching || trace) {
           const blend = smooth((height - 465) / 100);
-          const faceY = height - (layers.face?.y ?? 0);
-          const bodyY = height - (layers.body?.y ?? 0);
+          const faceY = height - (layers.face?.y ?? 0) / unit;
           const [fx, fy] = face(872 + d * section(faceY, d)[1], faceY);
           const cheek =
             localFace(fx, fy, p, rig.depth)[0] +
             (warpOf?.('face', fx, fy)?.[0] ?? 0);
           let clearance = d * (x - cheek);
           if (blend > 0) {
-            const [bx, by] = torso(875 + d * section(bodyY, d)[1], bodyY);
-            const body = skinTorso(matrices, bx, by, p, rig, turn, motion);
+            // The body may be of another size than the head, so the row is looked up where both are in the picture.
+            const [column, row] = fromHead([875, height]);
+            const bodyY = toBody([column, row - (layers.body?.y ?? 0)])[1];
+            const beside = fromBody([875 + d * section(bodyY, d)[1], bodyY]);
+            const body = toTemplate(skin(torso(...beside), turn, motion));
             const scale = Math.max(0.1, head[0]);
             const gap = (d * (point(head, x, v)[0] - body[0])) / scale;
             // A hanging lock counter-rotates, so swing also changes local Y.

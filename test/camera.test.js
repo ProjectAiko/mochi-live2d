@@ -46,7 +46,7 @@ test('A view change moves in a straight line between both views', () => {
 test('The stage keeps the framing of earlier versions', () => {
   // Worked out by hand from v0.6.0 for a 640 × 700 stage with a 12-pixel margin.
   assert.deepEqual(stageCamera(1, 640, 700, neutral, 12), {
-    scale: 688 / 1370, tx: 320, ty: 12, originY: 0,
+    scale: 688 / 1370, tx: 320, ty: 12, originX: 875, originY: 0,
   });
   const full = stageCamera(0, 640, 700, { ...neutral, bodyX: 0.5, bodyY: 3, bodyZ: -1 }, 12);
   const base = 688 / 2336;

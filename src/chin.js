@@ -23,10 +23,10 @@ const THROAT_EDGE = [0.89, 0.7, 0.72];
 const shadeOf = (skin, ratio) => skin.map((v, i) => Math.round(v * ratio[i]));
 const rgba = (color, alpha = 1) => `rgba(${color.join(', ')}, ${alpha})`;
 
-export function sampleSkin(face, texture, makeCanvas) {
-  const w = 40, h = 12;
+export function sampleSkin(face, texture, makeCanvas, fromHead = (place) => place) {
+  const w = 40, h = 12, [x, y] = fromHead([CHIN_X, 494]);
   const ctx = makeCanvas(w, h).getContext('2d');
-  ctx.drawImage(texture, face.x - (CHIN_X - w / 2), face.y - 494);
+  ctx.drawImage(texture, face.x - (x - w / 2), face.y - y);
   const { data } = ctx.getImageData(0, 0, w, h);
   const sum = [0, 0, 0];
   let count = 0;
@@ -61,7 +61,7 @@ export function shadeThroat(ctx, head, chin, p, rig, skin) {
 
 // Reserve an ink margin using the actual neck silhouette after projection.
 // The soft shadow stays inside this contour.
-export function traceNeck(tile) {
+export function traceNeck(tile, hasInk = true) {
   const { data, width } = tile.pixels;
   const sides = [[], []];
   for (let y = 0; y < tile.h; y++) {
@@ -72,7 +72,7 @@ export function traceNeck(tile) {
       while (x >= 0 && x < tile.w && data[4 * (row + x) + 3] < 50) x += step;
       if (x < 0 || x >= tile.w) continue;
       sides[side].push([tile.left + x + 0.5 + 2.2 * step, tile.top + y + 0.5]);
-      const fade = 1 - smooth((y - 38) / 26);
+      const fade = hasInk ? 1 - smooth((y - 38) / 26) : 0;
       if (!fade) continue;
       for (let j = 0; j < 3 && x >= 0 && x < tile.w; j++, x += step) {
         const i = 4 * (row + x);
