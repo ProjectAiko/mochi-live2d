@@ -12,15 +12,42 @@ import { localFace, blendTurn, blendVertices, faceKeyforms } from './turns.js';
 import { createArms } from './arms.js';
 import { isSign } from './hands.js';
 import { ARMS, defaults, layerMatrix, point, poseBones, skinTorso } from './skeleton.js';
-import { grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
+import { cover, grid, deform, follow, createPainter, beginWebGLFrame } from './mesh.js';
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator, deformerHandles, evalGrid } from './warp.js';
 const rad = Math.PI / 180;
+// Where the skin of the neck goes over into the torso, below the old V cut.
+const COLLAR = { from: 528, to: 561 };
+// The neck lies under that much of the torso up there if both were painted for each other.
+const SHARED = 0.5;
+// Let one continuous skin surface own the neck. Crossfade into the torso below the V cut, keeping the shoulders and collar
+// intact. Clothes that were painted to lie on a neck stay whole.
+function blendCollar({ body: at, neck }, { body, neck: skin }) {
+  const data = body.data.slice(), rows = clamp(COLLAR.to + 1 - at.y, 0, body.height);
+  const alphaOfNeck = (x, y) =>
+    (x < 0 || y < 0 || x >= skin.width || y >= skin.height ? 0 : skin.data[(y * skin.width + x) * 4 + 3]);
+  let all = 0, under = 0;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < body.width; x++) {
+      const i = (y * body.width + x) * 4 + 3;
+      if (!data[i]) continue;
+      all++;
+      if (alphaOfNeck(Math.round(x + at.x - neck.x), Math.round(y + at.y - neck.y)) > 200) under++;
+      const end = COLLAR.to - 19 * clamp((Math.abs(x + at.x - 875) - 23) / 12, 0, 1),
+        t = clamp((at.y + y - COLLAR.from) / (end - COLLAR.from), 0, 1);
+      data[i] *= t * t * (3 - 2 * t);
+    }
+  }
+  return under < all * SHARED ? body : { width: body.width, height: body.height, data };
+}
 // Compositing is shared by the desktop browser and the headless render tests.
 export function createRenderer(doc, textures, makeCanvas) {
   const index = Object.fromEntries(doc.parts.map((p) => [p.id, p])),
     A = doc.pivots;
-  const scratch = makeCanvas(220, 180),
+  // Whatever is inside of a mask is put together here. There are characters with large eyes.
+  const masks = doc.parts.filter(({ id }) => doc.parts.some(({ mask }) => mask === id)), margin = 48,
+    sizeOf = (side, least) => Math.max(least, ...masks.map((part) => part[side] + 2 * margin)),
+    scratch = makeCanvas(sizeOf('width', 220), sizeOf('height', 180)),
     m = scratch.getContext('2d');
   const buffers = new Map();
   const surface = createSurfaces(index, textures, makeCanvas);
@@ -38,9 +65,9 @@ export function createRenderer(doc, textures, makeCanvas) {
   function clipped(c, mask, inside, layers, moveX = 0, moveY = 0, lid = 1) {
     if (layers[mask]?.visible === false) return;
     const part = index[mask],
-      x = part.x + (layers[mask]?.x || 0) - 48,
-      y = part.y + (layers[mask]?.y || 0) - 48;
-    m.clearRect(0, 0, 220, 180);
+      x = part.x + (layers[mask]?.x || 0) - margin,
+      y = part.y + (layers[mask]?.y || 0) - margin;
+    m.clearRect(0, 0, scratch.width, scratch.height);
     m.save();
     m.translate(-x, -y);
     m.save();
@@ -52,8 +79,8 @@ export function createRenderer(doc, textures, makeCanvas) {
     m.globalCompositeOperation = 'destination-in';
     m.drawImage(
       textures[mask],
-      48,
-      48 + (426 - part.y - (layers[mask]?.y || 0)) * (1 - lid),
+      margin,
+      margin + (426 - part.y - (layers[mask]?.y || 0)) * (1 - lid),
       part.width,
       part.height * lid,
     );
@@ -103,9 +130,8 @@ export function createRenderer(doc, textures, makeCanvas) {
     drawPicture(c, tile, q, patch, q.x - pad);
     c.restore();
   }
-  const topology = Object.fromEntries(
-    Object.entries(doc.meshes).map(([key, spec]) => [key, grid(spec)]),
-  );
+  const specs = Object.fromEntries(Object.entries(doc.meshes).map(([key, spec]) => [key, cover(spec, index[key])])),
+    topology = Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, grid(spec)]));
   const forms = faceKeyforms(topology.face.uv);
   const painters = Object.fromEntries(
     Object.keys(topology).map((key) => [key, createPainter(makeCanvas)]),
@@ -120,19 +146,7 @@ export function createRenderer(doc, textures, makeCanvas) {
     ctx.drawImage(textures[key], 0, 0);
     skinSources[key] = ctx.getImageData(0, 0, width, height);
   }
-  // Let one continuous skin surface own the neck. Crossfade into the
-  // torso below the old V cut, keeping the shoulders and collar intact.
-  const body = skinSources.body;
-  const blendedBody = { width: body.width, height: body.height, data: body.data.slice() };
-  for (let y = 0; y < body.height && index.body.y + y < 562; y++) {
-    for (let x = 0; x < body.width; x++) {
-      const d = Math.abs(x + index.body.x - 875);
-      const start = 528;
-      const end = 561 - 19 * clamp((d - 23) / 12, 0, 1);
-      const t = clamp((index.body.y + y - start) / (end - start), 0, 1);
-      blendedBody.data[(y * body.width + x) * 4 + 3] *= t * t * (3 - 2 * t);
-    }
-  }
+  const blendedBody = blendCollar(index, skinSources);
   const arms = createArms(doc, textures, makeCanvas, skinSources.body);
   // An arm has two bones that meet at its elbow, and a third one if its hand is a layer. Where they are depends on its pictures.
   const skeletonOf = (layers) => doc.skeleton.flatMap((bone) => {
@@ -145,7 +159,7 @@ export function createRenderer(doc, textures, makeCanvas) {
   const faceLayers = [index.face, index.blush];
   let faceSheet, fc;
   function paintFace(layers, p, rig) {
-    const spec = doc.meshes.face;
+    const spec = specs.face;
     let x = spec.xs[0],
       y = spec.ys[0],
       right = spec.xs.at(-1),
@@ -438,7 +452,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         skinTorso(matrices, ...point(placed, x, y), p, rig, turn, key === 'body' ? motion : null));
     };
     const body = bendTorso('body', layers.body);
-    const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(doc.meshes.body, vertices));
+    const [onTorso, onBody] = [bendTorso('body'), body].map(({ vertices }) => follow(specs.body, vertices));
     const inFront = {};
     const drawArm = (id) => {
       const { mesh, sleeve, drawFront } =

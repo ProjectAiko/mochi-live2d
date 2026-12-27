@@ -2,6 +2,40 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [Unreleased]
+
+### 日本語
+- ほかの人が作った PSD も読み込めるようになりました。レイヤー名を固定の ID に直す必要はありません。日本語、英語、中国語のレイヤー名とフォルダー名、重なり方と位置から、どのパーツかを見分けます。
+- 読み込む前に「レイヤーとパーツの対応」が開きます。自信のないレイヤーには印が付くので、そこだけ確かめて、違っていれば選び直してください。選んだ内容はキャラクターと一緒に保存され、「PSD更新」のときに引き継がれます。このエディターで書き出した PSD では開きません。
+- 1 つのパーツが何枚ものレイヤーに分かれていても、元の順番で 1 枚にまとめます。両目を 1 枚に描いたレイヤーは左右に分けます。レイヤーマスク、クリッピング、不透明度、主な描画モードも反映します。
+- 開いた口か閉じた口の片方しかない PSD では、足りない口の形にもう一方の絵を使います。
+- 顔、首、体が Aiko より大きいキャラクターでも、絵が途中で切れなくなりました。
+- 今の段階では、体型が Aiko と大きく違うと、動かしたときに位置がずれます。静止画は元の PSD と同じです。
+
+### English
+- You can now import PSD files that other people made, without renaming their layers. The editor works out which part each layer is from its Japanese, English or Chinese name, its folders, and where it lies.
+- Before the import, Match Layers to Parts shows what was found. It marks the layers that it is not sure about, so you only have to check those and choose again where it is wrong. Your choices are saved with the character and used again when you update its PSD. The page does not appear for a PSD that this editor has exported.
+- A part that consists of many layers becomes one picture, in the order of the file. A layer that shows both eyes is split. Layer masks, clipping, opacity and the common blend modes count as well.
+- If a PSD only has an open or a closed mouth, that picture also serves for the mouth shapes that are missing.
+- Characters whose face, neck or body is larger than Aiko's are no longer cut off.
+- For now, a character whose build is very different from Aiko's looks right at rest, but its parts slip out of place when it moves.
+
+### 繁體中文
+- 可以匯入別人做的 PSD 了，不用先把圖層改成固定的 ID。編輯器會看日文、英文或中文的圖層名稱、資料夾名稱、上下順序和位置，認出每個圖層是哪個部位。
+- 匯入前會先開「圖層對應部位」。沒把握的圖層會有標記，只要檢查那幾個，不對就重選。選過的對應會跟著角色存起來，「更新 PSD」時沿用。這個編輯器自己匯出的 PSD 不會出現這一頁。
+- 一個部位分成很多圖層時，會照原本的順序合成一張。兩隻眼睛畫在同一層時會自動分成左右。圖層遮罩、剪裁、不透明度和常見的混合模式也會算進去。
+- PSD 只有張開或閉上的其中一種嘴巴時，缺少的嘴形會先用另一張圖代替。
+- 臉、脖子或身體比 Aiko 大的角色，圖不會再被切掉。
+- 現階段，體型和 Aiko 差很多的角色靜止時和原圖一樣，但動起來部位會跑掉。
+
+### 简体中文
+- 可以导入别人做的 PSD 了，不用先把图层改成固定的 ID。编辑器会看日文、英文或中文的图层名称、文件夹名称、上下顺序和位置，认出每个图层是哪个部位。
+- 导入前会先打开“图层对应部位”。没把握的图层会有标记，只要检查那几个，不对就重选。选过的对应会跟着角色保存，“更新 PSD”时沿用。这个编辑器自己导出的 PSD 不会出现这一页。
+- 一个部位分成很多图层时，会照原本的顺序合成一张。两只眼睛画在同一层时会自动分成左右。图层蒙版、剪贴、不透明度和常见的混合模式也会算进去。
+- PSD 只有张开或闭上的其中一种嘴巴时，缺少的嘴形会先用另一张图代替。
+- 脸、脖子或身体比 Aiko 大的角色，图不会再被切掉。
+- 现阶段，体型和 Aiko 差很多的角色静止时和原图一样，但动起来部位会跑掉。
+
 ## [0.9.0] - 2026-12-26
 
 ### 日本語

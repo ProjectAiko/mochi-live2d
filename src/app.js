@@ -51,7 +51,9 @@ import { createChatPanel } from './chat-panel.js';
 import { createSayRow } from './say-row.js';
 import { createSpeechPanel } from './speech-panel.js';
 import { createTicker } from './ticker.js';
-import { exportPsdBuffer, importPsdLayers } from './psd.js';
+import { createPartPicker } from './part-picker.js';
+import { exportPsdBuffer } from './psd.js';
+import { overridesOf, planUpdate, readCharacter, recordFor } from './psd-import.js';
 import {
   BUILTIN_CHARACTER_ID,
   BUILTIN_CHARACTER_NAME,
@@ -283,6 +285,7 @@ async function main() {
   };
   const explain = (err) => Object.hasOwn(DICT.ja, err.message) ? tr(err.message) : err.message;
   const labelFor = (id) => partLabel(id, resolveLang());
+  const picker = createPartPicker({ $, tr, lang: resolveLang, makeCanvas });
   const nameOfSign = (sign) => (sign ? labelFor(SIGNS[sign - 1]) : tr('sign.auto'));
 
   function download(blob, name) {
@@ -823,7 +826,8 @@ async function main() {
   if (typeof window !== 'undefined') {
     window.addEventListener?.('keydown', (e) => {
       if (e.key === 'Escape') {
-        if ($('settingsModal') && !$('settingsModal').hidden) setSettingsOpen(false);
+        if (picker.isOpen()) picker.cancel();
+        else if ($('settingsModal') && !$('settingsModal').hidden) setSettingsOpen(false);
         else if ($('filesPage') && !$('filesPage').hidden) setFilesPageOpen(false);
         else if (document.body?.classList?.contains?.('zen')) setZen(false);
       }
@@ -1710,6 +1714,9 @@ async function main() {
   if ($('layerLocked')) {
     $('layerLocked').onchange = (e) => patch('locked', e.target.checked);
   }
+  // The layers of an imported character may lie in an order of their own.
+  const ownLayerOrder = () => customChars.find((item) => item.id === activeCharId)?.layerOrder,
+    hasOwnOrder = (settings, own) => JSON.stringify(settings.layerOrder) === JSON.stringify(own);
   function reorderPart(delta) {
     const next = moveLayerOrder(doc, state.layerOrder, part.value, delta);
     if (next) state.layerOrder = next;
@@ -1721,8 +1728,10 @@ async function main() {
   if ($('layerDown')) $('layerDown').onclick = () => reorderPart(-1);
   if ($('resetLayerOrder')) {
     $('resetLayerOrder').onclick = () => {
-      if (!state.layerOrder) return;
-      delete state.layerOrder;
+      const own = ownLayerOrder();
+      if (hasOwnOrder(state, own)) return;
+      if (own) state.layerOrder = [...own];
+      else delete state.layerOrder;
       commitEdit();
       syncLayer();
     };
@@ -2017,7 +2026,7 @@ async function main() {
     $('visible').checked = l.visible && !p.missing;
     $('visible').disabled = !!p.missing;
     if ($('layerLocked')) $('layerLocked').checked = l.locked;
-    if ($('resetLayerOrder')) $('resetLayerOrder').disabled = !state.layerOrder;
+    if ($('resetLayerOrder')) $('resetLayerOrder').disabled = hasOwnOrder(state, ownLayerOrder());
     $('source').textContent =
       p.source +
       '.png' +
@@ -2256,7 +2265,7 @@ async function main() {
   $('layerGuides').onchange = invalidate;
   $('layerOriginal').onchange = invalidate;
 
-  const isCovered = () => !$('filesPage').hidden || !$('settingsModal').hidden;
+  const isCovered = () => !$('filesPage').hidden || !$('settingsModal').hidden || picker.isOpen();
   if (typeof window !== 'undefined') {
     const isTyping = (e) => e.key !== 'Escape' && holdsText(e.target);
     // These come before the buttons and panels that know the same keys. The first
@@ -2807,12 +2816,21 @@ async function main() {
     e.target.value = '';
   };
 
-  async function handleImport(file, targetCharId = null, restore = false) {
-    if (!file) return;
+  let isImporting = false;
+  async function handleImport(file, ...how) {
+    if (!file || isImporting) return;
+    isImporting = true;
+    try {
+      await importFile(file, ...how);
+    } finally {
+      isImporting = false;
+    }
+  }
+  async function importFile(file, targetCharId = null, restore = false, settled = undefined) {
     const retry = $('retryImport');
     retry.hidden = true;
     retry.onclick = null;
-    let saving = false;
+    let saving = false, payload = null;
     if (/\.xcf$/i.test(file.name)) {
       showFilesFeedback(
         tr('files.xcf'),
@@ -2826,9 +2844,11 @@ async function main() {
     }
     try {
       const baseDoc = { ...doc, parts: builtInParts };
-      const payload = restore
+      const existing = targetCharId ? await charStore.get(targetCharId) : null;
+      payload = restore
         ? readProject(baseDoc, await file.text())
-        : importPsdLayers(await file.arrayBuffer(), baseDoc, makeCanvas);
+        : await readCharacter(file, { doc: baseDoc, makeCanvas, picker, record: existing?.layerParts, settled });
+      if (!payload) return;
       const { updates, unmatched, mismatch } = payload;
       const reportImport = (key, name, stored) => [
         tr(key, { name }),
@@ -2844,35 +2864,26 @@ async function main() {
         );
         return;
       }
-      const partOverrides = {};
-      for (const u of updates) {
-        partOverrides[u.id] = {
-          x: u.x,
-          y: u.y,
-          width: u.width,
-          height: u.height,
-          url: u.url,
-        };
-      }
+      const partOverrides = overridesOf(updates);
 
       if (targetCharId) {
-        const existing = await charStore.get(targetCharId);
-        const mergedOverrides = {
-          ...(existing?.partOverrides || {}),
-          ...partOverrides,
-        };
-        const built = await buildCharacterAssets(mergedOverrides);
+        const plan = planUpdate(existing, payload);
+        const built = await buildCharacterAssets(plan.partOverrides);
         const thumbRender = createRenderer(
           { ...doc, parts: built.parts },
           built.textures,
           makeCanvas,
         );
-        const thumbnail = renderCharacterThumbnail(thumbRender);
+        const thumbnail = renderCharacterThumbnail(thumbRender, { ...initialEdits(doc), layerOrder: plan.layerOrder });
         saving = true;
         const updated = await charStore.update(targetCharId, {
-          partOverrides: mergedOverrides,
+          partOverrides: plan.changed,
+          removed: plan.removed,
+          borrowed: plan.borrowed,
+          layerParts: plan.layerParts,
+          layerOrder: plan.layerOrder,
           sourceFile: file.name,
-          updatedCount: Object.keys(mergedOverrides).length,
+          updatedCount: Object.keys(plan.partOverrides).length,
           thumbnail,
         });
         saving = false;
@@ -2880,11 +2891,13 @@ async function main() {
         // offsets and all rig settings, but don't apply imported offsets twice.
         // A part supplied for the first time may have been hidden by the import.
         const loadedState = edits.load(targetCharId);
-        const added = Object.keys(partOverrides).filter(
+        const added = Object.keys(plan.changed).filter(
           (id) => !existing?.partOverrides?.[id] && loadedState.layers[id]?.visible === false,
         );
         const updatedState = withVisibility(loadedState, added, true);
-        for (const id of Object.keys(partOverrides)) {
+        // An order that somebody has made stays.
+        if (hasOwnOrder(updatedState, existing?.layerOrder)) updatedState.layerOrder = plan.layerOrder;
+        for (const id of Object.keys(plan.changed)) {
           const patch = updatedState.layers[id];
           if (patch) updatedState.layers[id] = withoutOffset(patch, doc);
         }
@@ -2910,9 +2923,10 @@ async function main() {
           built.textures,
           makeCanvas,
         );
+        const ordered = payload.state ?? (payload.layerOrder && { ...initialEdits(doc), layerOrder: payload.layerOrder });
         const newState = hideMissing
-          ? withVisibility(payload.state ?? initialEdits(doc), missing, false)
-          : payload.state;
+          ? withVisibility(ordered ?? initialEdits(doc), missing, false)
+          : ordered;
         const thumbnail = renderCharacterThumbnail(thumbRender, newState);
         saving = true;
         const saved = await charStore.save({
@@ -2922,11 +2936,14 @@ async function main() {
           thumbnail,
           partOverrides,
           hideMissing,
+          borrowed: payload.borrowed,
+          layerParts: recordFor(payload),
+          layerOrder: payload.state ? null : payload.layerOrder,
         });
         saving = false;
-        // Fresh PSDs have no user edits yet. Only restored backups need
+        // Fresh PSDs have no user edits yet. Only restored backups and layers in an order of their own need
         // a separate settings write in addition to the character record.
-        const savedEdits = !payload.state || edits.save(saved.id, newState, persistentStorage);
+        const savedEdits = !ordered || edits.save(saved.id, newState, persistentStorage);
         if (!restore && $('newCharName')) $('newCharName').value = '';
         customChars = await charStore.list();
         await applyCharacter(saved.id);
@@ -2950,7 +2967,7 @@ async function main() {
       }
     } catch (err) {
       if (saving) {
-        retry.onclick = () => handleImport(file, targetCharId, restore);
+        retry.onclick = () => handleImport(file, targetCharId, restore, payload?.found);
         retry.hidden = false;
       }
       showFilesFeedback((restore ? tr('edit.restore') : tr('files.importFail')) + ' ・ ' + explain(err), true);

@@ -1,4 +1,5 @@
 import { CHAT_TEXT } from './chat-text.js';
+import { PARTS_TEXT } from './parts-text.js';
 import { FACE_TEXT } from './face-text.js';
 import { LIVE_TEXT } from './live-text.js';
 import { SPEECH_TEXT } from './speech-text.js';
@@ -44,6 +45,7 @@ export const DICT = {
     ...FACE_TEXT.ja,
     ...SPEECH_TEXT.ja,
     ...CHAT_TEXT.ja,
+    ...PARTS_TEXT.ja,
     'top.toggleLeft': '左のレイヤーパネルを開閉',
     'top.toggleRight': '右のパラメーターパネルを開閉',
     'top.mesh': 'メッシュ',
@@ -537,7 +539,7 @@ export const DICT = {
     'files.confirm': 'ブラウザに保存した「{name}」を削除しますか？',
     'files.deleted': '「{name}」を削除しました',
     'files.xcf': 'GIMP で .xcf を .psd にエクスポートしてから読み込んでください。',
-    'files.unmatched': '一致するパーツがありません。書き出したレイヤー名の先頭の ID を残してください。',
+    'files.unmatched': 'この PSD には使えるレイヤーがありません。',
     'files.updated': '「{name}」を更新しました',
     'files.new': '新しいキャラクター',
     'files.imported': '「{name}」を読み込みました',
@@ -566,6 +568,7 @@ export const DICT = {
     ...FACE_TEXT.en,
     ...SPEECH_TEXT.en,
     ...CHAT_TEXT.en,
+    ...PARTS_TEXT.en,
     'top.toggleLeft': 'Toggle Left Layers Panel',
     'top.toggleRight': 'Toggle Right Inspector Panel',
     'top.mesh': 'Mesh',
@@ -1059,7 +1062,7 @@ export const DICT = {
     'files.confirm': 'Delete “{name}” from browser storage?',
     'files.deleted': 'Deleted “{name}”',
     'files.xcf': 'Export the .xcf as a .psd in GIMP before importing.',
-    'files.unmatched': 'No matching parts. Keep the ID at the start of each exported layer name.',
+    'files.unmatched': 'This PSD has no layer that can be used.',
     'files.updated': 'Updated “{name}”',
     'files.new': 'New character',
     'files.imported': 'Imported “{name}”',
@@ -1088,6 +1091,7 @@ export const DICT = {
     ...FACE_TEXT['zh-TW'],
     ...SPEECH_TEXT['zh-TW'],
     ...CHAT_TEXT['zh-TW'],
+    ...PARTS_TEXT['zh-TW'],
     'top.toggleLeft': '收合 / 展開左側圖層面板',
     'top.toggleRight': '收合 / 展開右側參數面板',
     'top.mesh': '網格',
@@ -1581,7 +1585,7 @@ export const DICT = {
     'files.confirm': '確定要刪除瀏覽器中儲存的角色「{name}」嗎？',
     'files.deleted': '已刪除角色「{name}」',
     'files.xcf': '請先在 GIMP 將 .xcf 匯出為 .psd 再匯入。',
-    'files.unmatched': '未找到對應部件，請保留匯出圖層開頭的 ID。',
+    'files.unmatched': '這個 PSD 裡沒有可以用的圖層。',
     'files.updated': '已更新「{name}」',
     'files.new': '新角色',
     'files.imported': '已匯入「{name}」',
@@ -1610,6 +1614,7 @@ export const DICT = {
     ...FACE_TEXT['zh-CN'],
     ...SPEECH_TEXT['zh-CN'],
     ...CHAT_TEXT['zh-CN'],
+    ...PARTS_TEXT['zh-CN'],
     'top.toggleLeft': '收起 / 展开左侧图层面板',
     'top.toggleRight': '收起 / 展开右侧参数面板',
     'top.mesh': '网格',
@@ -2103,7 +2108,7 @@ export const DICT = {
     'files.confirm': '确定要删除浏览器中保存的角色“{name}”吗？',
     'files.deleted': '已删除角色“{name}”',
     'files.xcf': '请先在 GIMP 将 .xcf 导出为 .psd 再导入。',
-    'files.unmatched': '未找到对应部件，请保留导出图层开头的 ID。',
+    'files.unmatched': '这个 PSD 里没有可以用的图层。',
     'files.updated': '已更新“{name}”',
     'files.new': '新角色',
     'files.imported': '已导入“{name}”',

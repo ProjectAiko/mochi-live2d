@@ -1,0 +1,168 @@
+/* The page that shows which part every layer of a PSD belongs to. The character stands beside the list, like a doll beside its clothes. */
+.parts-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1040px;
+  height: min(780px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--mochi-border);
+  border-radius: 14px;
+  background: var(--mochi-panel);
+  box-shadow: var(--mochi-shadow);
+}
+.parts-body {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  flex: 1;
+  min-height: 0;
+}
+.parts-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 14px;
+  border-right: 1px solid var(--mochi-border);
+  background: repeating-conic-gradient(var(--mochi-thumb-check) 0 25%, var(--mochi-thumb-bg) 0 50%) 0 0 / 22px 22px;
+}
+#partsStage {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+.parts-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px 0 0;
+}
+.parts-side > p {
+  padding: 0 16px;
+  color: var(--mochi-muted);
+}
+#partsNone {
+  padding: 28px 16px;
+  text-align: center;
+}
+.parts-filter {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px;
+}
+.parts-filter button[aria-pressed='true'] {
+  border-color: var(--mochi-accent);
+  background: var(--mochi-accent-soft);
+  color: var(--mochi-text);
+}
+#partsRows {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--mochi-border);
+  list-style: none;
+}
+.match-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 168px) minmax(0, 138px);
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 13px;
+  border-bottom: 1px solid var(--mochi-border);
+  border-left: 3px solid transparent;
+}
+.match-row[hidden] {
+  display: none;
+}
+.match-row:hover,
+.match-row:focus-within {
+  background: var(--mochi-card-hover);
+}
+.match-row[data-state='check'] {
+  border-left-color: var(--mochi-gold);
+}
+.match-row[data-state='unused'] .match-thumb,
+.match-row[data-state='unused'] b {
+  opacity: 0.55;
+}
+.match-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  /* Between black lashes and white hair, in both themes. */
+  background: #b3a8bf;
+}
+.match-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.match-words b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.match-how {
+  font-size: 11px;
+  color: var(--mochi-muted);
+}
+.match-row[data-state='check'] .match-how {
+  color: var(--mochi-gold-ink);
+}
+.match-row select {
+  width: 100%;
+  min-width: 0;
+}
+.parts-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--mochi-border);
+  background: var(--mochi-card);
+}
+#partsLacking {
+  flex: 1;
+  min-width: 0;
+  color: var(--mochi-gold-ink);
+}
+
+/* The names need room of their own, beside which the menus would leave none. */
+@media (max-width: 980px) {
+  .match-row {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .match-words {
+    grid-column: 2 / -1;
+  }
+  .match-kind {
+    grid-column: 2;
+  }
+}
+@media (max-width: 760px) {
+  .parts-dialog {
+    height: 100%;
+  }
+  .parts-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 32% minmax(0, 1fr);
+  }
+  .parts-stage {
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--mochi-border);
+  }
+  .parts-foot {
+    flex-wrap: wrap;
+  }
+  #partsLacking {
+    flex-basis: 100%;
+  }
+  #partsLacking:empty {
+    display: none;
+  }
+}

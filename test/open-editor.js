@@ -93,6 +93,7 @@ export async function openEditor(globals = {}) {
     clientWidth: 640,
     clientHeight: 640,
   });
+  elements.partsStage = createCanvas(1, 1);
   const document = {
     activeElement: null,
     documentElement: Object.assign(new Element(), listeners(root)),

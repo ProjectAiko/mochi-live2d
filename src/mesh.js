@@ -25,6 +25,17 @@ export function grid({ xs, ys }, bounds) {
     }
   return { uv, triangles };
 }
+/** Adds lines to those of a grid until it holds a picture that is larger than the one it was made for. */
+export function cover({ xs, ys }, { x, y, width, height }, step = 40) {
+  const beyond = (from, to) => {
+    const count = Math.max(0, Math.ceil(Math.abs(to - from) / step));
+    return Array.from({ length: count }, (_, i) => from + ((to - from) * (i + 1)) / count);
+  };
+  const reach = (lines, lo, hi) => [
+    ...beyond(lines[0], Math.min(lines[0], lo)).reverse(), ...lines, ...beyond(lines.at(-1), Math.max(lines.at(-1), hi)),
+  ];
+  return { xs: reach(xs, x, x + width), ys: reach(ys, y, y + height) };
+}
 export const area = ([x, y], [u, v], [a, b]) =>
   (u - x) * (b - y) - (v - y) * (a - x);
 export function deform(grid, project) {

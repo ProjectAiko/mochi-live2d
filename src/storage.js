@@ -106,6 +106,9 @@ export function createCharacterStore(options = {}) {
       thumbnail: String(record.thumbnail || ''),
       partOverrides: record.partOverrides ? structuredClone(record.partOverrides) : {},
       hideMissing: record.hideMissing === true,
+      ...(record.layerParts && { layerParts: structuredClone(record.layerParts) }),
+      ...(record.borrowed && { borrowed: { ...record.borrowed } }),
+      ...(record.layerOrder && { layerOrder: [...record.layerOrder] }),
       createdAt: record.createdAt || now,
       updatedAt: now,
     };
@@ -119,7 +122,8 @@ export function createCharacterStore(options = {}) {
     return clean;
   }
 
-  async function update(id, patch) {
+  /** `removed` are the parts that the character does not have any longer. */
+  async function update(id, { removed = [], ...patch }) {
     if (isBuiltInCharacter(id)) {
       throw new Error('error.readonly');
     }
@@ -135,14 +139,12 @@ export function createCharacterStore(options = {}) {
       createdAt: existing.createdAt,
       updatedAt: Date.now(),
     };
-    if (patch?.name !== undefined) {
+    if (patch.name !== undefined) {
       next.name = String(patch.name).trim() || existing.name;
     }
-    if (patch?.partOverrides) {
-      next.partOverrides = {
-        ...existing.partOverrides,
-        ...structuredClone(patch.partOverrides),
-      };
+    if (patch.partOverrides || removed.length) {
+      const all = { ...existing.partOverrides, ...structuredClone(patch.partOverrides ?? {}) };
+      next.partOverrides = Object.fromEntries(Object.entries(all).filter(([part]) => !removed.includes(part)));
     }
     next.sizeBytes = estimateCharacterBytes(next);
     const db = await getDb();

@@ -106,3 +106,16 @@ test('Saving waits for the transaction and rejects a rollback after put success'
   assert.equal(await store.isPersistent(), true);
   await assert.rejects(store.save({ name: 'Uncommitted' }), /Quota exceeded/);
 });
+
+test('Parts can be taken from a character, and what is known about its layers is kept', async () => {
+  const store = createCharacterStore({ indexedDB: null }), part = { x: 0, y: 0, width: 1, height: 1, url: 'data:' };
+  const layerParts = [{ path: 'hair', part: 'bangs', side: null, isChosen: true }];
+  const { id } = await store.save({ name: 'A', partOverrides: { bangs: part, flower: part }, layerParts, borrowed: { round: 'cavity' }, layerOrder: ['face', 'bangs'] });
+  assert.deepEqual((await store.get(id)).layerParts, layerParts);
+  assert.deepEqual((await store.get(id)).borrowed, { round: 'cavity' });
+  assert.deepEqual((await store.get(id)).layerOrder, ['face', 'bangs']);
+  await store.update(id, { partOverrides: { nose: part }, removed: ['flower'] });
+  const { partOverrides, removed } = await store.get(id);
+  assert.deepEqual(Object.keys(partOverrides), ['bangs', 'nose']);
+  assert.equal(removed, undefined);
+});

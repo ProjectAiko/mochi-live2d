@@ -40,7 +40,7 @@ export const CHAT_TEXT = {
     'chat.more.claude':
       'Claude Opus 5.6 との会話は、Anthropic に 30 日間保存されます。Claude が回答を控えたときは、別の Claude モデルが代わりに答えることがあります。',
     'chat.more.own':
-      'このパソコンで動く AI なら、キーは不要で、会話が AI サービスに送られることもありません（Ollama のクラウドモデルは除きます）。LM Studio は、サーバー設定で CORS をオンにします。Chrome がこのパソコンへの接続を確認してきたら、許可してください。Safari ではつながらないので、Chrome か Firefox を使ってください。',
+      'このパソコンで動く AI なら、キーは不要で、会話が AI サービスに送られることもありません（Ollama のクラウドモデルは除きます）。LM Studio は、サーバー設定で CORS をオンにします。ブラウザがこのパソコンへの接続を確認してきたら、許可してください。Safari ではつながらないので、Chrome か Firefox を使ってください。',
     'chat.more.ollama': 'Ollama は、環境変数 OLLAMA_ORIGINS に {origin} を設定してから、起動し直してください。',
     'chat.more.file': 'Ollama は、ファイルから直接開いたページを受け付けません。ウェブサイト版を使ってください。',
 
@@ -101,7 +101,7 @@ export const CHAT_TEXT = {
     'chat.more.claude':
       'Anthropic keeps conversations with Claude Opus 5.6 for 30 days. If Claude declines to answer, another Claude model may answer instead.',
     'chat.more.own':
-      'An AI on this computer needs no key, and the conversation goes to no AI service, except with the cloud models of Ollama. In LM Studio, turn on CORS in the server settings. If Chrome asks whether this page may connect to your computer, allow it. Safari cannot connect to it, so please use Chrome or Firefox.',
+      'An AI on this computer needs no key, and the conversation goes to no AI service, except with the cloud models of Ollama. In LM Studio, turn on CORS in the server settings. If your browser asks whether this page may connect to your computer, allow it. Safari cannot connect to it, so please use Chrome or Firefox.',
     'chat.more.ollama': 'For Ollama, set the environment variable OLLAMA_ORIGINS to {origin} and start it again.',
     'chat.more.file': 'Ollama does not accept a page that was opened from a file. Please use the website instead.',
 
@@ -161,7 +161,7 @@ export const CHAT_TEXT = {
       '關掉或重新整理頁面，金鑰就會消失。直接從檔案打開的頁面不能記住金鑰，因為其他檔案也讀得到。金鑰不會放進備份，也不會傳給 OBS。',
     'chat.more.claude': 'Claude Opus 5.6 的對話會在 Anthropic 保留 30 天。Claude 不願意回答時，可能會由另一個 Claude 模型接手。',
     'chat.more.own':
-      '在這台電腦上跑的 AI 不用金鑰，對話也不會傳給 AI 服務（Ollama 的雲端模型除外）。LM Studio 要在伺服器設定裡打開 CORS。Chrome 問能不能連到這台電腦時，請按允許。Safari 連不到，請用 Chrome 或 Firefox。',
+      '在這台電腦上跑的 AI 不用金鑰，對話也不會傳給 AI 服務（Ollama 的雲端模型除外）。LM Studio 要在伺服器設定裡打開 CORS。瀏覽器問能不能連到這台電腦時，請按允許。Safari 連不到，請用 Chrome 或 Firefox。',
     'chat.more.ollama': 'Ollama 要先把環境變數 OLLAMA_ORIGINS 設成 {origin}，再重新打開。',
     'chat.more.file': 'Ollama 不接受直接從檔案打開的頁面，請改用網站版。',
 
@@ -221,7 +221,7 @@ export const CHAT_TEXT = {
       '关闭或刷新页面，密钥就会消失。直接从文件打开的页面不能记住密钥，因为其他文件也读得到。密钥不会放进备份，也不会发送给 OBS。',
     'chat.more.claude': 'Claude Opus 5.6 的对话会在 Anthropic 保留 30 天。Claude 不愿意回答时，可能会由另一个 Claude 模型接手。',
     'chat.more.own':
-      '在这台电脑上运行的 AI 不用密钥，对话也不会发送给 AI 服务（Ollama 的云端模型除外）。LM Studio 要在服务器设置里打开 CORS。Chrome 询问能不能连接到这台电脑时，请点允许。Safari 连不上，请用 Chrome 或 Firefox。',
+      '在这台电脑上运行的 AI 不用密钥，对话也不会发送给 AI 服务（Ollama 的云端模型除外）。LM Studio 要在服务器设置里打开 CORS。浏览器询问能不能连接到这台电脑时，请点允许。Safari 连不上，请用 Chrome 或 Firefox。',
     'chat.more.ollama': 'Ollama 要先把环境变量 OLLAMA_ORIGINS 设成 {origin}，再重新打开。',
     'chat.more.file': 'Ollama 不接受直接从文件打开的页面，请改用网站版。',
 

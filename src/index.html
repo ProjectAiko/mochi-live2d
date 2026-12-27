@@ -543,7 +543,7 @@
             <p data-i18n="chat.more.cost">料金はそのサービスから請求されます。使用額に上限を付けた専用のキーをおすすめします。</p>
             <p id="chatAboutKey" data-i18n="chat.more.key">保存しない場合、キーはページを閉じるか再読み込みすると消えます。保存したキーは暗号化されないので、共用のパソコンでは保存しないでください。キーはバックアップにも OBS にも入りません。</p>
             <p id="chatAboutClaude" data-i18n="chat.more.claude">Claude Opus 5.6 との会話は、Anthropic に 30 日間保存されます。Claude が回答を控えたときは、別の Claude モデルが代わりに答えることがあります。</p>
-            <p id="chatAboutOwn" data-i18n="chat.more.own">このパソコンで動く AI なら、キーは不要で、会話が AI サービスに送られることもありません（Ollama のクラウドモデルは除きます）。LM Studio は、サーバー設定で CORS をオンにします。Chrome がこのパソコンへの接続を確認してきたら、許可してください。Safari ではつながらないので、Chrome か Firefox を使ってください。</p>
+            <p id="chatAboutOwn" data-i18n="chat.more.own">このパソコンで動く AI なら、キーは不要で、会話が AI サービスに送られることもありません（Ollama のクラウドモデルは除きます）。LM Studio は、サーバー設定で CORS をオンにします。ブラウザがこのパソコンへの接続を確認してきたら、許可してください。Safari ではつながらないので、Chrome か Firefox を使ってください。</p>
             <p id="chatAboutOllama"></p>
           </details>
         </details>
@@ -748,6 +748,32 @@
   </div>
 </section>
 
+
+<div id="partsPage" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="partsTitle" aria-describedby="partsAbout">
+  <div class="parts-dialog">
+    <div class="settings-head">
+      <h2 id="partsTitle" data-i18n="parts.title">レイヤーとパーツの対応</h2>
+      <button id="partsClose" class="icon-btn" data-i18n-aria="parts.cancel" aria-label="やめる">✕</button>
+    </div>
+    <div class="parts-body">
+      <div class="parts-stage"><canvas id="partsStage" role="img" data-i18n-aria="parts.preview" aria-label="使うレイヤーのプレビュー"></canvas></div>
+      <div class="parts-side">
+        <p id="partsAbout" data-i18n="parts.about">どのレイヤーがどのパーツかを調べました。印のあるものだけ確かめてください。</p>
+        <div class="parts-filter">
+          <button id="partsToCheck" aria-pressed="true"></button>
+          <button id="partsAll" aria-pressed="false"></button>
+        </div>
+        <p id="partsNone" hidden data-i18n="parts.none">確認が必要なレイヤーはありません。</p>
+        <ul id="partsRows"></ul>
+      </div>
+    </div>
+    <div class="parts-foot">
+      <p id="partsLacking" role="status"></p>
+      <button id="partsCancel" data-i18n="parts.cancel">やめる</button>
+      <button id="partsTake" class="primary" data-i18n="parts.take">この対応で読み込む</button>
+    </div>
+  </div>
+</div>
 
 <div id="settingsModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="settings-dialog">

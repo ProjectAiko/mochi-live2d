@@ -148,7 +148,7 @@ const [program, voiceProgram] = await Promise.all([
   bundle('src/japanese-worker.js', { loader: { '.wasm': 'binary' } }),
 ]);
 const licenses = await licensesOf([...program.packages, ...voiceProgram.packages]);
-const styles = ['theme', 'live', 'faces', 'speech', 'chat'].map((name) => readFile(`src/${name}.css`, 'utf8'));
+const styles = ['theme', 'live', 'faces', 'speech', 'chat', 'parts'].map((name) => readFile(`src/${name}.css`, 'utf8'));
 const css = (await Promise.all(styles)).join('');
 const html = (await readFile('src/index.html', 'utf8'))
   .replace('/*STYLE*/', () => css)
