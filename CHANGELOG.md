@@ -2,7 +2,7 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
-## [Unreleased]
+## [0.10.1] - 2026-12-28
 
 ### 日本語
 - 髪の幅が顔とほぼ同じキャラクターが横を向いたとき、こめかみの肌が帯のように見える問題を修正しました。
