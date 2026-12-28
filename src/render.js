@@ -17,6 +17,7 @@ import { cover, grid, deform, follow, createPainter, beginWebGLFrame } from './m
 import { mouth, clamp } from './motion.js';
 import { createWarpEvaluator } from './warp.js';
 import { createShaper } from './shaper.js';
+import { measureTemples } from './temples.js';
 import { createSoftPictures } from './soft-pictures.js';
 import { guides } from './guides.js';
 const rad = Math.PI / 180;
@@ -181,6 +182,7 @@ export function createRenderer(doc, textures, makeCanvas) {
   const skin = sampleSkin(index.face, textures.face, makeCanvas, anatomy.fromHead);
   // The underside of the jaw was painted for the template. Any other face has its own style.
   const drawJaw = frame ? null : createJaw(makeCanvas, index.face, textures.face, skin);
+  const temples = frame && measureTemples(index, textures, makeCanvas, frame.head);
   const skinSources = {};
   for (const key of ['neck', 'body']) {
     const { width, height } = index[key],
@@ -477,7 +479,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         .reduce(([dx, dy], move) => (move ? [dx + move[0], dy + move[1]] : [dx, dy]), [0, 0])
       : warpOf;
     const strands = (state) => {
-      const cap = hairSurface(p, rig, turn, state);
+      const cap = hairSurface(p, rig, turn, state, temples);
       // An ear of a human is a part of the face.
       const ears = (x, y) => localFace(x, y, p, rig.depth);
       return { ...cap, ...longHair(p, rig, turn, state, cap), earR: ears, earL: ears };

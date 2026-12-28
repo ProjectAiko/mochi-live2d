@@ -140,7 +140,7 @@ The new shape follows the physics and the movements of the body.
 
 Under **When to Use This Shape**, you can limit a shape to a certain movement: the current direction of the head, closed eyes, an open mouth, a leaning body or a raised arm. The character takes that pose, and you drag the points in it. On the way to the pose, the shape changes little by little. Several shapes can add up.
 
-> A raised arm shows the palm, which is another picture. The points on the usual picture of the hand do nothing then.
+> A raised arm shows the palm, which is another picture. To change its shape, choose **Open Palm** under **Part**. The fist, the peace sign and the other hand signs work the same way. Both hands share these pictures, so the shape changes on both.
 
 ⌘/Ctrl + Z takes a change back, and Delete removes the selected point. The arrow keys move it by 1 px, or by 10 px with Shift, and Page Up and Page Down select another one. A part can have up to 300 points.
 

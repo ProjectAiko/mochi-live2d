@@ -2,6 +2,28 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [Unreleased]
+
+### 日本語
+- 髪の幅が顔とほぼ同じキャラクターが横を向いたとき、こめかみの肌が帯のように見える問題を修正しました。
+- 「変形」で点を置いた顔、目、口のレイヤーを動かすと、点もいっしょに動くようになりました。顔は回転と拡大・縮小にも付いてきます。
+- 手のひら、握りこぶし、ピースなど、手のサインの絵にも点を置けるようになりました。「変形」の「パーツ」で選ぶと、キャラクターがその手を見せます。
+
+### English
+- Characters whose hair is hardly wider than their face no longer show a strip of bare skin at the temple when they turn their head.
+- When you move the layer of a face, an eye or a mouth, the points that you put on it under Shape now go along. Those of a face also turn and scale with it.
+- You can now put points on the pictures of the hand signs, such as the open palm, the fist and the peace sign. Choose one under Part in the Shape tab, and the character shows that hand.
+
+### 繁體中文
+- 頭髮只比臉寬一點的角色，轉頭時太陽穴不會再露出一條皮膚。
+- 在「變形」放過點的臉、眼睛和嘴巴，搬動圖層時點會跟著走。臉的圖層旋轉和縮放時也會跟著。
+- 手掌、握拳、比 YA 等手勢的圖也可以放點了。在「變形」的「部位」選手勢，角色就會擺出那隻手。
+
+### 简体中文
+- 头发只比脸宽一点的角色，转头时太阳穴不会再露出一条皮肤。
+- 在“变形”放过点的脸、眼睛和嘴巴，移动图层时点会跟着走。脸的图层旋转和缩放时也会跟着。
+- 手掌、握拳、比耶等手势的图也可以放点了。在“变形”的“部位”选择手势，角色就会摆出那只手。
+
 ## [0.10.0] - 2026-12-27
 
 ### 日本語

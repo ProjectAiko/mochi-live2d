@@ -157,6 +157,7 @@ test('The view goes along when a pose takes a part somewhere else', async () => 
   assert.equal(+e.pointZoom.value, 1);
   assert.ok(closer > 2, `${closer}`);
   const { textContent } = e.status;
+  assert.match(textContent, /手のひら/, 'It says which picture is there instead');
   whenever(e, 'always');
   show();
   assert.notEqual(e.status.textContent, textContent);
@@ -246,4 +247,84 @@ test('A shape for one direction leaves the others alone', async () => {
   assert.ok(!e.leftWarp.classList.contains('edited'));
   e.pointsReset.onclick();
   assert.deepEqual((await saved()).shapes.bangs.keys, {});
+});
+
+test('A sign of a hand is made as soon as somebody chooses it, and gets points of its own', async () => {
+  const { e, at, saved, choose, show } = await openShapes('palm', 1), { screen } = e, { armR, elbowR } = poseRows(e),
+    settle = async () => {
+      show();
+      await null;
+      show();
+    };
+  assert.equal(+elbowR.children[1].value, 80);
+  await settle();
+  e.pointsAuto.onclick();
+  show();
+  const { points } = (await saved()).shapes.palm;
+  assert.ok(points.length > 8, `${points.length}`);
+
+  // The part stays visible while the head turns, and in a pose.
+  whenever(e, 'turn');
+  await settle();
+  assert.equal(+elbowR.children[1].value, 80);
+  whenever(e, 'raiseR');
+  await settle();
+  assert.equal(+armR.children[1].value, 90);
+  choose('move');
+  screen.onkeydown({ key: 'PageDown', preventDefault() {} });
+  screen.onkeydown({ key: 'ArrowRight', shiftKey: true, preventDefault() {} });
+  const { palm } = (await saved()).shapes;
+  assert.deepEqual(Object.keys(palm.keys), ['raiseR']);
+
+  // A raised hand does not show its back.
+  e.pointTarget.value = 'palmBack';
+  e.pointTarget.onchange();
+  whenever(e, 'raiseR');
+  await settle();
+  assert.match(e.status.textContent, /手のひら/);
+  whenever(e, 'always');
+  e.pointTarget.value = 'palm';
+  e.pointTarget.onchange();
+
+  // Once somebody has lowered the arm, the character goes back first.
+  whenever(e, 'always');
+  e.rest.onclick();
+  show();
+  const pointer = at([875, 900]);
+  screen.onpointerdown(pointer);
+  screen.onpointerup(pointer);
+  assert.equal(+elbowR.children[1].value, 80);
+  assert.deepEqual((await saved()).shapes.palm, palm);
+
+  e.pointTarget.value = 'skirt';
+  e.pointTarget.onchange();
+  assert.equal(+elbowR.children[1].value, 0, 'The skirt can be seen without it');
+});
+
+test('The points of a face go along when somebody moves its layer, and come back with undo', async () => {
+  const { e, saved, show } = await openShapes('face', 2), key = (name, shiftKey = false) =>
+    e.screen.onkeydown({ key: name, shiftKey, preventDefault() {} });
+  e.pointsAuto.onclick();
+  show();
+  const { points } = (await saved()).shapes.face;
+  e.tabs.children.find(({ dataset }) => dataset.tab === 'layer').onclick();
+  e.part.value = 'face';
+  e.part.onchange();
+  key('ArrowRight', true);
+  key('ArrowUp');
+  const { file } = await saved(), { layers, shapes } = JSON.parse(await file.text());
+  assert.deepEqual([layers.face.x, layers.face.y], [10, -1]);
+  shapes.face.points.forEach((point, i) => near(point, [points[i][0] + 10, points[i][1] - 1], 0.01));
+
+  e.resetLayer.onclick();
+  shapes.face.points = (await saved()).shapes.face.points;
+  shapes.face.points.forEach((point, i) => near(point, points[i], 0.01));
+  e.editUndo.onclick();
+  near((await saved()).shapes.face.points[0], [points[0][0] + 10, points[0][1] - 1], 0.01);
+
+  // The points of a file are already where its layers are.
+  const { points: placed } = JSON.parse(await file.text()).shapes.face;
+  e.resetLayer.onclick();
+  await e.file.onchange({ target: { files: [file] } });
+  assert.deepEqual((await saved()).shapes.face.points, placed);
 });

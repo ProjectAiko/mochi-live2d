@@ -93,6 +93,11 @@ export class EditHistory {
     return this.index < this.entries.length - 1;
   }
 
+  /** What was recorded last, as a copy. */
+  get current() {
+    return JSON.parse(this.entries[this.index]);
+  }
+
   record(state, gesture) {
     const snapshot = JSON.stringify(state);
     if (snapshot === this.entries[this.index]) return false;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handShown, leanOf, mirrorOf } from '../src/hand-pose.js';
-import { SIGNS } from '../src/hands.js';
+import { poseOfSign, SIGNS } from '../src/hands.js';
 import { point } from '../src/skeleton.js';
 import { apart } from './limbs.js';
 
@@ -120,4 +120,13 @@ test('A sign of the other hand is mirrored, with its wrist and its forearm in pl
   const middle = 872.5,
     thumb = point(mirror, 560, 1170);
   assert.ok(apart(thumb, [2 * middle - 560, 1170]) < 4, `${thumb}`);
+});
+
+test('The pose of a sign shows the side that it is painted for', () => {
+  for (const sign of SIGNS) {
+    for (const id of [sign, sign + 'Back']) {
+      const { signR, armR = 0, elbowR = 0 } = poseOfSign(id, 'R');
+      assert.deepEqual(shown(signR, armR + elbowR), { id, wide: 1 });
+    }
+  }
 });

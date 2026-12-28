@@ -2,6 +2,7 @@ import { scalpProjection, crownReveal } from './skull.js';
 import { featureFrame, point } from './skeleton.js';
 import { localFace } from './turns.js';
 import { clamp } from './motion.js';
+import { holdTemples } from './temples.js';
 
 export const smooth = (v) => {
   const t = clamp(v, 0, 1);
@@ -20,8 +21,9 @@ const REST = [0, 0, 0, 0];
 export const liftOf = (motion, key) => motion.lift?.[key] ?? REST;
 
 // All locations are in bind coordinates. The head bone applies roll once,
-// after the changes in silhouette and depth have been resolved.
-export function hairSurface(p, rig, turn, motion) {
+// after the changes in silhouette and depth have been resolved. `temples`
+// tells how far the hair covers a face that is not the one of the template.
+export function hairSurface(p, rig, turn, motion, temples = null) {
   const yaw = clamp(p.yaw / 30, -1, 1),
     q = yaw * rig.depth;
   const crownX = turn.crown[0] * rig.depth,
@@ -32,7 +34,7 @@ export function hairSurface(p, rig, turn, motion) {
   // Project the part and temples around a common cap. The part is in
   // front of the ear roots, and the tips clear the face at different depths.
   const cover = smooth(p.pitch / 24) * (rig.crownCover ?? 1);
-  function cap(x, y) {
+  function slide(x, y) {
     const dx = x - 867;
     const length = smooth((y - 212) / 204);
     const lateral = clamp(dx / 165, -1, 1);
@@ -82,6 +84,19 @@ export function hairSurface(p, rig, turn, motion) {
         crownReveal(p, y),
     ];
   }
+  // Match 9-axis reference: near side-lock opens cleanly along the cheek
+  // while the far side-lock tucks snugly and foreshortens around the face edge.
+  function tuck(side, y) {
+    const d = side === 'R' ? -1 : 1;
+    const near = Math.max(0, -d * yaw),
+      far = Math.max(0, d * yaw);
+    return smooth((y - 249) / 225) * (-d * (near * 5.2 - far * 4.0) - d * yaw * q * 2.2) * rig.depth;
+  }
+  const hold = temples && holdTemples(temples, p, rig, (side, x, y) => slide(x, y)[0] + tuck(side, y));
+  function cap(x, y) {
+    const [u, v] = slide(x, y);
+    return hold ? [u + hold(x, y), v] : [u, v];
+  }
   // Bind bangs to the moving cap while keeping the forehead shadow seated
   // closer to the face surface for natural depth parallax during turns.
   function fringe(x, y) {
@@ -109,15 +124,12 @@ export function hairSurface(p, rig, turn, motion) {
     const strength = smooth((y - 249) / 225);
     const near = Math.max(0, -d * yaw),
       far = Math.max(0, d * yaw);
-    // Match 9-axis reference: near side-lock opens cleanly along the cheek
-    // while the far side-lock tucks snugly and foreshortens around the face edge.
-    const dx = (-d * (near * 5.2 - far * 4.0) - d * yaw * q * 2.2) * rig.depth;
     const pitchShiftY = -clamp(p.pitch / 30, -1, 1) * 4.5 * strength;
     const along = (y - 275) / 545;
     const strand = bend(motion['side' + side], along);
     const bob = bend(liftOf(motion, 'side' + side), along);
     return [
-      u + strength * dx + strand,
+      u + tuck(side, y) + strand,
       v + strength * (far * 2.2 - near * 2.0) + pitchShiftY + bob,
     ];
   }

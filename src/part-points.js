@@ -1,5 +1,5 @@
 // Which parts of a character can have points, and where on a part they go if somebody wants a set of them.
-import { isSign } from './hands.js';
+import { SIGNS } from './hands.js';
 import { GROUPS, MOST_POINTS, scatter } from './shape-points.js';
 
 // How many points there are along the longer side of a part, and how close they are at most.
@@ -11,7 +11,8 @@ const VISIBLE = 40;
 // The parts in the order in which people think of them. Any others follow.
 const ORDER = [
   'face', 'eyeR', 'eyeL', 'nose', 'mouth', 'bangs', 'sideR', 'sideL', 'midR', 'midL', 'back', 'earR', 'earL', 'flower', 'neck',
-  'body', 'belt', 'armR', 'armL', 'cuffR', 'cuffL', 'foreR', 'foreL', 'handR', 'handL', 'skirt', 'tail',
+  'body', 'belt', 'armR', 'armL', 'cuffR', 'cuffL', 'foreR', 'foreL', 'handR', 'handL',
+  ...SIGNS.flatMap((sign) => [sign, sign + 'Back']), 'skirt', 'tail',
 ];
 // These lie on other parts and have their shape.
 const FOLLOWERS = ['blush', 'shadow'];
@@ -20,7 +21,7 @@ const groupOf = (id) => Object.keys(GROUPS).find((name) => GROUPS[name].includes
 
 /** The parts of a character that can have points. */
 export function shapedParts(parts) {
-  const own = parts.filter(({ id, missing }) => !missing && !isSign(id) && !FOLLOWERS.includes(id)),
+  const own = parts.filter(({ id, missing }) => !missing && !FOLLOWERS.includes(id)),
     ids = own.map(({ id }) => groupOf(id) ?? id),
     rank = (id) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
   return [...new Set(ids)].sort((a, b) => rank(a) - rank(b));

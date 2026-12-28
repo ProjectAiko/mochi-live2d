@@ -1,5 +1,6 @@
 // Lets somebody put points on a part, connect them, and drag them to change its shape.
 import { closeUp } from './camera.js';
+import { isSign } from './hands.js';
 import { clamp } from './motion.js';
 import { boxOf, pointsFor, shapedParts } from './part-points.js';
 import { ALWAYS, POSES, weigher } from './shape-keys.js';
@@ -16,6 +17,7 @@ const GRIP = 13;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const TURN = 'turn';
 const TEAL = '#0f766e';
+const isSignKey = (name) => /^sign[RL]$/.test(name);
 // How much of the stage a part takes up when somebody chooses it, and how close they can get.
 const FILL = 0.6;
 const [CLOSE_VIEW, CLOSEST_VIEW] = [4, 8];
@@ -70,6 +72,7 @@ function drawNet(c, at, { triangles, rim }, links, selected, pixel) {
  * @param {() => object} host.getPose
  * @param {() => object} host.getShown what the stage shows, which can be something else while the character speaks or acts
  * @param {(pose: object) => void} host.takePose makes the character do that and nothing else, but the head stays in its direction
+ * @param {(id: string) => object | null} host.poseOf the pose without which nobody can see a part, if it needs one
  * @param {() => void} host.pause
  * @param {(id: string) => void} host.showPart makes sure that the stage shows a part
  * @param {(text?: string) => void} host.say shows a message, or what the stage usually says
@@ -83,16 +86,20 @@ export function createPointEditor(host) {
   let zoom = null, spot = null, middle = null, isMoving = false, zoomBefore = null;
   // What a change of the shape is for: the key of a pose, `TURN` for the direction that the head has now, or always.
   let when = ALWAYS;
+  // The pose that the character has taken so that somebody can see the chosen part.
+  let held = null;
 
   const shapeOf = () => getState().shapes[target.value] ?? EMPTY;
   const keyNow = () => (when === TURN ? host.directionNow() : when);
   // Halfway to a pose only half of a change would be seen.
-  const isThere = () => (POSES[when] ? weigher(host.getPose())(when, target.value) === 1 : !!keyNow());
+  const isThere = () => (POSES[when] ? weigher(host.getPose())(when, target.value) === 1 : !!keyNow()) &&
+    Object.entries(host.poseOf(target.value) ?? {}).every(([name, value]) => !isSignKey(name) || host.getPose()[name] === value);
   // Speech and actions cover the pose for as long as they take.
   const isSeen = () => weigher(host.getShown())(keyNow(), target.value) === 1;
   function goThere() {
-    if (POSES[when]) host.takePose(POSES[when].pose);
-    else host.faceDirection();
+    held = host.poseOf(target.value);
+    if (!POSES[when]) host.faceDirection();
+    if (POSES[when] || held) host.takePose({ ...held, ...POSES[when]?.pose });
     isMoving = true;
   }
   function chooseWhen(next) {
@@ -100,7 +107,7 @@ export function createPointEditor(host) {
     const before = when;
     when = next;
     if (POSES[before] && !POSES[when]) {
-      host.takePose({});
+      host.takePose({ ...held });
       isMoving = true;
     }
     if (when === ALWAYS) host.say();
@@ -151,9 +158,18 @@ export function createPointEditor(host) {
     $('pointZoom').value = String(zoom);
     $('pointZoomValue').textContent = `${zoom.toFixed(1)}×`;
   }
+  // What makes a sign visible, and is over as soon as somebody chooses another part.
+  function takeHold() {
+    const next = host.poseOf(target.value);
+    if (!next && !held) return;
+    held = next;
+    host.takePose({ ...held, ...POSES[when]?.pose });
+    isMoving = true;
+  }
   function lookAtPart() {
     host.showPart(target.value);
     zoom = spot = zoomBefore = null;
+    takeHold();
   }
 
   function layersOf(id) {
@@ -166,17 +182,25 @@ export function createPointEditor(host) {
     }));
   }
 
+  // A hand that turns over is another picture, which somebody can choose as well.
+  function whyHidden() {
+    const hasSigns = host.getParts().some(({ id, missing }) => isSign(id) && !missing);
+    return tr(hasSigns && /^hand[RL]$|Back$/.test(target.value) ? 'shape.turned' : 'shape.hidden');
+  }
+
   // A raised arm is somewhere else than its picture. The view goes there, too.
   function follow() {
     isMoving = false;
     // This is while the stage is drawn, and another picture can only be asked for after that.
     Promise.resolve().then(redraw);
-    const places = placesOf(last.shown[target.value] ?? [], boxOf(layersOf(target.value)));
+    // Both hands can make the same sign, and one of them is enough.
+    const meshes = last.shown[target.value] ?? [],
+      places = placesOf(isSign(target.value) ? meshes.slice(0, 1) : meshes, boxOf(layersOf(target.value)));
     if (!places.length) {
       // A raised hand shows its palm, which is another picture.
       zoomBefore ??= zoom;
       setZoom(1);
-      return host.say(tr('shape.hidden'));
+      return host.say(whyHidden());
     }
     if (zoomBefore) setZoom(zoomBefore);
     zoomBefore = null;
@@ -335,7 +359,7 @@ export function createPointEditor(host) {
     },
     /** Whether the character stays in a pose, so that somebody can make a shape for it. */
     get isPosing() {
-      return !!POSES[when];
+      return !!(POSES[when] || held);
     },
     get isDragging() {
       return !!drag;
@@ -350,7 +374,11 @@ export function createPointEditor(host) {
      * @returns whether something is being dragged now
      */
     press(place, pixel) {
-      if (!last?.shown[target.value]) return host.say(tr('shape.hidden')), false;
+      if (!last?.shown[target.value]) {
+        if (host.poseOf(target.value) && !isThere()) goThere();
+        else host.say(whyHidden());
+        return false;
+      }
       const index = pick(place, pixel);
       // The character has to get there first. What is on the screen would not be there any longer.
       if (tool === 'move' && index >= 0 && !isThere()) {

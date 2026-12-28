@@ -12,15 +12,17 @@ export const GROUPS = {
 };
 
 export const MOST_POINTS = 300;
-// Two points are at least so many pixels apart.
+// Two points are at least so many pixels apart when somebody puts them there. A layer can get ten times smaller after that, and a
+// file with such points has to stay readable.
 const APART = 4;
+const CLOSEST = APART / 40;
 // How far a point may be from where it was put, and where it may be put at all.
-const LIMIT = 800;
+export const LIMIT = 800;
 const [NEAREST, FURTHEST] = [-2400, 4800];
 
 const rounded = (pair) => pair.map((value) => Math.round(value * 10) / 10);
 const limited = (pair) => rounded(pair.map((value) => clamp(value, -LIMIT, LIMIT)));
-const isPlace = (value) => value > NEAREST && value < FURTHEST;
+export const isPlace = (value) => value > NEAREST && value < FURTHEST;
 const isMoved = ([x, y]) => x !== 0 || y !== 0;
 const isPair = (value, isRight) => Array.isArray(value) && value.length === 2 && value.every(isRight);
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -154,7 +156,7 @@ function readShape(raw) {
     throw Error('error.points');
   if (!isObject(keys)) throw Error('error.points');
   // Points that lie on each other cannot be connected.
-  const isFree = points.every(([x, y], i) => points.slice(0, i).every(([u, v]) => Math.hypot(u - x, v - y) >= APART / 2));
+  const isFree = points.every(([x, y], i) => points.slice(0, i).every(([u, v]) => Math.hypot(u - x, v - y) >= CLOSEST));
   const known = shapeKeys().filter((key) => keys[key] !== undefined);
   const isWhole = known.every((key) => Array.isArray(keys[key]) && keys[key].length === points.length &&
     keys[key].every((move) => isPair(move, (value) => Number.isFinite(value) && Math.abs(value) <= LIMIT)));

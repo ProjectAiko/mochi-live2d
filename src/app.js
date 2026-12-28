@@ -1,5 +1,5 @@
 import { controls, sampleTracks, duration, hasKeys, picked, untracked } from './keyframes.js';
-import { SIGNS } from './hands.js';
+import { isSign, poseOfSign, sideOfSign, SIGNS } from './hands.js';
 import { createSignPicker } from './sign-picker.js';
 import { createTimelineEditor } from './timeline-editor.js';
 import { createRecorder, movedBy } from './recorder.js';
@@ -55,6 +55,7 @@ import { createSpeechPanel } from './speech-panel.js';
 import { createTicker } from './ticker.js';
 import { createPartPicker } from './part-picker.js';
 import { createPointEditor } from './point-editor.js';
+import { followLayers } from './shape-follow.js';
 import { followPictures, GROUPS } from './shape-points.js';
 import { exportPsdBuffer } from './psd.js';
 import { overridesOf, planUpdate, readCharacter, recordFor } from './psd-import.js';
@@ -2137,6 +2138,7 @@ async function main() {
     directionNow: () => activeTurnId(pose.yaw, pose.pitch),
     faceDirection: () => currentWarpKey(),
     getPose: () => pose,
+    poseOf: (id) => (isSign(id) ? poseOfSign(id, sideOfSign(partById.get(id), doc.w)) : null),
     getShown: () => stagePose(),
     takePose(next) {
       const { yaw, pitch } = pose, isTurned = activeTurnId(yaw, pitch);
@@ -2146,7 +2148,7 @@ async function main() {
     },
     pause: () => mode === 'paused' || changeMode('paused'),
     showPart(id) {
-      const widest = LEGS.test(id) ? 0 : BELOW_FACE.test(id) ? 1 : 2;
+      const widest = LEGS.test(id) ? 0 : BELOW_FACE.test(id) || isSign(id) ? 1 : 2;
       if (view > widest || widest === 2 && view < 2) $('views').children[widest].onclick();
       syncWarpButtons();
     },
@@ -2250,6 +2252,12 @@ async function main() {
   }
 
   function commitEdit(gesture) {
+    if (['face', ...Object.keys(GROUPS)].some((id) => state.shapes[id]))
+      state.shapes = followLayers(state.shapes, doc.parts, history.current.layers, state.layers);
+    recordState(gesture);
+  }
+  // Settings that come as a whole have their points where they belong.
+  function recordState(gesture) {
     if (history.record(state, gesture)) {
       $('layerOriginal').checked = false;
       persistEdits();
@@ -2562,7 +2570,7 @@ async function main() {
       };
       pointEditor.cancel();
       restoreTimeline();
-      commitEdit();
+      recordState();
       previousJaw = jawSettings(defaults);
       syncRig();
       pointEditor.sync();

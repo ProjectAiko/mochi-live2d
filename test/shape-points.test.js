@@ -116,7 +116,7 @@ test('A file keeps the shapes of all directions and poses, and nothing that is u
 
 test('A file whose points make no sense is refused', () => {
   const wrong = [
-    [], 'points', { points: 'a' }, { points: [[0]] }, { points: [[0, null]] }, { points: [[0, 1e9]] }, { points: [[0, 0], [0, 1]] },
+    [], 'points', { points: 'a' }, { points: [[0]] }, { points: [[0, null]] }, { points: [[0, 1e9]] }, { points: [[0, 0], [0, 0.05]] },
     { points: Array.from({ length: MOST_POINTS + 1 }, (_, i) => [5 * i, 0]) },
     { points: [[0, 0]], links: 7 }, { points: [[0, 0]], links: [[0, 0.5]] }, { points: [[0, 0]], keys: [] },
     { points: [[0, 0]], keys: { always: [] } }, { points: [[0, 0]], keys: { left: [[0, 'x']] } },
