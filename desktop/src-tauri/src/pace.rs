@@ -166,6 +166,23 @@ mod tests {
         assert!(passed >= interval * 3 && passed < (interval + work) * 4, "{passed:?}");
     }
 
+    /// Windows by itself would make it 21 in a second. What else the computer does may get in the way, so that one good second of a few is enough.
+    #[test]
+    fn keeps_the_pace_of_the_output() {
+        const OFTEN: usize = 27;
+        let (tell, ticks) = channel();
+        let _clock = start(Duration::from_millis(33), move |done| done.send(()).is_ok() && tell.send(()).is_ok());
+        let mut counts = Vec::new();
+        while counts.len() < 8 {
+            thread::sleep(Duration::from_secs(1));
+            counts.push(ticks.try_iter().count());
+            if (OFTEN..=32).contains(&counts[counts.len() - 1]) {
+                return;
+            }
+        }
+        panic!("{counts:?} ticks in a second");
+    }
+
     #[test]
     fn goes_on_when_the_page_forgets_to_answer() {
         let (_clock, ticks) = listen();

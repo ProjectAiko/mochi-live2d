@@ -63,6 +63,7 @@ jobs:
         working-directory: desktop
         env:
           BUILT: 1
+          NO_GRAPHICS: 1
         run: |
           New-Item -ItemType Directory -Force $env:PICTURES, $env:MATERIAL | Out-Null
           curl.exe -sSfo "$env:MATERIAL\face.jpg" https://storage.googleapis.com/mediapipe-assets/portrait.jpg

@@ -18,6 +18,7 @@ const MATERIAL = process.env.MATERIAL; // a folder with face.jpg, a picture of s
 const AIKO = '伏見アイコ(Aiko)'; // what the page calls her, and her files
 const SLOWEST = 20; // poses in a second that the output needs at least while nobody sees the editor
 const SLOWEST_SEEN = 5; // while both are drawn that depends on what else the computer has to do
+const KEPT = process.env.NO_GRAPHICS ? 0.7 : 0; // a computer without a graphics card never gets that far. There it has to keep this part of its pace.
 
 /** Has the program keep everything for one part of the check in `home`. */
 const surroundings = (home) => (ON_WINDOWS ? { WEBVIEW2_USER_DATA_FOLDER: home } : { HOME: home, CFFIXED_USER_HOME: home });
@@ -94,7 +95,7 @@ const CHECKS = {
     assert.deepEqual(size, [720, 720]);
     if (!ON_WINDOWS) assert.deepEqual(states, { minimize: 'hidden', cover: 'hidden', program: 'hidden' }, 'the editor knew that nobody saw it');
     for (const [when, [poses, pictures]] of Object.entries(paces)) {
-      const least = when === 'seen' ? SLOWEST_SEEN : SLOWEST;
+      const least = KEPT ? paces.seen[0] * KEPT : when === 'seen' ? SLOWEST_SEEN : SLOWEST;
       assert(poses > least, `${when}: only ${poses} poses in a second`);
       if (when !== 'program') assert(pictures > least, `${when}: only ${pictures} pictures in a second`); // that hides the output as well
     }

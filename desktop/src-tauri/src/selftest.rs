@@ -38,7 +38,9 @@ fn folder() -> Result<PathBuf, String> {
 
 /// Puts `window` behind the lower right corner of the screen, where only a little of it is left. Without that it would belong to no screen, which the web view does not expect.
 fn put_away(window: &Window) -> tauri::Result<()> {
-    window.set_decorations(false)?;
+    if cfg!(target_os = "macos") {
+        window.set_decorations(false)?; // with its frame it would be pulled back
+    }
     let Some(screen) = window.primary_monitor()? else {
         return Ok(());
     };
