@@ -2,6 +2,28 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [0.11.1] - 2026-12-31
+
+### 日本語
+- カメラをオンにすると、キャラクターがしばらく止まってしまう問題を修正しました。Mac アプリと Safari でとくに目立ち、「体」「腕」「手」もオンにすると 10 秒以上止まることがありました。
+- カメラを使っている間も、キャラクターが前よりなめらかに動きます。顔、体、手の検出は、グラフィックスの代わりに CPU で行うようになりました。
+- Mac アプリと Windows アプリ（テスト版）は、もう一度ダウンロードして入れ替えてください。ブラウザで使う場合は、ページを再読み込みするだけです。
+
+### English
+- Turning on the camera no longer makes the character stand still for a while. This was most noticeable in the Mac program and in Safari, where it could take more than ten seconds with Body, Arms and Hands on as well.
+- The character also moves more smoothly while the camera is on. Your face, body and hands are now found by the processor instead of the graphics card.
+- If you use the Mac program or the test version for Windows, please download it again and replace the old one. In a browser, reloading the page is enough.
+
+### 繁體中文
+- 修正開啟鏡頭時角色會停住的問題。Mac 程式和 Safari 最明顯，如果「身體」「手臂」「手」也打開，可能停十秒以上。
+- 開著鏡頭時，角色也動得比以前順。臉、身體和手的辨識改由處理器計算，不再使用顯示卡。
+- 使用 Mac 程式或 Windows 測試版的話，請重新下載並換掉舊的。用瀏覽器的話，重新整理網頁就好。
+
+### 简体中文
+- 修正开启镜头时角色会停住的问题。Mac 程序和 Safari 最明显，如果“身体”“手臂”“手”也打开，可能停十秒以上。
+- 开着镜头时，角色也动得比以前流畅。脸、身体和手的识别改由处理器计算，不再使用显卡。
+- 使用 Mac 程序或 Windows 测试版的话，请重新下载并替换旧的。用浏览器的话，刷新网页就好。
+
 ## [0.11.0] - 2026-12-31
 
 ### 日本語
