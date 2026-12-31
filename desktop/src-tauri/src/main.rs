@@ -7,6 +7,11 @@ mod output;
 mod pace;
 #[cfg(feature = "selftest")]
 mod selftest;
+#[cfg(target_os = "macos")]
+mod title_bar;
+#[cfg(windows)]
+#[path = "title_bar/windows.rs"]
+mod title_bar;
 
 use std::error::Error;
 
@@ -93,7 +98,20 @@ fn open_window(app: &mut App) -> Result<(), Box<dyn Error>> {
         .on_new_window(move |url, features| output::open(&handle, &url, features));
     #[cfg(windows)]
     let builder = builder.on_permission_request(|_, kind| may_use(kind));
+    #[cfg(any(target_os = "macos", windows))]
+    let builder = title_bar::leave_out(builder);
     let window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    title_bar::take_first_press(&window)?;
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        let own = window.clone();
+        window.on_window_event(move |event| {
+            if let Err(error) = title_bar::follow(&own, event) {
+                eprintln!("the top row does not know the window: {error}");
+            }
+        });
+    }
     output::work_unseen(&window)?;
     Ok(())
 }
@@ -120,7 +138,7 @@ fn main() {
         })
         .setup(open_window);
     #[cfg(not(feature = "selftest"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![files::begin_file, files::add_piece, files::end_file, menu::set_language, pace::set_pace]);
+    let builder = builder.invoke_handler(tauri::generate_handler![files::begin_file, files::add_piece, files::end_file, menu::set_language, pace::set_pace, #[cfg(windows)] title_bar::system_menu]);
     #[cfg(feature = "selftest")]
     let builder = builder.plugin(selftest::plugin()).invoke_handler(tauri::generate_handler![
         files::begin_file,
@@ -128,12 +146,18 @@ fn main() {
         files::end_file,
         menu::set_language,
         pace::set_pace,
+        #[cfg(windows)]
+        title_bar::system_menu,
         selftest::note,
         selftest::next_file,
         selftest::read_file,
         selftest::hide,
         selftest::press_key,
         selftest::menu_words,
+        #[cfg(target_os = "macos")]
+        selftest::title_bar,
+        selftest::is_minimized,
+        selftest::resize,
         selftest::windows,
         selftest::close_output,
         selftest::picture,

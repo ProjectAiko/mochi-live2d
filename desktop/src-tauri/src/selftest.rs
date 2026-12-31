@@ -6,7 +6,7 @@ use std::{env, fs, thread};
 
 use tauri::ipc::Response;
 use tauri::plugin::{Builder, TauriPlugin};
-use tauri::{AppHandle, Manager, PhysicalPosition, Url, WebviewWindow, WebviewWindowBuilder, Window, Wry};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, Url, WebviewWindow, WebviewWindowBuilder, Window, Wry};
 
 use crate::output::UNSEEN;
 
@@ -20,6 +20,8 @@ mod system;
 /// The folder that check.js gives, and which part of all is to be tried.
 const FOLDER: &str = "MOCHI_CHECK";
 const PART: &str = "MOCHI_PART";
+/// The part about the top row. On a Mac it needs the frame of the window, so the window stays on the screen there, but nobody sees it.
+const TITLE_BAR: &str = "bar";
 /// The window that covers the others.
 const LID: &str = "lid";
 /// Dots each way that are left of a window on the screen.
@@ -57,7 +59,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .setup(|app, _| Ok(system::stay_behind(app)?))
         .on_window_ready(|window| {
             let act = move || {
-                if let Err(error) = put_away(&window) {
+                if let Err(error) = if cfg!(target_os = "macos") && is_part(TITLE_BAR) { system::fade(&window) } else { put_away(&window) } {
                     eprintln!("the window stays on the screen: {error}");
                 }
             };
@@ -86,8 +88,11 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
+fn is_part(name: &str) -> bool {
+    env::var(PART).is_ok_and(|part| part == name)
+}
 fn has_mock() -> bool {
-    env::var(PART).is_ok_and(|part| part == "mock")
+    is_part("mock")
 }
 /// The camera and the microphone that Chromium draws for its own tests can only be asked for here.
 pub fn browser() -> String {
@@ -149,7 +154,8 @@ fn show(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
 #[tauri::command]
 pub async fn hide(app: AppHandle, window: WebviewWindow, how: String) -> Result<(), String> {
     match how.as_str() {
-        "minimize" => window.set_decorations(true).and_then(|()| window.minimize()), // without its frame it cannot
+        // Without its frame a Mac cannot
+        "minimize" => if cfg!(target_os = "macos") { window.set_decorations(true) } else { Ok(()) }.and_then(|()| window.minimize()),
         "program" => system::hide_program(&app),
         "cover" => cover(&app, &window),
         _ => show(&app, &window),
@@ -179,6 +185,29 @@ pub async fn menu_words(app: AppHandle) -> Result<Vec<String>, String> {
     hear.recv().map_err(text)
 }
 
+/// Where the round buttons lie, and at which of `heights` a press counts while another program is in front.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn title_bar(window: WebviewWindow, heights: Vec<f64>) -> Result<(Vec<[f64; 4]>, Vec<bool>), String> {
+    let (tell, hear) = std::sync::mpsc::channel();
+    window
+        .with_webview(move |view| {
+            let _ = tell.send((system::round_buttons(&view), heights.iter().map(|&y| system::takes_first_press(&view, y)).collect()));
+        })
+        .map_err(text)?;
+    hear.recv().map_err(text)
+}
+
+#[tauri::command]
+pub fn resize(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+    window.set_size(LogicalSize::new(width, height)).map_err(text)
+}
+
+#[tauri::command]
+pub fn is_minimized(window: WebviewWindow) -> Result<bool, String> {
+    window.is_minimized().map_err(text)
+}
+
 /// The titles of the windows that are open, and the pages that went to the browser.
 #[tauri::command]
 pub async fn windows(app: AppHandle) -> Result<(Vec<String>, Vec<String>), String> {
@@ -202,10 +231,13 @@ pub async fn picture(app: AppHandle, window: WebviewWindow, name: String, of_out
     window.with_webview(move |view| system::picture(&view, &file)).map_err(text)
 }
 
-/// Writes down `text` and closes the program, by the red button or the way that the menu does.
+/// Writes down `text` and closes the program, by the red button or the way that the menu does. With `stays` the page presses its own button.
 #[tauri::command]
-pub fn report(app: AppHandle, window: WebviewWindow, text: String, by_menu: bool) -> Result<(), String> {
+pub fn report(app: AppHandle, window: WebviewWindow, text: String, by_menu: bool, stays: bool) -> Result<(), String> {
     fs::write(folder()?.join("report.json"), text).map_err(|error| error.to_string())?;
+    if stays {
+        return Ok(());
+    }
     if by_menu {
         return window.run_on_main_thread(move || system::quit(&app)).map_err(|error| error.to_string());
     }

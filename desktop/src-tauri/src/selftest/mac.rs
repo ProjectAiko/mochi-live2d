@@ -8,8 +8,9 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send, sel};
+use objc2_core_foundation::{CGPoint, CGRect};
 use tauri::webview::PlatformWebview;
-use tauri::{ActivationPolicy, AppHandle};
+use tauri::{ActivationPolicy, AppHandle, Window};
 
 use crate::output::mac;
 
@@ -17,6 +18,7 @@ use crate::output::mac;
 pub const PICTURE: &str = "tiff";
 
 type Object = *mut AnyObject;
+const MOUSE_DOWN: usize = 1;
 const KEY_DOWN: usize = 10;
 const COMMAND: usize = 1 << 20;
 const SHIFT: usize = 1 << 17;
@@ -36,6 +38,15 @@ pub fn hide_program(app: &AppHandle) -> tauri::Result<()> {
 }
 pub fn show_program(app: &AppHandle) -> tauri::Result<()> {
     app.show()
+}
+/// Makes `window` clear as glass, also for the mouse.
+pub fn fade(window: &Window) -> tauri::Result<()> {
+    let own = window.ns_window()?.cast::<AnyObject>();
+    // SAFETY: `own` is the window itself
+    unsafe {
+        let _: () = msg_send![own, setAlphaValue: 0.0_f64];
+    }
+    window.set_ignore_cursor_events(true)
 }
 pub fn look_for_covers(view: &PlatformWebview, is_wanted: bool) {
     mac::look_for_covers(view.inner(), is_wanted);
@@ -71,7 +82,7 @@ fn press(view: *mut c_void, key: &str) -> bool {
         let event: Object = msg_send![
             class!(NSEvent),
             keyEventWithType: KEY_DOWN,
-            location: Point(0.0, 0.0),
+            location: CGPoint::new(0.0, 0.0),
             modifierFlags: flags,
             timestamp: 0.0_f64,
             windowNumber: number,
@@ -122,12 +133,45 @@ fn choose(view: *mut c_void, key: &str) -> bool {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Point(f64, f64);
-// SAFETY: this is how the Mac lays out a CGPoint
-unsafe impl objc2::encode::Encode for Point {
-    const ENCODING: objc2::encode::Encoding = objc2::encode::Encoding::Struct("CGPoint", &[f64::ENCODING, f64::ENCODING]);
+/// Left, top, right and bottom of each round button, counted from the upper left corner of the window.
+pub fn round_buttons(view: &PlatformWebview) -> Vec<[f64; 4]> {
+    // SAFETY: `view` is a web view in a window that has the three buttons
+    unsafe {
+        let window: Object = msg_send![view.inner().cast::<AnyObject>(), window];
+        let frame: CGRect = msg_send![window, frame];
+        let place = |kind: usize| {
+            let button: Object = msg_send![window, standardWindowButton: kind];
+            let own: CGRect = msg_send![button, bounds];
+            let place: CGRect = msg_send![button, convertRect: own, toView: std::ptr::null::<AnyObject>()];
+            let top = frame.size.height - place.origin.y - place.size.height;
+            [place.origin.x, top, place.origin.x + place.size.width, top + place.size.height]
+        };
+        (0..3).map(place).collect()
+    }
+}
+
+/// Whether the page takes a press `y` below the upper edge while another program is in front.
+pub fn takes_first_press(view: &PlatformWebview, y: f64) -> bool {
+    let view = view.inner().cast::<AnyObject>();
+    // SAFETY: `view` is a web view in a window, and the event has all that a press needs
+    unsafe {
+        let window: Object = msg_send![view, window];
+        let frame: CGRect = msg_send![window, frame];
+        let number: isize = msg_send![window, windowNumber];
+        let event: Object = msg_send![
+            class!(NSEvent),
+            mouseEventWithType: MOUSE_DOWN,
+            location: CGPoint::new(400.0, frame.size.height - y),
+            modifierFlags: 0_usize,
+            timestamp: 0.0_f64,
+            windowNumber: number,
+            context: std::ptr::null::<AnyObject>(),
+            eventNumber: 0_isize,
+            clickCount: 1_isize,
+            pressure: 1.0_f32
+        ];
+        msg_send![view, acceptsFirstMouse: event]
+    }
 }
 
 /// What the last entry of the first menu does.

@@ -62,6 +62,42 @@
     return { output, poses };
   }
 
+  /** What only the buttons that the page draws can get wrong. */
+  async function captions(own, isOnTop, place) {
+    const root = document.documentElement, [minimize, maximize] = own();
+    const shown = () => [...maximize.querySelectorAll('svg')].map((picture) => getComputedStyle(picture).display !== 'none');
+    const look = () => ({ size: [innerWidth, innerHeight], isMaximized: root.classList.contains('is-maximized'), label: maximize.getAttribute('aria-label'), shown: shown() });
+    const states = [look()];
+    for (let time = 0; time < 2; time++) {
+      maximize.click();
+      await wait(1200);
+      states.push(look());
+    }
+    const screenSize = [screen.availWidth, screen.availHeight];
+    const words = {};
+    for (const language of ['en', 'zh-TW', 'zh-CN', 'ja']) {
+      speak(language);
+      await wait(200);
+      words[language] = own().map((button) => [button.getAttribute('aria-label'), button.title]);
+    }
+    const answer = window.confirm('?');
+    const isOverQuestion = own().every(isOnTop);
+    question().querySelector('button').click();
+    await answer;
+    const isBack = own()[0].parentElement.parentElement === document.body;
+    const row = $('topBar');
+    row.scrollLeft = row.scrollWidth;
+    const end = place($('png'))[2];
+    row.scrollLeft = 0;
+    const region = (part) => getComputedStyle(part).getPropertyValue('app-region');
+    const regions = [row, $('toggleLeft'), $('zenBtn'), own()[0].parentElement].map(region);
+    minimize.click();
+    await wait(1200);
+    const isMinimized = await invoke('is_minimized');
+    await invoke('hide', { how: 'show' });
+    return { states, screenSize, words, isOverQuestion, isBack, end, regions, isMinimized, width: innerWidth };
+  }
+
   const PARTS = {
     async page() {
       const kept = await new Promise((resolve) => {
@@ -128,6 +164,59 @@
       await wait(500);
       const [, shown] = await invoke('windows');
       return { has, frames, menus, said, offered, names, counts, shown, stays: location.href };
+    },
+
+    /** The top row as the title bar of the window. */
+    async bar() {
+      const place = (part) => { const { left, top, right, bottom } = part.getBoundingClientRect(); return [left, top, right, bottom]; };
+      const press = (part, detail) => { for (const type of ['mousedown', 'mouseup']) part.dispatchEvent(new MouseEvent(type, { detail, bubbles: true, cancelable: true })); };
+      const title = document.querySelector('.brand h1'), grip = document.querySelector('.window-grip'), isThere = () => getComputedStyle(grip).display !== 'none';
+      // The Mac draws its buttons itself, and on Windows they are part of the page
+      const isWindows = /^Win/.test(navigator.platform);
+      const own = () => [...document.querySelectorAll('.window-buttons button')];
+      const isOnTop = (part) => { const [left, top, right, bottom] = place(part); return part.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)); };
+      const [buttons, first] = isWindows ? [own().map(place)] : await invoke('title_bar', { heights: [4, 24, 47, 60, 400] });
+      const found = { buttons, first, row: place($('topBar')), brand: place(title.parentElement), title: place(title), panel: place($('leftPanel')), isFull: document.documentElement.classList.contains('is-fullscreen') };
+      const grips = [isThere()], reached = [];
+      const reach = () => { if (isWindows) reached.push(own().every(isOnTop)); };
+      reach();
+      $('settingsBtn').click();
+      grips.push(isThere());
+      reach();
+      const dialog = place(document.querySelector('.settings-dialog'))[1];
+      $('settingsClose').click();
+      $('zenBtn').click();
+      grips.push(isThere());
+      reach();
+      const [left, top] = place($('exitZen'));
+      const isFree = document.elementFromPoint(left + 20, top + 3) === $('exitZen');
+      $('exitZen').click();
+      grips.push(isThere());
+      // On Windows the window would follow the mouse, as no button of it is down
+      if (!isWindows) press(title, 1);
+      await wait(300);
+      const widths = [innerWidth];
+      for (let time = 0; time < 2; time++) {
+        press(title, 2);
+        await wait(1200);
+        widths.push(innerWidth);
+      }
+      press($('toggleLeft'), 2); // a button is no title bar
+      await wait(1200);
+      widths.push(innerWidth);
+      // The language with the longest words, from the smallest window to one with room for everything
+      speak('en');
+      const row = $('topBar'), hidden = [];
+      for (const wide of [860, 1000, 1100, 1200, 1270, 1290, 1440]) {
+        await invoke('resize', { width: wide, height: 900 });
+        await wait(300);
+        row.scrollLeft = row.scrollWidth;
+        const end = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).borderRightWidth);
+        if (place($('png'))[2] > end) hidden.push(innerWidth);
+        row.scrollLeft = 0;
+      }
+      const all = { ...found, grips, isFree, dialog, widths, hidden };
+      return isWindows ? { ...all, reached, ...(await captions(own, isOnTop, place)) } : all;
     },
 
     /** The keys that the page and the menu both know: each may count only once. */
@@ -311,6 +400,9 @@
     } catch (error) {
       found = { failed: String(error?.message ?? error) };
     }
-    await invoke('report', { text: JSON.stringify({ ...found, errors }), byMenu: window.mochiPart === 'quit' });
+    // On Windows the program is closed by the button of the page. It does not end by itself if that does nothing.
+    const close = window.mochiPart === 'bar' && !found.failed ? document.querySelector('.window-buttons .close') : null;
+    await invoke('report', { text: JSON.stringify({ ...found, errors }), byMenu: window.mochiPart === 'quit', stays: Boolean(close) });
+    close?.click();
   });
 })();

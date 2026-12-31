@@ -5,7 +5,7 @@ use std::sync::mpsc::Sender;
 
 use serde_json::json;
 use tauri::webview::PlatformWebview;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow, Window};
 use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, ICoreWebView2};
 use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler};
 use windows::Win32::System::Com::{STGM_CREATE, STGM_WRITE};
@@ -20,6 +20,10 @@ const SHIFT: u32 = 8;
 const NORMAL: u32 = 0x80;
 
 pub fn stay_behind(_: &AppHandle) -> tauri::Result<()> {
+    Ok(())
+}
+/// Only the part about the title bar of the Mac needs it.
+pub fn fade(_: &Window) -> tauri::Result<()> {
     Ok(())
 }
 /// A program as a whole cannot be hidden here. This is what the desktop looks like after Win+D.

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "title-bar",
+  "description": "What the top row of the page needs to be the title bar of the window as well, see src/title_bar.rs",
+  "windows": ["main"],
+  "permissions": ["core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize", "core:window:allow-is-fullscreen"]
+}

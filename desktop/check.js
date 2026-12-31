@@ -60,6 +60,30 @@ function checkMenu(words, ...some) {
   else for (const word of some) assert(words.includes(word), `${word} is not in the menus, which begin with ${words[0]}`);
 }
 
+/** The three buttons that the page draws on Windows. */
+function checkCaptions({ buttons, row, reached, widths, states, screenSize, words, isOverQuestion, isBack, end, regions, isMinimized, width }) {
+  const [[left], , [, , right]] = buttons;
+  assert.equal(right, row[2], 'the buttons end at the right edge');
+  assert.equal(right, widths[0]);
+  for (const [at, [from, top, to, bottom]] of buttons.entries()) assert.deepEqual([from, top, to - from, bottom], [left + at * 46, 0, 46, 47], 'each is as wide as those of Windows');
+  assert(end <= left, `the last button of the row can be scrolled out from under them: ${end} and ${left}`);
+  assert.deepEqual(reached, [true, true, true], 'they can be pressed also while the row is covered');
+  assert(isOverQuestion && isBack, 'and while a question is asked');
+  const [small, large, again] = states;
+  assert.deepEqual([small.isMaximized, large.isMaximized, again.isMaximized], [false, true, false]);
+  assert.deepEqual([small.shown, large.shown, again.shown], [[true, false], [false, true], [true, false]], 'the button shows what it does');
+  assert.deepEqual([small.label, large.label, again.label], ['Maximize', 'Restore Down', 'Maximize']);
+  assert.deepEqual(again.size, small.size);
+  // One dot stays free for a taskbar that hides itself
+  for (const [at, length] of large.size.entries()) assert(Math.abs(length - screenSize[at]) <= 2, `the large window covers what the taskbar leaves, not more: ${large.size} and ${screenSize}`);
+  const said = { en: ['Minimize', 'Maximize', 'Close'], 'zh-TW': ['最小化', '最大化', '關閉'], 'zh-CN': ['最小化', '最大化', '关闭'], ja: ['最小化', '最大化', '閉じる'] };
+  for (const [language, names] of Object.entries(said)) assert.deepEqual(words[language], names.map((name) => [name, name]), language);
+  assert.deepEqual(regions, ['drag', 'no-drag', 'no-drag', 'no-drag']);
+  assert(isMinimized, 'the first button puts the window away');
+  assert.equal(width, widths[0]);
+  return `the buttons begin at ${left} and the large window is ${large.size.join(' x ')}`;
+}
+
 const CHECKS = {
   async page(folder) {
     copyFileSync(resolve(PAGE, '../Mochi.psd'), join(folder, 'Mochi.psd'));
@@ -100,6 +124,24 @@ const CHECKS = {
       if (when !== 'program') assert(pictures > least, `${when}: only ${pictures} pictures in a second`); // that hides the output as well
     }
     return `poses and pictures in a second: ${JSON.stringify(paces)}${ON_WINDOWS ? `, and the editor was ${JSON.stringify(states)}` : ''}`;
+  },
+  async bar(folder) {
+    const found = await open('bar', folder);
+    const { buttons, first, row, brand, title, panel, isFull, grips, isFree, dialog, widths, hidden } = found;
+    assert.deepEqual(grips, [false, true, true, false], 'something moves the window while the row is covered');
+    assert(isFree, 'the button that ends the preview lies above what moves the window');
+    assert(dialog >= buttons[0][3], 'no window of the page lies under the buttons');
+    assert(widths[1] !== widths[0] && widths[2] === widths[0] && widths[3] === widths[0], `two presses change the size of the window and the next two bring it back: ${widths}`);
+    assert.deepEqual(hidden, [], 'in a narrower window the last button of the row can still be reached');
+    if (ON_WINDOWS) return checkCaptions(found);
+    const middle = ([, top, , bottom]) => (top + bottom) / 2;
+    for (const button of buttons) assert.equal(middle(button), (row[1] + row[3]) / 2, 'the round buttons lie in the middle of the row');
+    assert(Math.abs(middle(title) - middle(buttons[0])) <= 1, 'and so does the title beside them');
+    assert.equal(title[0] - buttons[2][2], buttons[0][0], 'they have as much room on their right as on their left');
+    assert.equal(brand[2], panel[2], 'the title ends where the panel below it does');
+    assert.deepEqual([row[1], isFull], [0, false]);
+    assert.deepEqual(first, [true, true, true, false, false], 'only the row takes the first press');
+    return `the round buttons are at ${buttons.map(([left]) => left).join(', ')} and the title at ${title[0]}`;
   },
   async keys(folder) {
     const { steps, marked, written, undone } = await open('keys', folder);
