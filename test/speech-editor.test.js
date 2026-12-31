@@ -302,7 +302,7 @@ test('The voice speaks the language of the system, also where the page does not,
 test('Nobody hears another language while the browser still looks for its voices', async () => {
   const { e, speech, type, workers } = await openSpeech({ voices: [], lang: 'de-DE' });
   type('Hallo.');
-  assert.deepEqual([speech.said.length, workers.workers.length], [0, 0], 'the page itself is in Japanese');
+  assert.deepEqual([speech.said.length, workers.workers.length], [0, 0]);
   speech.bring(VOICES);
   assert.equal(speech.said[0].voice.name, 'Samantha');
   assert.match(e.sayVoice.textContent, /Samantha/);

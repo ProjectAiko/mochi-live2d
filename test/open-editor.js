@@ -146,6 +146,8 @@ export async function openEditor(globals = {}) {
     URL: { createObjectURL: (b) => b },
     setTimeout: () => {},
     ...globals,
+    // Every browser knows its languages. Where a test does not say them, it reads the page in Japanese.
+    navigator: globals.navigator?.languages ? globals.navigator : { languages: ['ja'], ...globals.navigator },
   });
   await started;
   return { elements, downloads, root, document, tick: (time) => tick(time) };

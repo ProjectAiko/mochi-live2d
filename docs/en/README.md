@@ -55,7 +55,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face and body with a webcam, and drive the mouth with your voice. Arm tracking is experimental. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
-- **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses Japanese if yours is not supported.
+- **Four interface languages.** Japanese, English, Traditional Chinese and Simplified Chinese. The editor follows your system language by default, or uses English if yours is not supported.
 
 ## Inspect physics
 

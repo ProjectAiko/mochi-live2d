@@ -288,7 +288,7 @@ async function main() {
       }
       if (tag.startsWith('en')) return 'en';
     }
-    return 'ja';
+    return 'en';
   };
   // What the user wants to hear: the language that they have chosen for the page, and those of the system.
   const heardLanguages = () => [chosenLang(), ...systemLanguages()].filter(Boolean);

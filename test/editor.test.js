@@ -501,6 +501,12 @@ test('Auto system language on first run, manual override, live layer names and P
   assert.equal(back.textContent, '后发 · back');
   navigator.languages = ['de-DE'];
   change('auto');
+  assert.equal(back.textContent, 'Back Hair · back', 'most people can read that');
+  navigator.languages = [];
+  change('auto');
+  assert.equal(back.textContent, 'Back Hair · back');
+  navigator.languages = ['ja-JP', 'en-US'];
+  change('auto');
   assert.equal(back.textContent, '後ろ髪 · back');
   navigator.languages = ['de-DE', 'en-US'];
   change('auto');
