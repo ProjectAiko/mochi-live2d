@@ -1,7 +1,7 @@
 import { mixCamera, outputCamera, shotsOf } from './camera.js';
 import { createAssetBuilder } from './character-assets.js';
 import { modelFor } from './character-model.js';
-import { initialEdits, readProject, withVisibility } from './edit-state.js';
+import { initialEdits, ownEdits, readProject, withVisibility } from './edit-state.js';
 import { idlePose } from './idle.js';
 import { picked } from './keyframes.js';
 import {
@@ -76,7 +76,7 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
     emptySince = null,
     configured = false,
     wanted = null,
-    settings = initialEdits(doc),
+    settings = ownEdits(doc),
     shown = BUILTIN_CHARACTER_ID,
     render = createRenderer(doc, textures, makeCanvas),
     shots = shotsOf(doc);

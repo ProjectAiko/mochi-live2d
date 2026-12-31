@@ -10,7 +10,7 @@ const SOLID = 128;
 /** Where the template has what the joints of a character are compared with. */
 export const TEMPLATE = {
   middle: 874, eyes: 418, eyesApart: 123, faceWidth: 242, chin: 523, crown: 206,
-  shoulders: [870, 602], shouldersApart: 288, waist: 930,
+  shoulders: [870, 602], shouldersApart: 318, waist: 930,
 };
 // How far below the top of an eye its lids meet, and where a picture of the lashes shows its middle.
 const LIDS = 0.62;
@@ -23,7 +23,7 @@ const USUAL_CHIN = 0.67;
 const CROWN = [0.7, 1.5];
 // The skin of a shoulder is the part of an arm that is within `reach` of the place closest to the neck. On the template, the
 // middle of the first look at it is so far from the one on the other side, and the joint lies `out` from the second one.
-const SHOULDER = { first: 40, apart: 242, reach: 70, out: 14 };
+const SHOULDER = { first: 40, apart: 250, reach: 70, out: 21 };
 // The joint of an ear of an animal, as shares of its picture seen from the middle of the head. One below this row is human.
 const EAR = [0.4, 0.74];
 const HUMAN_EAR = 330;

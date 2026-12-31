@@ -17,7 +17,8 @@ const MOST_WAITING = 4;
 const AT_REST = [-20, 45];
 // How far the picture can go without tearing apart.
 const MOST_LEAN = 10;
-const ARM = [-10, 90];
+// Higher than this, the wide sleeve stands across the face. The elbow does the rest.
+const ARM = [-10, 45];
 // The shoulders of somebody who talks move up and down by less than this share
 // of their width, and in a shrug by more than that.
 const SHRUG = [0.055, 0.13];

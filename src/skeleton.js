@@ -184,7 +184,7 @@ export function weights(y) {
 function shrugAt(x, y, p) {
   const share = (x < 875 ? p.shrugR : p.shrugL) ?? 0;
   if (!share) return 0;
-  return share * SHRUG * smooth((Math.abs(x - 875) - 45) / 85) * smooth((700 - y) / 110);
+  return share * SHRUG * smooth((Math.abs(x - 875) - 49.5) / 93.5) * smooth((700 - y) / 110);
 }
 // Looking down tucks the chin in front of the neck, so the neck follows
 // only part of a downward chin shift.
@@ -203,7 +203,7 @@ export function skinTorso(
   const turn = p.yaw / 30;
   const shoulder = smooth((835 - y) / 235);
   const bustY = smooth((y - 602) / 72) * (1 - smooth((y - 742) / 56));
-  const bustX = Math.exp(-(((x - 875) / 118) ** 2));
+  const bustX = Math.exp(-(((x - 875) / 130) ** 2));
   const bustW = motion?.bust ? bustY * bustX : 0;
   const bustDx = bustW
     ? bustW * (0.28 * motion.bust[2] + 0.45 * motion.bust[3])
@@ -222,7 +222,7 @@ export function skinTorso(
       CHEST_TURN * turn * Math.abs(x - 875) * shoulder +
       key.shoulder *
         shoulder *
-        (1 - 0.6 * Math.min(1, Math.abs(x - 875) / 150)) +
+        (1 - 0.6 * Math.min(1, Math.abs(x - 875) / 165)) +
       bustDx,
     y + (x - 875) * turn * 0.018 * shoulder + bustDy - shrugAt(x, y, p),
   );

@@ -72,9 +72,13 @@ export function shown(mesh, x, y) {
   return assert.fail(`The mesh has nothing at ${x}, ${y}`);
 }
 
+// How far the sheet of an imported arm begins beside the joint of the right one.
+const BESIDE = 426;
 /** An imported character may hold its arms in another way, and there may be dirt around them. Its hands have no layers. */
 export function withArms(line, addDirt = () => {}, { thickness = 50, height = 520 } = {}) {
-  const [x, y, width] = [300, 420, 1140],
+  // The sheet begins beside the right joint, so that an arm is looked at on the same grid wherever the shoulders of the template
+  // are: a place is only looked at every few pixels, and an elbow is found a little differently on another grid.
+  const [x, y, width] = [doc.pivots.armR[0] - BESIDE, 420, 1140],
     pictures = { ...textures };
   for (const [id, side] of Object.entries(sides)) {
     const sheet = createCanvas(width, height),

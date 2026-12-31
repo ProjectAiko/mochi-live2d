@@ -23,6 +23,9 @@ function openTracker({ rest = {}, options = { bodyGain: 1 } } = {}) {
   show(rest, 1);
   return { tracker, show, options };
 }
+// The upper arm of the character stops here, and its forearm goes on to where the arm of the person points.
+const HIGHEST = 45;
+const reach = (pose, side = 'R') => pose['arm' + side] + pose['elbow' + side];
 const arms = (Left, Right = Left) => ({ arms: { Left: { upper: Left }, Right: { upper: Right } } });
 
 test('Whoever sits as usual leaves the character at rest', () => {
@@ -36,7 +39,7 @@ test('Whoever sits as usual leaves the character at rest', () => {
 test('Somebody who only wants the body to follow gets the same lean, and no arms', () => {
   const doing = { lean: 5, ...arms(90, HANGING) },
     [both, body] = [true, false].map((hasArms) => openTracker({ options: { bodyGain: 1, arms: hasArms } }).show(doing, 1));
-  assert.ok(both.armR > 60);
+  assert.ok(both.armR > 40);
   assert.deepEqual(Object.keys(body).sort(), ['lean', 'shrugL', 'shrugR']);
   for (const [key, value] of Object.entries(body)) assert.equal(value, both[key], key);
 });
@@ -90,19 +93,23 @@ test('A level arm is level, and it is on the same side as in a mirror', () => {
   const { show } = openTracker();
   const pose = show(arms(90, HANGING));
   // The picture of the character has its arms 19 degrees off the body.
-  near(pose.armR, 71, 1e-6);
+  near(reach(pose), 71, 1e-6);
+  assert.equal(pose.armR, HIGHEST, 'the upper arm stays below that, so that the sleeve hangs');
   near(pose.armL, 0, 1e-6);
-  near(show(arms(HANGING, 90)).armL, 71, 1e-6);
-  assert.equal(show(arms(170)).armR, 90, 'no higher than the picture allows');
+  near(reach(show(arms(HANGING, 90)), 'L'), 71, 1e-6);
+  assert.equal(show(arms(170)).armR, HIGHEST, 'no higher than the picture allows');
+  const low = show(arms(50, HANGING));
+  assert.ok(low.armR > 20 && low.armR < HIGHEST, `a low arm is at ${low.armR}`);
+  near(low.elbowR, 0, 1e-6, 'and straight');
   assert.equal(show(arms(-60)).armL, -10);
 });
 
 test('A raised hand bends the elbow, on the same side as in a mirror', () => {
   const { show } = openTracker();
   const goal = show({ arms: { Left: { upper: 90, fore: 180 } } }, 0.5);
-  near(goal.armR, 71, 1e-6);
+  assert.equal(goal.armR, HIGHEST);
   // The forearm of the character is painted 35 degrees off the body, and points straight up now.
-  near(goal.elbowR, 180 - 35 - 71, 1e-6);
+  near(goal.elbowR, 180 - 35 - HIGHEST, 1e-6);
   near(goal.elbowL, 0, 1e-6);
   const hips = show({ arms: { Right: { upper: 50, fore: -40 } } }, 0.8);
   assert.equal(hips.elbowL, -60, 'no further than the picture allows');
@@ -122,18 +129,18 @@ test('What the shoulder of the character cannot do is left to its elbow', () => 
   // Straight up. The arm of the character ends below that, so the forearm goes on.
   const { armR, elbowR } = show(arms(170, HANGING));
   near(armR + elbowR, ((170 - HANGING) * 71) / 78, 1e-6);
-  near(show(arms(90, HANGING)).elbowR, 0, 1e-6, 'a level arm is straight');
+  near(show(arms(50, HANGING)).elbowR, 0, 1e-6, 'a low arm is straight');
   // An arm that crosses the body cannot be shown at all.
   near(show(arms(-60)).elbowR, 0, 1e-6);
 });
 
 test('An elbow that usually rests on the desk still gets the arm up', () => {
   const { show } = openTracker({ rest: arms(35, HANGING) });
-  near(show(arms(90)).armR, 71, 1e-6);
+  near(reach(show(arms(90))), 71, 1e-6);
   near(show(arms(35, HANGING)).armR, 0, 1e-6);
   // Somebody who had an arm up at the start does not keep it down for good.
   const waving = openTracker({ rest: arms(120, HANGING) });
-  near(waving.show(arms(90, HANGING)).armR, 71, 1e-6);
+  near(reach(waving.show(arms(90, HANGING))), 71, 1e-6);
 });
 
 test('A lean goes to the same side as in a mirror, and the arms hang down as before', () => {
@@ -144,9 +151,9 @@ test('A lean goes to the same side as in a mirror, and the arms hang down as bef
   near(pose.armR, -6, 0.5);
   near(pose.armL, 6, 0.5);
   near(tracker.leaning, 6, 1e-6);
-  near(show({ lean: 6, ...arms(90) }).armR, 71 - 6, 1e-6, 'a level arm stays level');
-  near(show({ lean: 6, ...arms(90) }).armL, 71 + 6, 1e-6);
-  near(show({ lean: 6, ...arms(90) }).elbowR, 0, 1e-6, 'and straight');
+  near(reach(show({ lean: 6, ...arms(90) })), 71 - 6, 1e-6, 'a level arm stays level');
+  near(reach(show({ lean: 6, ...arms(90) }), 'L'), 71 + 6, 1e-6);
+  near(show({ lean: 6, ...arms(50) }).elbowR, 0, 1e-6, 'and a low one straight');
   pose = show({ lean: -25 });
   assert.equal(pose.lean, -10);
   near(tracker.leaning, -10, 1e-6, 'only the part that the character shows');
@@ -163,8 +170,8 @@ test('The setting for the body scales the lean and the shrug, and an arm stays t
   const pose = (bodyGain) => openTracker({ options: { bodyGain } }).show(doing);
   near(pose(1.5).lean, 6, 1e-6);
   assert.ok(pose(1.5).shrugR > pose(1).shrugR);
-  near(pose(1).armR + pose(1).lean, 71, 1e-6);
-  near(pose(1.5).armR + pose(1.5).lean, 71, 1e-6);
+  near(reach(pose(1)) + pose(1).lean, 71, 1e-6);
+  near(reach(pose(1.5)) + pose(1.5).lean, 71, 1e-6);
   const none = openTracker({ options: { bodyGain: 0 } });
   near(none.show(doing).lean, 0, 1e-9);
   near(none.show(doing).shrugL, 0, 1e-9);
@@ -189,11 +196,11 @@ test('A raised arm takes its shoulder along, and that is not a lean', () => {
   const shoulderUp = { ...desk, shrug: { Left: 0.17 } };
   let pose = show({ ...shoulderUp, ...arms(90, HANGING) });
   near(pose.lean, 0, 1e-6);
-  near(pose.armR, 71, 1e-6);
+  near(reach(pose), 71, 1e-6);
   assert.ok(pose.shrugR > 0.9 && pose.shrugL === 0, `${pose.shrugR} and ${pose.shrugL}`);
   pose = show({ ...desk, shrug: { Right: 0.17 }, ...arms(HANGING, 90) });
   near(pose.lean, 0, 1e-6);
-  near(pose.armL, 71, 1e-6);
+  near(reach(pose, 'L'), 71, 1e-6);
   assert.ok(pose.shrugL > 0.9 && pose.shrugR === 0, `${pose.shrugL} and ${pose.shrugR}`);
   // With the arm down the same shoulders belong to somebody who leans.
   near(show(shoulderUp).lean, 9.6, 0.1);
@@ -215,12 +222,12 @@ test('An arm that leaves the picture waits for a moment and then comes down', ()
   const { show } = openTracker();
   const hidden = { unseen: ['Left elbow', 'Left wrist'] };
   show(arms(90));
-  near(show({ ...arms(90), ...hidden }, 0.35).armR, 71, 1e-6);
+  assert.equal(show({ ...arms(90), ...hidden }, 0.35).armR, HIGHEST);
   const heights = [];
   show({ ...arms(90), ...hidden }, 1.5, ({ armR }) => heights.push(armR));
   assert.ok(heights.every((height, i) => !i || height <= heights[i - 1]));
   assert.ok(heights.at(-1) < 12, `still at ${heights.at(-1)}`);
-  near(show({ ...arms(90), ...hidden }).armL, 71, 1e-6, 'the other arm');
+  near(reach(show({ ...arms(90), ...hidden }), 'L'), 71, 1e-6, 'the other arm');
 });
 
 test('A new camera does not start with the hand that was up in the last one', () => {
@@ -249,7 +256,7 @@ test('Without a body the pose waits, fades and then belongs to somebody else', (
   show({ lean: 8, ...arms(90) });
   near(show(null, 0.35).lean, 8, 1e-6);
   const fading = show(null, 0.6);
-  assert.ok(fading.lean < 6 && fading.armR < 60, JSON.stringify(fading));
+  assert.ok(fading.lean < 6 && fading.armR < 40, JSON.stringify(fading));
   assert.equal(show(null, 1), null);
   assert.equal(tracker.leaning, 0);
   // Whoever comes back still sits the same way.

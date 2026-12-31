@@ -8,6 +8,11 @@ export const ALWAYS = 'always';
 const FURTHEST_LEAN = 10;
 const HIGHEST_ARM = 90;
 const share = (value) => clamp(value || 0, 0, 1);
+// The sleeve of a raised arm has the shape of a straight one. Its forearm turns the sleeve somewhere else, the more the elbow
+// bends. A hand keeps its shape, as its signs are only shown with a bent elbow.
+const BENT = 30;
+const SLEEVE = /^(arm|cuff)[RL]$/;
+const straight = (elbow, id) => (SLEEVE.test(id) ? 1 - share(Math.abs(elbow || 0) / BENT) : 1);
 // Each eye can also close by itself. Whatever is not an eye only follows both of them.
 const WINKS = { eyeR: 'wink', eyeL: 'winkL' };
 
@@ -17,8 +22,8 @@ export const POSES = {
   open: { pose: { open: 1 }, weigh: (pose) => share(pose.open) },
   leanLeft: { pose: { lean: -FURTHEST_LEAN }, weigh: (pose) => share(-pose.lean / FURTHEST_LEAN) },
   leanRight: { pose: { lean: FURTHEST_LEAN }, weigh: (pose) => share(pose.lean / FURTHEST_LEAN) },
-  raiseR: { pose: { armR: HIGHEST_ARM }, weigh: (pose) => share(pose.armR / HIGHEST_ARM) },
-  raiseL: { pose: { armL: HIGHEST_ARM }, weigh: (pose) => share(pose.armL / HIGHEST_ARM) },
+  raiseR: { pose: { armR: HIGHEST_ARM }, weigh: (pose, id) => share(pose.armR / HIGHEST_ARM) * straight(pose.elbowR, id) },
+  raiseL: { pose: { armL: HIGHEST_ARM }, weigh: (pose, id) => share(pose.armL / HIGHEST_ARM) * straight(pose.elbowL, id) },
 };
 export const shapeKeys = () => [ALWAYS, ...TURN_IDS, ...Object.keys(POSES)];
 

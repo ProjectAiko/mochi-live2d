@@ -10,6 +10,10 @@
 - 「手のサイン」で自分で選んだサインは、カメラより優先されます。「自動」に戻すと、またカメラに合わせて変わります。
 - カメラでモーションを記録すると、手首と手のサインもいっしょに記録されます。
 - `signR` と `signL` では、6～11 が新しいサインです。-1～-11 のようにマイナスを付けると、同じサインを手の甲側から見せます。
+- Aiko の首から下の幅を 10% 広げ、肌の色を顔に合わせました。下ろした手は、体の横で手の甲を外に向けて自然に垂れます。
+- Aiko の上腕を内側に広げ、体に隠れて細く見えないようにしました。
+- Aiko の腕をまっすぐ上げると、袖が下に垂れるようになりました。この形は「変形」タブの点で作ってあるので、直したり消したりできます。
+- カメラで動かすとき、「右腕 上げ」「左腕 上げ」は 45 度までになりました。それより高く上げた分は、ひじを曲げて表します。
 - このバージョンで書き出したバックアップは、v0.10 以前では読み込めません。新しいサインや手の甲側のサインを使ったモーションと設定、レイヤーの順番を変えた設定も同じです。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
 
 ### English
@@ -18,6 +22,10 @@
 - A sign that you choose under Hand Signs comes before what the camera sees. Go back to Auto to let the camera decide again.
 - Recording a motion with the camera now also records the wrists and the hand signs that it sees.
 - For `signR` and `signL`, 6 to 11 are the new signs. A number below 0, down to -11, is the same sign seen from the back of the hand.
+- Aiko is 10% wider from the neck down, and her skin has the same color as her face. Lowered hands hang naturally beside her body, with their backs outwards.
+- Aiko's upper arms reach further inwards, so they no longer look thin where the body covers them.
+- Aiko's sleeves hang down when she raises a straight arm. They do so with points in the Shape tab, which you can change or delete.
+- With the camera, R-Arm Up and L-Arm Up now stop at 45 degrees. The elbow bends for whatever is above that.
 - Backups made with this version cannot be opened in v0.10 or earlier. Neither can motions and settings that use the new signs or the back of a hand, or settings with a changed layer order. After you update, press Reload in the Live tab so that OBS uses the new version too.
 
 ### 繁體中文
@@ -26,6 +34,10 @@
 - 你在「手勢」自己選的手勢優先，按「自動」才會再跟著鏡頭。
 - 用鏡頭錄製動作時，手腕和手勢也會一起錄進去。
 - `signR` 和 `signL` 的 6 到 11 是新手勢；加上負號（-1 到 -11）就是同一個手勢的手背。
+- Aiko 脖子以下加寬 10%，膚色也和臉一致了。放下的手會自然垂在身體兩側，手背朝外。
+- Aiko 的上臂往內側加寬，被身體遮住後不會再顯得太細。
+- Aiko 把手臂伸直舉起時，袖子會往下垂。這個形狀是用「變形」分頁的點做的，可以自己調整或刪掉。
+- 用鏡頭帶動時，「右手抬高」「左手抬高」最多到 45 度，再高的部分改用彎手肘來表現。
 - 這一版存的備份檔，v0.10 和更早的版本讀不到。用到新手勢或手背的動作和設定檔、改過圖層順序的設定檔也一樣。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
 
 ### 简体中文
@@ -34,6 +46,10 @@
 - 你在“手势”自己选的手势优先，点击“自动”才会再跟着镜头。
 - 用镜头录制动作时，手腕和手势也会一起录进去。
 - `signR` 和 `signL` 的 6 到 11 是新手势；加上负号（-1 到 -11）就是同一个手势的手背。
+- Aiko 脖子以下加宽 10%，肤色也和脸一致了。放下的手会自然垂在身体两侧，手背朝外。
+- Aiko 的上臂往内侧加宽，被身体遮住后不会再显得太细。
+- Aiko 把手臂伸直举起时，袖子会往下垂。这个形状是用“变形”标签页的点做的，可以自己调整或删掉。
+- 用镜头带动时，“右手抬高”“左手抬高”最多到 45 度，再高的部分改用弯手肘来表现。
 - 这一版保存的备份文件，v0.10 和更早的版本读不到。用到新手势或手背的动作和设置文件、改过图层顺序的设置文件也一样。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
 
 ## [0.10.1] - 2026-12-28

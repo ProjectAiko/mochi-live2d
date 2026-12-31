@@ -4,6 +4,7 @@ import { readSettings } from './motion.js';
 import { compactLayer } from './layer-stage.js';
 import { wasBuiltIn } from './replaced-art.js';
 import { defaults } from './skeleton.js';
+import { BUILTIN_CHARACTER_ID } from './storage.js';
 import { emptyWarps } from './warp.js';
 
 export function initialEdits(doc) {
@@ -16,9 +17,13 @@ export function initialEdits(doc) {
   };
 }
 
-// The mark tells that the settings of an arm are not meant for its hand, which has a layer of its own now.
+/** The built-in character comes with points of its own, which somebody can change like any others. */
+export const ownEdits = (doc) => ({ ...initialEdits(doc), shapes: structuredClone(doc.shapes ?? {}) });
+
+// `hands` tells that the settings of an arm are not meant for its hand, which has a layer of its own now. `shaped` tells that
+// they are from a time when the built-in character had its points, so whichever are missing were taken away on purpose.
 export function settingsFile(doc, state) {
-  return { format: 'mochi-project/1', id: doc.id, hands: true, ...state };
+  return { format: 'mochi-project/1', id: doc.id, hands: true, shaped: true, ...state };
 }
 
 // Keep the small editable settings separate from the immutable Aiko artwork
@@ -35,8 +40,11 @@ export function createEditStore(doc) {
         raw = globalThis.localStorage?.getItem(key(id));
       } catch {}
     }
-    if (!raw) return initialEdits(model);
-    return { ...initialEdits(model), ...readSettings(doc, raw) };
+    const isOwn = id === BUILTIN_CHARACTER_ID;
+    if (!raw) return isOwn ? { ...initialEdits(model), shapes: ownEdits(doc).shapes } : initialEdits(model);
+    const settings = { ...initialEdits(model), ...readSettings(doc, raw) };
+    if (!isOwn || JSON.parse(raw).shaped) return settings;
+    return { ...settings, shapes: { ...ownEdits(doc).shapes, ...settings.shapes } };
   }
 
   function save(id, state, persistent = true) {

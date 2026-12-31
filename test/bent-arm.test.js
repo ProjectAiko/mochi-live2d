@@ -238,10 +238,14 @@ test('Nothing jumps when an elbow begins to bend', () => {
 
 test('An arm tells in which direction its forearm is painted, wherever the layer of its hand is', () => {
   for (const id of ids) {
-    const [rest, moved] = [{}, { x: sides[id] * 60, y: 0 }].map(
-      (patch) => render.jointsOf(id, { ['hand' + id.at(-1)]: patch }).painted);
+    const FURTHER = 60,
+      [{ painted: rest, elbow, wrist }, { painted: moved }] = [{}, { x: sides[id] * FURTHER, y: 0 }].map(
+        (patch) => render.jointsOf(id, { ['hand' + id.at(-1)]: patch }));
     near(rest, 35, 3, id);
-    assert.ok(moved > rest + 8 && moved < rest + 30, `${id} from ${rest} to ${moved}`);
+    // The forearm points from the elbow to the wrist, and the wrist has moved along with the layer.
+    const wanted = Math.atan2(sides[id] * (wrist[0] - elbow[0]) + FURTHER, wrist[1] - elbow[1]) * 180 / Math.PI;
+    near(moved, wanted, 0.5, `${id} from ${rest}`);
+    assert.ok(moved > rest + 5, `${id} from ${rest} to ${moved}`);
   }
 });
 

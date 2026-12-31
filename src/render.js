@@ -42,7 +42,7 @@ function blendCollar({ body: at, neck }, { body, neck: skin }, frame) {
       if (!data[i]) continue;
       all++;
       if (alphaOfNeck(Math.round(x + at.x - neck.x), Math.round(y + at.y - neck.y)) > 200) under++;
-      const [u, v] = place(x + at.x, at.y + y), end = COLLAR.to - 19 * clamp((Math.abs(u - 875) - 23) / 12, 0, 1),
+      const [u, v] = place(x + at.x, at.y + y), end = COLLAR.to - 19 * clamp((Math.abs(u - 875) - 25) / 13, 0, 1),
         t = clamp((v - COLLAR.from) / (end - COLLAR.from), 0, 1);
       data[i] *= t * t * (3 - 2 * t);
     }

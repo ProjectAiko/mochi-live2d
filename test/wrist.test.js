@@ -33,7 +33,8 @@ const hand = (g) => {
 };
 
 test('The wrist of Aiko is where her forearm meets her palm, on both sides', () => {
-  const wanted = { handR: [[676, 888], [504.7, 1133.2]], handL: [[1066, 887], [1240.3, 1134.3]] };
+  // Her hands hang with their backs outwards. Their wrists are where those of the hands with a sign were painted.
+  const wanted = { handR: [[661, 888], [489.7, 1133.2]], handL: [[1081, 887], [1255.3, 1134.3]] };
   for (const [id, [elbow, wrist]] of Object.entries(wanted)) {
     const { at, half, tip } = findWrist(readPicture(partOf(id), textures[id], createCanvas), elbow);
     assert.ok(apart(at, wrist) < 7, `${id} ${at}`);

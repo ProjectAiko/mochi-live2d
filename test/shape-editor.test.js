@@ -90,7 +90,8 @@ test('Lines, single points and the whole set go again', async () => {
   const { skirt } = (await saved()).shapes;
   assert.deepEqual([skirt.points.length, skirt.links], [3, [[0, 2]]]);
   e.pointsClear.onclick();
-  assert.deepEqual((await saved()).shapes, {});
+  // The sleeves of Aiko keep the points that she comes with.
+  assert.equal((await saved()).shapes.skirt, undefined);
 });
 
 test('A shape for a pose is made in that pose, and the character goes back to it first', async () => {

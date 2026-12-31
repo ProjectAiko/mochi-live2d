@@ -57,10 +57,10 @@ test('Raised arms of somebody in front of the camera raise those of the characte
   await run(14);
   near(body.pose.armR, 0, 1e-6);
   await run(1, standing({ arms: { Left: { upper: 90 } } }));
-  near(body.pose.armR, 71, 0.5);
+  near(body.pose.armR, 45, 0.5);
   near(body.pose.armL, 0, 0.5);
   await run(5, standing({ arms: { Left: { upper: 90, fore: 180 } } }));
-  near(body.pose.elbowR, 74, 0.5);
+  near(body.pose.elbowR, 100, 0.5);
   near(body.pose.elbowL, 0, 0.5);
   await run(10, standing({ lean: 5 }));
   near(body.leaning, 5, 0.1);
@@ -124,7 +124,7 @@ test('Turning it off lets go of the arms at once', async () => {
   body.start();
   await settle();
   await run(16);
-  assert.ok(body.pose.armR > 60);
+  assert.ok(body.pose.armR > 40);
   body.stop();
   assert.deepEqual([body.state, body.pose, body.leaning, workers[0].isStopped], ['off', null, 0, true]);
   assert.deepEqual(await run(40), []);
@@ -182,7 +182,7 @@ test('A model that stops answering keeps neither the arms up nor a face enlarged
   await run(16);
   assert.ok(body.enlarge(video));
   stall(3.5);
-  assert.ok(body.pose.armR > 60, 'a slow computer needs its time');
+  assert.ok(body.pose.armR > 40, 'a slow computer needs its time');
   stall(5);
   assert.deepEqual([body.pose, body.state], [null, 'hidden']);
   assert.equal(body.enlarge(video), null, 'the head may be anywhere now');
@@ -202,7 +202,7 @@ test('A computer that needs seconds for every picture still moves the arms', asy
   near(body.pose.armR, 0, 0.5);
   seen.body = standing({ arms: { Left: { upper: 90 } } });
   await answers(2);
-  near(body.pose.armR, 71, 0.5);
+  near(body.pose.armR, 45, 0.5);
   assert.equal(body.state, 'ready');
 });
 
@@ -214,7 +214,7 @@ test('Nobody gets lost while the tab is hidden', async () => {
   assert.equal(ask(60_000), null);
   assert.deepEqual(stall(1), []);
   assert.equal(body.state, 'ready');
-  assert.ok(body.pose.armR > 60);
+  assert.ok(body.pose.armR > 40);
   await settle();
   await run(3, standing());
   near(body.pose.armR, 0, 0.5, 'and what happened since then counts at once');
