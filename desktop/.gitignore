@@ -1,0 +1,5 @@
+/node_modules/
+/web/
+/*.app/
+/src-tauri/target/
+/src-tauri/gen/

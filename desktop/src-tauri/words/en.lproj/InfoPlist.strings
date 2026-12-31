@@ -1,0 +1,3 @@
+NSCameraUsageDescription = "The character follows your face, body and hands. The picture is processed on this computer only and is not sent anywhere.";
+NSMicrophoneUsageDescription = "The mouth of the character follows your voice. The sound is processed on this computer only and is not sent anywhere.";
+NSLocalNetworkUsageDescription = "Connects to the OBS or AI service that you enter.";

@@ -1,0 +1,28 @@
+[package]
+name = "mochi-live2d"
+version = "0.0.0"
+description = "Shows Mochi Live2D in a window of its own"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[features]
+# Runs the page through its paces and writes down what came of it, see check.js. Never in the program that is handed over.
+selftest = ["dep:block2"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+serde_json = "1"
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-opener = "2"
+tauri-plugin-window-state = "2.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = { version = "0.6", optional = true }
+
+[profile.release]
+strip = true

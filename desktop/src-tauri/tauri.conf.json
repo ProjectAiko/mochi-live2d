@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mochi Live2D",
+  "version": "../../package.json",
+  "identifier": "io.github.projectaiko.mochi-live2d",
+  "build": { "frontendDist": "../web" },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "category": "GraphicsAndDesign",
+    "resources": { "words/": "" },
+    "icon": ["icons/icon.icns", "icons/icon.png"],
+    "macOS": { "minimumSystemVersion": "14.0", "signingIdentity": "-", "entitlements": "Entitlements.plist" }
+  }
+}

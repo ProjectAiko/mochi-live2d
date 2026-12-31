@@ -1,0 +1,3 @@
+NSCameraUsageDescription = "顔・体・手の動きにキャラクターを合わせます。映像はこのパソコンの中だけで処理し、送信しません。";
+NSMicrophoneUsageDescription = "声に合わせてキャラクターの口を動かします。音声はこのパソコンの中だけで処理し、送信しません。";
+NSLocalNetworkUsageDescription = "入力した OBS や AI サービスに接続します。";

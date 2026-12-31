@@ -1,0 +1,153 @@
+// Checks the program: node check.js, or only some of it: node check.js page
+// First the parts in Rust by themselves. Then it opens the real window outside the screen, once for each part and all at the same time. Files are chosen without a window, a picture stands in for
+// the camera, and every part has a home folder of its own, so that the user's settings stay as they are. Pictures of the windows end up in the folder that PICTURES names.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { APP, HERE, cargo, tauri } from './cargo.js';
+import { PAGE, gather } from './web.js';
+
+const LONGEST = 100000; // milliseconds that one part may take
+const NAME = 'Mochi Check';
+const PROGRAM = join(APP, 'target/release/bundle/macos', `${NAME}.app/Contents/MacOS/mochi-live2d`);
+const MATERIAL = process.env.MATERIAL; // a folder with face.jpg, a picture of somebody
+const AIKO = '伏見アイコ(Aiko)'; // what the page calls her, and her files
+const SLOWEST = 20; // poses in a second that the output needs at least while nobody sees the editor
+const SLOWEST_SEEN = 5; // while both are drawn that depends on what else the computer has to do
+
+/** Opens the program for one part of the check and gives what it reports. */
+async function open(part, folder) {
+  const home = join(folder, 'home'), report = join(folder, 'report.json');
+  mkdirSync(home, { recursive: true });
+  rmSync(report, { force: true });
+  const program = spawn(PROGRAM, { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home, MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
+  let words = '';
+  program.stderr.on('data', (more) => (words += more));
+  const [status, signal] = await new Promise((done) => program.on('close', (...how) => done(how)));
+  assert.equal(signal ?? status, 0, `${part}: the program did not end by itself. ${words}`);
+  if (process.env.WORDS) console.log(part, words);
+  const found = JSON.parse(readFileSync(report, 'utf8'));
+  assert.equal(found.failed, undefined, part);
+  assert.deepEqual(found.errors, [], part);
+  return found;
+}
+
+const CHECKS = {
+  async page(folder) {
+    copyFileSync(resolve(PAGE, '../Mochi.psd'), join(folder, 'Mochi.psd'));
+    const { has, frames, menus, said, offered, names, counts, shown, stays } = await open('page', folder);
+    const { voices, languages, page, first, address, ...able } = has;
+    assert.deepEqual(able, { isSecure: true, hash: true, camera: true, kept: true, webgl: true });
+    assert(voices > 0, 'she has a voice');
+    assert.equal(stays, address);
+    assert(readFileSync(fileURLToPath(page)).equals(readFileSync(PAGE)), 'OBS gets the page as it is');
+    assert(menus.ja.includes('編集') && menus.en.includes('Quit Mochi Live2D') && menus['zh-CN'].includes('退出 Mochi Live2D') && menus['zh-TW'].includes('結束 Mochi Live2D'), 'the menus speak as the page does');
+    const files = readdirSync(folder).filter((name) => !['home', 'report.json'].includes(name) && !name.endsWith('.tiff'));
+    assert.deepEqual(files.sort(), [`${AIKO}.mochi.json`, `${AIKO}.png`, `${AIKO}.psd`, 'Mochi.psd', 'Mochi.settings.json', 'mochi-hotkeys.lua'].sort(), 'every file is there and nothing else');
+    assert.equal(readFileSync(join(folder, `${AIKO}.psd`)).toString('latin1', 0, 4), '8BPS');
+    assert.equal(readFileSync(join(folder, `${AIKO}.png`)).toString('latin1', 1, 4), 'PNG');
+    for (const name of [`${AIKO}.mochi.json`, 'Mochi.settings.json']) JSON.parse(readFileSync(join(folder, name), 'utf8'));
+    assert(said.exportPsd.includes(`${AIKO}.psd`));
+    assert.equal(said.refused, '', 'nothing is called saved that is not');
+    assert.match(said.broken, /儲存失敗/);
+    assert.deepEqual(names, [offered, offered, '測試角色'], 'a new name only after OK');
+    assert.deepEqual(counts, [1, 1, 0], 'nothing is deleted before the answer');
+    assert.deepEqual(shown, [shown[0], 'https://example.com/keys']);
+    assert.match(shown[0], /^https:\/\/github\.com\/ProjectAiko\/mochi-live2d\//);
+    return `${frames} pictures a second, ${voices} voices, begins in ${first} for ${languages}, ${files.length} files`;
+  },
+  async output(folder) {
+    const { menu, paces, states, titles, grounds, size, again } = await open('output', folder);
+    for (const names of [titles, again]) assert.deepEqual(names.sort(), ['Mochi Live2D', 'Mochi Live2D Output']);
+    assert(menu.includes('結束 Mochi Live2D'), `the menus speak as the editor does, not ${menu[0]}`);
+    assert.notEqual(grounds[0], grounds[1]);
+    assert.deepEqual(size, [720, 720]);
+    assert.deepEqual(states, { minimize: 'hidden', cover: 'hidden', program: 'hidden' }, 'the editor knew that nobody saw it');
+    for (const [when, [poses, pictures]] of Object.entries(paces)) {
+      const least = when === 'seen' ? SLOWEST_SEEN : SLOWEST;
+      assert(poses > least, `${when}: only ${poses} poses in a second`);
+      if (when !== 'program') assert(pictures > least, `${when}: only ${pictures} pictures in a second`); // that hides the output as well
+    }
+    return `poses and pictures in a second: ${JSON.stringify(paces)}`;
+  },
+  async keys(folder) {
+    const { steps, marked, written, undone } = await open('keys', folder);
+    const [first, second, third] = steps;
+    assert.equal(new Set([first, second, third]).size, 3);
+    assert.deepEqual(steps.slice(3), [second, first, second, third, second, second, second], 'each key is one step, and in a field none');
+    assert.equal(marked, written.length, 'all of the field is selected');
+    assert.notEqual(undone, written, 'the text of the field is taken back');
+    return `undo and redo go ${steps.slice(0, 8).join(' > ')}`;
+  },
+  async camera(folder) {
+    if (!MATERIAL) return 'left out, as MATERIAL names no folder with face.jpg';
+    copyFileSync(join(MATERIAL, 'face.jpg'), join(folder, 'face.jpg'));
+    const { asked, labels, label, body, light, size } = await open('camera', folder);
+    assert.deepEqual(asked[0], ['video']);
+    assert(label, `the face is not followed: ${JSON.stringify([labels, light, size])}`);
+    assert(body, `the body is not followed: ${JSON.stringify(labels)}`);
+    return [label, body].join(' / ');
+  },
+  async mock(folder) {
+    const { video, audio, size } = await open('mock', folder);
+    assert.deepEqual([video[0], video[1], audio[0], audio[1]], ['video', 'live', 'audio', 'live']);
+    return `${video[2]} ${size.join(' x ')}, ${audio[2]}`;
+  },
+  async keep(folder) {
+    assert.equal((await open('keep', folder)).language, 'en');
+    const again = async () => { const { language, choice } = await open('kept', folder); return [language, choice]; };
+    assert.deepEqual(await again(), ['en', 'en'], 'what was changed just before the window closed is there again');
+    assert.equal((await open('quit', folder)).language, 'zh-CN');
+    assert.deepEqual(readdirSync(folder).sort(), ['home', 'report.json'], 'half a file is not left behind');
+    assert.deepEqual(await again(), ['zh-CN', 'zh-CN'], 'and what was changed just before the program was ended');
+    return 'the settings are there again';
+  },
+};
+
+// Only when asked for by name. The second takes a minute, and the third needs an OBS: node check.js obs, with OBS={"address":"127.0.0.1:4455","password":"…"}
+const EXTRA = {
+  async speed(folder) {
+    const { frames, size } = await open('speed', folder);
+    return `${frames} pictures a second in ${size.join(' x ')}`;
+  },
+  async long(folder) {
+    const { paces } = await open('long', folder);
+    return `poses in a second while the program was hidden: ${paces.join(' ')}`;
+  },
+  async obs(folder) {
+    writeFileSync(join(folder, 'obs.json'), process.env.OBS);
+    const { states, message, hasPicture, url } = await open('obs', folder);
+    assert(hasPicture, `${states} ${message}`);
+    return `she is in OBS, from ${url}`;
+  },
+};
+
+const asked = process.argv.slice(2).filter((part) => part !== 'none');
+const ALL = { ...CHECKS, ...EXTRA };
+assert(asked.every((part) => ALL[part]), `There are only: ${Object.keys(ALL).join(', ')}`);
+if (!process.env.BUILT) {
+  gather();
+  cargo('test', '--release', '--features', 'selftest,tauri/custom-protocol'); // the same as below, so that nothing is made twice
+  tauri('build', '--bundles', 'app', '--features', 'selftest', '--config', JSON.stringify({ productName: NAME, identifier: 'io.github.projectaiko.mochi-live2d.check' }));
+}
+const results = await Promise.all(
+  (process.argv[2] ? asked : Object.keys(CHECKS)).map(async (part) => {
+    const folder = mkdtempSync(join(tmpdir(), 'mochi-desktop-'));
+    try {
+      console.log(`ok   ${part}: ${await ALL[part](folder)}`);
+      return true;
+    } catch (error) {
+      console.log(`BAD  ${part}: ${error.message}`);
+      if (existsSync(join(folder, 'report.json'))) console.log(readFileSync(join(folder, 'report.json'), 'utf8').slice(0, 4000));
+      return false;
+    } finally {
+      const pictures = process.env.PICTURES;
+      if (pictures) for (const name of readdirSync(folder).filter((name) => name.endsWith('.tiff'))) cpSync(join(folder, name), join(pictures, name));
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }),
+);
+process.exitCode = results.every(Boolean) ? 0 : 1;

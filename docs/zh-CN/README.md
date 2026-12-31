@@ -359,6 +359,7 @@ npm test           # 运行测试
 | `prompts/` | 拆图提示词 |
 | `tools/` | 构建、预览和控制 OBS 的工具 |
 | `test/` | 测试 |
+| `desktop/` | 把编辑器做成 [Mac 程序](../../desktop/README.md)（英文） |
 
 要部署自己的版本，在仓库的 **Settings → Pages → Source** 选择 **GitHub Actions**。之后每次推送到 `main`，`.github/workflows/pages.yml` 都会测试并发布。构建文件含有 Aiko 的图像，公开自己的版本前请先看[许可](#许可)。
 
@@ -372,7 +373,7 @@ npm test           # 运行测试
 
 | 范围 | 许可 |
 | --- | --- |
-| 代码和拆图提示词（`src/`、`tools/`、`test/`、`.github/`、`prompts/`） | [GNU GPL v3.0](../../LICENSE-CODE) |
+| 代码和拆图提示词（`src/`、`tools/`、`test/`、`.github/`、`prompts/`、`desktop/`） | [GNU GPL v3.0](../../LICENSE-CODE) |
 | 构建文件里的其他程序（ag-psd、base64-js、pako、chibi-runtime、@anthropic-ai/sdk、@opentelemetry/api） | 各自的许可（MIT、Zlib、Apache-2.0），全文附在构建出来的网页里 |
 | 伏見アイコ(Aiko) 的立绘和素材（`assets/mochi/`、`docs/media/`，以及含有这些图像的构建文件） | [保留所有权利](../../LICENSE-ASSETS) |
 | 你用自己的图制作的模型和导出文件 | 属于你 |

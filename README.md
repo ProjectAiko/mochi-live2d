@@ -359,6 +359,7 @@ npm test           # テストを実行
 | `prompts/` | パーツ分け用プロンプト |
 | `tools/` | ビルド、プレビュー、OBS 操作用のスクリプト |
 | `test/` | テスト |
+| `desktop/` | Mac アプリにするためのプログラム（[英語](./desktop/README.md)） |
 
 自分の版を公開するには、リポジトリの **Settings → Pages → Source** で **GitHub Actions** を選びます。以後は `main` にプッシュするたびに、`.github/workflows/pages.yml` がテストと公開を行います。ビルドしたファイルには Aiko の画像が含まれるため、公開する前に[ライセンス](#ライセンス)を確認してください。
 
@@ -372,7 +373,7 @@ npm test           # テストを実行
 
 | 対象 | ライセンス |
 | --- | --- |
-| コードとパーツ分け用プロンプト（`src/`、`tools/`、`test/`、`.github/`、`prompts/`） | [GNU GPL v3.0](./LICENSE-CODE) |
+| コードとパーツ分け用プロンプト（`src/`、`tools/`、`test/`、`.github/`、`prompts/`、`desktop/`） | [GNU GPL v3.0](./LICENSE-CODE) |
 | ビルド生成物に含まれるほかのプログラム（ag-psd、base64-js、pako、chibi-runtime、@anthropic-ai/sdk、@opentelemetry/api） | それぞれのライセンス（MIT、Zlib、Apache-2.0）。全文はビルドしたページに入っています |
 | 伏見アイコ(Aiko) のイラストと素材（`assets/mochi/`、`docs/media/`、これらの画像を含むビルド生成物） | [All Rights Reserved](./LICENSE-ASSETS) |
 | 自分のイラストで作ったモデルと書き出しデータ | 作成者本人に帰属 |

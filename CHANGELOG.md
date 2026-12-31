@@ -2,6 +2,20 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [Unreleased]
+
+### 日本語
+- エディターを Mac アプリとしてビルドできるようになりました。ブラウザなしで開き、ウインドウが隠れていても OBS への動きは遅くなりません。作り方は [`desktop/`](./desktop/README.md)（英語）をご覧ください。ダウンロードできるアプリはまだありません。
+
+### English
+- You can build the editor as a Mac program. It opens without a browser, and what it sends to OBS does not slow down while its window is hidden. See [`desktop/`](./desktop/README.md). There is no program to download yet.
+
+### 繁體中文
+- 可以把編輯器做成 Mac 程式，不用瀏覽器就能開。視窗被蓋住或隱藏時，送到 OBS 的動作也不會變慢。做法見 [`desktop/`](./desktop/README.zh-TW.md)。目前還沒有提供下載。
+
+### 简体中文
+- 可以把编辑器做成 Mac 程序，不用浏览器就能打开。窗口被遮住或隐藏时，发送到 OBS 的动作也不会变慢。做法见 [`desktop/`](./desktop/README.md)（英文）。目前还没有提供下载。
+
 ## [0.10.1] - 2026-12-28
 
 ### 日本語

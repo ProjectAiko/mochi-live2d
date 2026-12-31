@@ -196,6 +196,9 @@ export const OUTPUT_MARK = 'mochi-output';
 // OBS gives every message to all of its pages. Only those with this mark say something aloud.
 const VOICE_MARK = 'voice';
 
+// Where OBS finds this page. The address of the desktop program means nothing to others, so it keeps a copy for them.
+export const pageAddress = (window) => window.mochiDesktop?.page ?? window.location.href;
+
 export function outputUrl(page, view, hasVoice = false) {
   const url = new URL(page);
   url.hash = '';

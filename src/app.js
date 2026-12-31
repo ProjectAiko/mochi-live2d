@@ -296,16 +296,27 @@ async function main() {
   const picker = createPartPicker({ $, tr, lang: resolveLang, makeCanvas });
   const nameOfSign = (sign) => (sign ? labelFor(SIGNS[sign - 1]) : tr('sign.auto'));
 
-  function download(blob, name) {
+  // Returns whether the file is on its way. The desktop program asks where it goes, and the user may think better of it.
+  async function download(blob, name) {
     if (!blob) {
       $('status').textContent = tr('status.noFile');
-      return;
+      return false;
+    }
+    const desktop = globalThis.window?.mochiDesktop;
+    if (desktop) {
+      try {
+        return await desktop.save(blob, name);
+      } catch (err) {
+        $('status').textContent = tr('status.saveFail') + (err?.message ?? err);
+        return false;
+      }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    return true;
   }
 
   const previews = {
@@ -1504,8 +1515,9 @@ async function main() {
   }
 
   // The outputs stay in step even when this window is covered. Nobody sees the
-  // preview then, so it is left out.
-  const ticker = createTicker(() => {
+  // preview then, so it is left out. The desktop program has a clock for that.
+  const makeTicker = globalThis.window?.mochiDesktop?.createTicker ?? createTicker;
+  const ticker = makeTicker(() => {
     const now = performance.now();
     if (now - framedAt > FRAMES_MISSING) advance(now);
   });
@@ -2717,13 +2729,11 @@ async function main() {
       }
       const buf = exportPsdBuffer(exportDoc, exportTex, exportLayers, makeCanvas, resolveLang(), exportOrder);
       const safeName = fileName.replace(/[\\/:*?"<>|]+/g, '_') || 'Mochi';
-      download(
+      const isSaved = await download(
         new Blob([buf], { type: 'image/vnd.adobe.photoshop' }),
         `${safeName}.psd`,
       );
-      showFilesFeedback(
-        tr('files.exported') + ' · ' + safeName + '.psd',
-      );
+      if (isSaved) showFilesFeedback(tr('files.exported') + ' · ' + safeName + '.psd');
     } catch (err) {
       showFilesFeedback(tr('files.exportFail') + ' · ' + explain(err), true);
     }
@@ -2829,10 +2839,11 @@ async function main() {
       if (!isBuiltIn) {
         const renameBtn = document.createElement('button');
         renameBtn.textContent = tr('files.rename');
+        // A browser answers at once. The desktop program asks in the page, which takes a while.
         renameBtn.onclick = async () => {
           const nextName =
             typeof window !== 'undefined' && window.prompt
-              ? window.prompt(tr('files.prompt'), item.name)
+              ? await window.prompt(tr('files.prompt'), item.name)
               : null;
           if (!nextName || !nextName.trim()) return;
           try {
@@ -2862,7 +2873,7 @@ async function main() {
           if (
             typeof window !== 'undefined' &&
             window.confirm &&
-            !window.confirm(tr('files.confirm', { name: item.name }))
+            !(await window.confirm(tr('files.confirm', { name: item.name })))
           ) {
             return;
           }

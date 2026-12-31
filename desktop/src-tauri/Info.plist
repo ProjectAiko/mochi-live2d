@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The page takes its language from these and from the settings of the Mac. -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ja</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ja</string>
+		<string>en</string>
+		<string>zh-Hant</string>
+		<string>zh-Hans</string>
+	</array>
+	<!-- The Mac shows these when it asks for leave. The other languages are in words/. -->
+	<key>NSCameraUsageDescription</key>
+	<string>顔・体・手の動きにキャラクターを合わせます。映像はこのパソコンの中だけで処理し、送信しません。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>声に合わせてキャラクターの口を動かします。音声はこのパソコンの中だけで処理し、送信しません。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>入力した OBS や AI サービスに接続します。</string>
+	<!-- As in a browser: OBS and a chat service of one's own have no certificate. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
+</dict>
+</plist>
