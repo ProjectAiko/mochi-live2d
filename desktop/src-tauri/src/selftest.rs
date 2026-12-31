@@ -62,7 +62,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
             if webview.label() != crate::WINDOW {
                 return; // the program itself sees to the others
             }
-            let has_mock = env::var(PART).is_ok_and(|part| part == "mock");
+            let has_mock = has_mock();
             let prepare = move |view: tauri::webview::PlatformWebview| {
                 system::look_for_covers(&view, false);
                 if has_mock {
@@ -74,6 +74,14 @@ pub fn plugin() -> TauriPlugin<Wry> {
             }
         })
         .build()
+}
+
+fn has_mock() -> bool {
+    env::var(PART).is_ok_and(|part| part == "mock")
+}
+/// The camera and the microphone that Chromium draws for its own tests can only be asked for here.
+pub fn browser() -> String {
+    format!("{UNSEEN}{}", if has_mock() { " --use-fake-device-for-media-stream" } else { "" })
 }
 
 pub fn show_in_browser(url: &Url) {
@@ -91,6 +99,12 @@ pub fn to_save(_: &AppHandle, name: &str) -> Result<Option<PathBuf>, String> {
     })
 }
 
+/// What the page is about to do. check.js shows it where the program does not come to its end.
+#[tauri::command]
+pub fn note(text: String) {
+    eprintln!("{text}");
+}
+
 #[tauri::command]
 pub fn next_file(next: String) -> Result<(), String> {
     *NEXT.lock().map_err(text)? = next;
@@ -106,7 +120,7 @@ pub fn read_file(name: String) -> Result<Response, String> {
 fn cover(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     window.with_webview(|view| system::look_for_covers(&view, true))?;
     let blank = tauri::WebviewUrl::External(Url::parse("about:blank").map_err(tauri::Error::InvalidUrl)?);
-    WebviewWindowBuilder::new(app, LID, blank).additional_browser_args(UNSEEN).always_on_top(true).focused(false).build()?;
+    WebviewWindowBuilder::new(app, LID, blank).additional_browser_args(&browser()).always_on_top(true).focused(false).build()?;
     // The web view looks for covers only when something changes, and the output window has been over this one before
     window.hide()?;
     window.show()

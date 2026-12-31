@@ -76,7 +76,7 @@ fn open_window(app: &mut App) -> Result<(), Box<dyn Error>> {
         .min_inner_size(SMALLEST.0, SMALLEST.1)
         .background_color(GROUND)
         .background_throttling(BackgroundThrottlingPolicy::Disabled) // she goes on in OBS while the window is hidden
-        .additional_browser_args(output::UNSEEN)
+        .additional_browser_args(&output::browser())
         .browser_accelerator_keys(false) // F5 would take her off the air
         .disable_drag_drop_handler() // the page takes files that are dropped on it
         .initialization_script(bridge(page.as_ref()))
@@ -113,6 +113,7 @@ fn main() {
         files::end_file,
         menu::set_language,
         pace::set_pace,
+        selftest::note,
         selftest::next_file,
         selftest::read_file,
         selftest::hide,

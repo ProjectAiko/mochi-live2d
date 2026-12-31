@@ -36,13 +36,13 @@ jobs:
         with:
           node-version: 22
 
-      - name: Keep what Rust has made
-        uses: actions/cache@v6
+      - name: Fetch what Rust has made before
+        uses: actions/cache/restore@v6
         with:
-          path: |
+          path: &made |
             ~/.cargo/registry
             desktop/src-tauri/target
-          key: windows-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-${{ github.sha }}
+          key: &key windows-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-${{ github.sha }}
           restore-keys: windows-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-
 
       - name: Make the page
@@ -67,16 +67,29 @@ jobs:
           New-Item -ItemType Directory -Force $env:PICTURES, $env:MATERIAL | Out-Null
           curl.exe -sSfo "$env:MATERIAL\face.jpg" https://storage.googleapis.com/mediapipe-assets/portrait.jpg
           $bad = @()
-          foreach ($part in 'page', 'keys', 'mock', 'keep', 'output', 'camera') {
+          foreach ($part in 'output', 'page', 'keys', 'mock', 'keep', 'camera') {
             node check.js $part
             if ($LASTEXITCODE -ne 0) { $bad += $part }
           }
           if ($bad) { throw "These are not right: $bad" }
 
+      - name: Put her into a real OBS
+        if: always()
+        env:
+          BUILT: 1
+        run: .github/scripts/try-obs.ps1
+
       - name: Make the installer
         if: always()
         working-directory: desktop
         run: node build.js
+
+      - name: Keep what Rust has made
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: *made
+          key: *key
 
       - name: Install it, open it, and take it off again
         if: always()

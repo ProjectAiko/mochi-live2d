@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { APP, HERE, ON_WINDOWS, cargo, tauri } from './cargo.js';
 import { PAGE, gather } from './web.js';
@@ -18,18 +19,27 @@ const AIKO = '伏見アイコ(Aiko)'; // what the page calls her, and her files
 const SLOWEST = 20; // poses in a second that the output needs at least while nobody sees the editor
 const SLOWEST_SEEN = 5; // while both are drawn that depends on what else the computer has to do
 
-/** Where the program keeps everything for one part of the check, and the camera that Chromium draws for its own tests. */
-const surroundings = (part, home) =>
-  ON_WINDOWS
-    ? { WEBVIEW2_USER_DATA_FOLDER: home, ...(part === 'mock' && { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--use-fake-device-for-media-stream' }) }
-    : { HOME: home, CFFIXED_USER_HOME: home };
+/** Has the program keep everything for one part of the check in `home`. */
+const surroundings = (home) => (ON_WINDOWS ? { WEBVIEW2_USER_DATA_FOLDER: home } : { HOME: home, CFFIXED_USER_HOME: home });
+
+/** Takes `folder` away again. On Windows the processes of the web view go on in it for a moment after the program has ended. */
+async function remove(folder) {
+  for (let left = 20; ; left--) {
+    try {
+      return rmSync(folder, { recursive: true, force: true });
+    } catch (error) {
+      if (!left) return console.log(`     ${folder} is still there: ${error.message}`);
+      await sleep(500);
+    }
+  }
+}
 
 /** Opens the program for one part of the check and gives what it reports. */
 async function open(part, folder) {
   const home = join(folder, 'home'), report = join(folder, 'report.json');
   mkdirSync(home, { recursive: true });
   rmSync(report, { force: true });
-  const program = spawn(PROGRAM, { env: { ...process.env, ...surroundings(part, home), MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
+  const program = spawn(PROGRAM, { env: { ...process.env, ...surroundings(home), MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
   let words = '';
   program.stderr.on('data', (more) => (words += more));
   const [status, signal] = await new Promise((done) => program.on('close', (...how) => done(how)));
@@ -163,7 +173,7 @@ const results = await Promise.all(
     } finally {
       const pictures = process.env.PICTURES;
       if (pictures) for (const name of readdirSync(folder).filter(isPicture)) cpSync(join(folder, name), join(pictures, name));
-      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); // on Windows the parts of the web view close a little later
+      await remove(folder);
     }
   }),
 );

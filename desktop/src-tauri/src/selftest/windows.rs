@@ -31,7 +31,7 @@ pub fn show_program(app: &AppHandle) -> tauri::Result<()> {
 }
 /// Whether they look is settled for all of them when they open.
 pub fn look_for_covers(_: &PlatformWebview, _: bool) {}
-/// check.js asks for them when it opens the program.
+/// They are asked for when the browser starts.
 pub fn mock_devices(_: &PlatformWebview) {}
 pub fn quit(app: &AppHandle) {
     app.exit(0);

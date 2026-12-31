@@ -134,7 +134,15 @@ pub mod mac {
     }
 }
 
-/// Whether a window may go to `url`. A page of the web opens in the browser instead. This is asked for links that want a window of their own as well, and before anything else.
+/// What the browser of Windows is told when it starts. All windows have to say the same.
+#[cfg(not(feature = "selftest"))]
+pub fn browser() -> String {
+    UNSEEN.into()
+}
+#[cfg(feature = "selftest")]
+pub use crate::selftest::browser;
+
+/// Whether a window may go to `url`. A page of the web opens in the browser instead. A Mac asks this for links that want a window of their own as well, and before anything else.
 pub fn may_go(url: &Url) -> bool {
     let is_own = crate::is_own(url);
     if !is_own && is_for_browser(url) {
@@ -145,7 +153,8 @@ pub fn may_go(url: &Url) -> bool {
 
 /// Gives the output page its window when the page asks for one.
 pub fn open(app: &AppHandle, url: &Url, features: NewWindowFeatures) -> NewWindowResponse<Wry> {
-    if crate::is_own(url) {
+    let is_own = if cfg!(target_os = "macos") { crate::is_own(url) } else { may_go(url) }; // on Windows nobody has asked yet
+    if is_own {
         match open_output(app, features) {
             Ok(window) => return NewWindowResponse::Create { window },
             Err(error) => eprintln!("the output window did not open: {error}"),

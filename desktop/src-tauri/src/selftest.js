@@ -2,7 +2,9 @@
 (() => {
   if (new URLSearchParams(location.search).has('mochi-output') || window.opener) return;
   const $ = (id) => document.getElementById(id);
-  const invoke = (...more) => window.__TAURI_INTERNALS__.invoke(...more);
+  const send = (...more) => window.__TAURI_INTERNALS__.invoke(...more);
+  const note = (text) => send('note', { text: `${Math.round(performance.now())} ${text}` });
+  const invoke = (name, ...more) => { note(name); return send(name, ...more); };
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const errors = [];
   window.addEventListener('error', ({ message }) => errors.push(message));
@@ -12,6 +14,7 @@
 
   /** Waits until `look` finds something, and gives it. */
   async function until(look, what, longest = 15000) {
+    note(`waits for ${what}`);
     for (const end = performance.now() + longest; performance.now() < end; await wait(50)) {
       const found = await look();
       if (found) return found;
