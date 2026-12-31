@@ -87,7 +87,7 @@
     const isBack = own()[0].parentElement.parentElement === document.body;
     const row = $('topBar');
     row.scrollLeft = row.scrollWidth;
-    const end = place($('png'))[2];
+    const ends = [place($('png'))[2], place(minimize)[0]]; // the window has another width by now than at first
     row.scrollLeft = 0;
     const region = (part) => getComputedStyle(part).getPropertyValue('app-region');
     const regions = [row, $('toggleLeft'), $('zenBtn'), own()[0].parentElement].map(region);
@@ -95,7 +95,7 @@
     await wait(1200);
     const isMinimized = await invoke('is_minimized');
     await invoke('hide', { how: 'show' });
-    return { states, screenSize, words, isOverQuestion, isBack, end, regions, isMinimized, width: innerWidth };
+    return { states, screenSize, words, isOverQuestion, isBack, ends, regions, isMinimized, width: innerWidth };
   }
 
   const PARTS = {

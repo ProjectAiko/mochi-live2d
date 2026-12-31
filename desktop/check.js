@@ -61,12 +61,12 @@ function checkMenu(words, ...some) {
 }
 
 /** The three buttons that the page draws on Windows. */
-function checkCaptions({ buttons, row, reached, widths, states, screenSize, words, isOverQuestion, isBack, end, regions, isMinimized, width }) {
+function checkCaptions({ buttons, row, reached, widths, states, screenSize, words, isOverQuestion, isBack, ends: [end, begin], regions, isMinimized, width }) {
   const [[left], , [, , right]] = buttons;
   assert.equal(right, row[2], 'the buttons end at the right edge');
   assert.equal(right, widths[0]);
   for (const [at, [from, top, to, bottom]] of buttons.entries()) assert.deepEqual([from, top, to - from, bottom], [left + at * 46, 0, 46, 47], 'each is as wide as those of Windows');
-  assert(end <= left, `the last button of the row can be scrolled out from under them: ${end} and ${left}`);
+  assert(end <= begin, `the last button of the row can be scrolled out from under them: ${end} and ${begin}`);
   assert.deepEqual(reached, [true, true, true], 'they can be pressed also while the row is covered');
   assert(isOverQuestion && isBack, 'and while a question is asked');
   const [small, large, again] = states;
@@ -80,7 +80,7 @@ function checkCaptions({ buttons, row, reached, widths, states, screenSize, word
   for (const [language, names] of Object.entries(said)) assert.deepEqual(words[language], names.map((name) => [name, name]), language);
   assert.deepEqual(regions, ['drag', 'no-drag', 'no-drag', 'no-drag']);
   assert(isMinimized, 'the first button puts the window away');
-  assert.equal(width, widths[0]);
+  assert.equal(width, again.size[0], 'and it comes back as it was');
   return `the buttons begin at ${left} and the large window is ${large.size.join(' x ')}`;
 }
 
