@@ -15,11 +15,13 @@ use tauri::{AppHandle, State};
 const NUMBER: &str = "x-number";
 const LOST: &str = "this file is no longer being written";
 const UNNAMED: &str = "Mochi";
+/// What Windows takes in no name, besides the slashes and the colon.
+const NOT_ON_WINDOWS: &[char] = &['<', '>', '"', '|', '?', '*'];
 
 /// Only the last part of `name`, without what a file may not be called.
 fn plain_name(name: &str) -> String {
     let last = name.rsplit(['/', '\\', ':']).next().unwrap_or_default();
-    let clean: String = last.chars().filter(|letter| !letter.is_control()).collect();
+    let clean: String = last.chars().filter(|letter| !letter.is_control() && !(cfg!(windows) && NOT_ON_WINDOWS.contains(letter))).collect();
     let clean = clean.trim().trim_start_matches('.');
     if clean.is_empty() { UNNAMED.into() } else { clean.into() }
 }
@@ -156,6 +158,7 @@ mod tests {
         assert_eq!(plain_name("a\\b:c.json"), "c.json");
         assert_eq!(plain_name("..hidden\n"), "hidden");
         assert_eq!(plain_name("/"), UNNAMED);
+        assert_eq!(plain_name("who?.psd"), if cfg!(windows) { "who.psd" } else { "who?.psd" });
     }
 
     #[test]

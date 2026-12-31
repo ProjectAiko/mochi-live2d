@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["nsis"],
+    "publisher": "ProjectAiko",
+    "resources": { "words/": null },
+    "icon": ["icons/icon.ico"],
+    "windows": {
+      "nsis": { "languages": ["English", "Japanese", "TradChinese", "SimpChinese"], "installerIcon": "icons/icon.ico" }
+    }
+  }
+}

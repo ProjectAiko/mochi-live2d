@@ -1830,6 +1830,8 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-window-state",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

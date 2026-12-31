@@ -1,0 +1,99 @@
+name: Windows program
+
+# Makes the program for Windows and checks it on a real Windows. Only on this branch, until the program is a part of the releases.
+on:
+  push:
+    branches: [feat/windows-program]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  program:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: 4
+      PICTURES: ${{ github.workspace }}\pictures
+      MATERIAL: ${{ github.workspace }}\material
+    steps:
+      - name: Keep the ends of lines as they are
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Keep what Rust has made
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/src-tauri/target
+          key: windows-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: windows-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-
+
+      - name: Make the page
+        run: |
+          npm ci
+          npm run build
+          Get-FileHash dist/index.html
+
+      - name: Make the program for the check
+        working-directory: desktop
+        run: |
+          rustc --version
+          npm ci
+          node check.js none
+
+      # One after the other, as this computer draws without a graphics card
+      - name: Check the program
+        working-directory: desktop
+        env:
+          BUILT: 1
+        run: |
+          New-Item -ItemType Directory -Force $env:PICTURES, $env:MATERIAL | Out-Null
+          curl.exe -sSfo "$env:MATERIAL\face.jpg" https://storage.googleapis.com/mediapipe-assets/portrait.jpg
+          $bad = @()
+          foreach ($part in 'page', 'keys', 'mock', 'keep', 'output', 'camera') {
+            node check.js $part
+            if ($LASTEXITCODE -ne 0) { $bad += $part }
+          }
+          if ($bad) { throw "These are not right: $bad" }
+
+      - name: Make the installer
+        if: always()
+        working-directory: desktop
+        run: node build.js
+
+      - name: Install it, open it, and take it off again
+        if: always()
+        run: .github/scripts/try-installer.ps1
+
+      - name: Keep the installer
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: desktop/*-setup.exe
+          if-no-files-found: error
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore

@@ -77,7 +77,7 @@
         await wait(300);
         menus[language] = await invoke('menu_words');
       }
-      await picture('editor.tiff');
+      await picture('picture-editor');
 
       $('filesBtn').click();
       const said = {};
@@ -95,7 +95,7 @@
       button('更名').click();
       const input = (await until(question, 'the question for a name')).querySelector('input');
       const offered = input.value;
-      await picture('question.tiff');
+      await picture('picture-question');
       await wait(500);
       question().querySelector('button').click(); // no after all
       await wait(400);
@@ -199,7 +199,7 @@
       document.querySelector('[data-background=magenta]').click();
       await wait(600);
       grounds.push(ground());
-      await picture('output.tiff', true);
+      await picture('picture-output', true);
       await wait(1000);
       const states = {};
       for (const [how, seconds] of [['minimize', 6], ['cover', 6], ['program', 8]]) {
@@ -246,12 +246,12 @@
       const probe = document.createElement('canvas').getContext('2d');
       probe.drawImage($('camVideo'), 0, 0, 100, 100);
       const light = Math.max(...probe.getImageData(0, 0, 100, 100).data.filter((_, i) => i % 4 === 1));
-      await picture('camera.tiff');
+      await picture('picture-camera');
       await wait(1000);
       return { asked, labels, label, body, light, size: [$('camVideo').videoWidth, $('camVideo').videoHeight, $('camVideo').paused], status: $('status').textContent };
     },
 
-    /** The way to the camera and the microphone, with those that WebKit draws for its own tests. */
+    /** The way to the camera and the microphone, with those that WebKit and Chromium draw for their own tests. */
     async mock() {
       const seen = {};
       for (const kind of ['video', 'audio']) {
@@ -277,7 +277,7 @@
       const isThere = await until(() => !$('obsPicture').hidden, 'her picture in OBS', 40000).catch(() => false);
       const how = { states, message: $('obsMessage').textContent, hasPicture: !!isThere, url: $('liveUrl').value };
       await wait(1000);
-      await picture('obs-tab.tiff');
+      await picture('picture-obs-tab');
       await wait(1000);
       return how;
     },

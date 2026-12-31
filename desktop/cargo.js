@@ -1,9 +1,10 @@
 // Runs the tools that make the program, on a part of the computer only, so that it stays usable meanwhile.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, delimiter, join, resolve } from 'node:path';
 
 const JOBS = process.env.CARGO_BUILD_JOBS ?? '4';
+export const ON_WINDOWS = process.platform === 'win32';
 export const HERE = import.meta.dirname;
 export const APP = join(HERE, 'src-tauri');
 const CARGO = process.env.CARGO_HOME ?? join(homedir(), '.cargo');
@@ -11,7 +12,7 @@ const CARGO = process.env.CARGO_HOME ?? join(homedir(), '.cargo');
 // must not go to everybody who has it. The last one that fits counts.
 const PLACES = { [homedir()]: 'home', [resolve(HERE, '..')]: 'mochi-live2d', [CARGO]: 'cargo' };
 const FLAGS = Object.entries(PLACES).map(([place, name]) => `--remap-path-prefix=${place}=${name}`);
-const env = { ...process.env, CARGO_BUILD_JOBS: JOBS, CARGO_ENCODED_RUSTFLAGS: FLAGS.join('\x1f'), PATH: `${join(CARGO, 'bin')}:${process.env.PATH}` };
+const env = { ...process.env, CARGO_BUILD_JOBS: JOBS, CARGO_ENCODED_RUSTFLAGS: FLAGS.join('\x1f'), PATH: join(CARGO, 'bin') + delimiter + process.env.PATH };
 
 /** Runs `program` in the folder of the program's source, and stops everything where it fails. */
 export function run(program, ...args) {
@@ -22,4 +23,4 @@ export function run(program, ...args) {
 /** What `program` answers. */
 export const ask = (program, ...args) => execFileSync(program, args, { cwd: APP, env, encoding: 'utf8', maxBuffer: 2 ** 28 });
 export const cargo = (...args) => run('cargo', ...args);
-export const tauri = (...args) => run(join(HERE, 'node_modules/.bin/tauri'), ...args);
+export const tauri = (...args) => run(process.execPath, join(HERE, 'node_modules/@tauri-apps/cli/tauri.js'), ...args);

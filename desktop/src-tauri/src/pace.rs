@@ -81,7 +81,45 @@ mod awake {
         }
     }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod awake {
+    use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
+    use windows::Win32::System::Threading::{
+        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessInformation,
+    };
+
+    /// Milliseconds. By itself Windows looks at its clock only every 16, and a tick would often come one too late.
+    const FINE: u32 = 1;
+
+    /// Asks Windows not to slow the program down in the ways that `what` names, or leaves that to Windows again.
+    fn keep_up(what: u32) -> bool {
+        let state = PROCESS_POWER_THROTTLING_STATE { Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ControlMask: what, StateMask: 0 };
+        // SAFETY: the size is that of `state`, which is read before this returns
+        unsafe { SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const state).cast(), size_of_val(&state) as u32) }.is_ok()
+    }
+
+    pub struct Awake;
+
+    /// Tells Windows that the program is at work also when nobody sees it, until the answer is dropped. The computer may still go to sleep.
+    pub fn stay() -> Awake {
+        // SAFETY: it takes any number, and `drop` takes it back
+        unsafe { timeBeginPeriod(FINE) };
+        if !keep_up(PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION) {
+            keep_up(PROCESS_POWER_THROTTLING_EXECUTION_SPEED); // Windows 10 knows only this one
+        }
+        Awake
+    }
+
+    impl Drop for Awake {
+        fn drop(&mut self) {
+            keep_up(0);
+            // SAFETY: this ends what `stay` has begun
+            unsafe { timeEndPeriod(FINE) };
+        }
+    }
+}
+#[cfg(not(any(target_os = "macos", windows)))]
 mod awake {
     pub fn stay() {}
 }

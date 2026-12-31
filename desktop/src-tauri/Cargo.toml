@@ -8,7 +8,7 @@ publish = false
 
 [features]
 # Runs the page through its paces and writes down what came of it, see check.js. Never in the program that is handed over.
-selftest = ["dep:block2"]
+selftest = ["dep:block2", "dep:webview2-com", "windows/Win32_System_Com", "windows/Win32_UI_Shell"]
 
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
@@ -23,6 +23,10 @@ tauri-plugin-window-state = "2.5"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = { version = "0.6", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39", optional = true }
+windows = { version = "0.62", features = ["Win32_Media", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 strip = true

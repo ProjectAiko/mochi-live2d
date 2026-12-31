@@ -3,5 +3,6 @@
 /licenses/
 /*.app/
 /*.zip
+/*.exe
 /src-tauri/target/
 /src-tauri/gen/

@@ -7,23 +7,29 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP, HERE, cargo, tauri } from './cargo.js';
+import { APP, HERE, ON_WINDOWS, cargo, tauri } from './cargo.js';
 import { PAGE, gather } from './web.js';
 
 const LONGEST = 100000; // milliseconds that one part may take
 const NAME = 'Mochi Check';
-const PROGRAM = join(APP, 'target/release/bundle/macos', `${NAME}.app/Contents/MacOS/mochi-live2d`);
+const PROGRAM = join(APP, 'target/release', ON_WINDOWS ? 'mochi-live2d.exe' : `bundle/macos/${NAME}.app/Contents/MacOS/mochi-live2d`);
 const MATERIAL = process.env.MATERIAL; // a folder with face.jpg, a picture of somebody
 const AIKO = '伏見アイコ(Aiko)'; // what the page calls her, and her files
 const SLOWEST = 20; // poses in a second that the output needs at least while nobody sees the editor
 const SLOWEST_SEEN = 5; // while both are drawn that depends on what else the computer has to do
+
+/** Where the program keeps everything for one part of the check, and the camera that Chromium draws for its own tests. */
+const surroundings = (part, home) =>
+  ON_WINDOWS
+    ? { WEBVIEW2_USER_DATA_FOLDER: home, ...(part === 'mock' && { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--use-fake-device-for-media-stream' }) }
+    : { HOME: home, CFFIXED_USER_HOME: home };
 
 /** Opens the program for one part of the check and gives what it reports. */
 async function open(part, folder) {
   const home = join(folder, 'home'), report = join(folder, 'report.json');
   mkdirSync(home, { recursive: true });
   rmSync(report, { force: true });
-  const program = spawn(PROGRAM, { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home, MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
+  const program = spawn(PROGRAM, { env: { ...process.env, ...surroundings(part, home), MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
   let words = '';
   program.stderr.on('data', (more) => (words += more));
   const [status, signal] = await new Promise((done) => program.on('close', (...how) => done(how)));
@@ -35,6 +41,14 @@ async function open(part, folder) {
   return found;
 }
 
+const isPicture = (name) => name.startsWith('picture-');
+
+/** The menus that a Mac has at the top of its screen speak as the page does. On Windows there are none, as they would be in the output window as well. */
+function checkMenu(words, ...some) {
+  if (ON_WINDOWS) assert.deepEqual(words, []);
+  else for (const word of some) assert(words.includes(word), `${word} is not in the menus, which begin with ${words[0]}`);
+}
+
 const CHECKS = {
   async page(folder) {
     copyFileSync(resolve(PAGE, '../Mochi.psd'), join(folder, 'Mochi.psd'));
@@ -44,8 +58,11 @@ const CHECKS = {
     assert(voices > 0, 'she has a voice');
     assert.equal(stays, address);
     assert(readFileSync(fileURLToPath(page)).equals(readFileSync(PAGE)), 'OBS gets the page as it is');
-    assert(menus.ja.includes('編集') && menus.en.includes('Quit Mochi Live2D') && menus['zh-CN'].includes('退出 Mochi Live2D') && menus['zh-TW'].includes('結束 Mochi Live2D'), 'the menus speak as the page does');
-    const files = readdirSync(folder).filter((name) => !['home', 'report.json'].includes(name) && !name.endsWith('.tiff'));
+    checkMenu(menus.ja, '編集');
+    checkMenu(menus.en, 'Quit Mochi Live2D');
+    checkMenu(menus['zh-CN'], '退出 Mochi Live2D');
+    checkMenu(menus['zh-TW'], '結束 Mochi Live2D');
+    const files = readdirSync(folder).filter((name) => !['home', 'report.json'].includes(name) && !isPicture(name));
     assert.deepEqual(files.sort(), [`${AIKO}.mochi.json`, `${AIKO}.png`, `${AIKO}.psd`, 'Mochi.psd', 'Mochi.settings.json', 'mochi-hotkeys.lua'].sort(), 'every file is there and nothing else');
     assert.equal(readFileSync(join(folder, `${AIKO}.psd`)).toString('latin1', 0, 4), '8BPS');
     assert.equal(readFileSync(join(folder, `${AIKO}.png`)).toString('latin1', 1, 4), 'PNG');
@@ -62,16 +79,16 @@ const CHECKS = {
   async output(folder) {
     const { menu, paces, states, titles, grounds, size, again } = await open('output', folder);
     for (const names of [titles, again]) assert.deepEqual(names.sort(), ['Mochi Live2D', 'Mochi Live2D Output']);
-    assert(menu.includes('結束 Mochi Live2D'), `the menus speak as the editor does, not ${menu[0]}`);
+    checkMenu(menu, '結束 Mochi Live2D'); // as the editor does, not as the output window
     assert.notEqual(grounds[0], grounds[1]);
     assert.deepEqual(size, [720, 720]);
-    assert.deepEqual(states, { minimize: 'hidden', cover: 'hidden', program: 'hidden' }, 'the editor knew that nobody saw it');
+    if (!ON_WINDOWS) assert.deepEqual(states, { minimize: 'hidden', cover: 'hidden', program: 'hidden' }, 'the editor knew that nobody saw it');
     for (const [when, [poses, pictures]] of Object.entries(paces)) {
       const least = when === 'seen' ? SLOWEST_SEEN : SLOWEST;
       assert(poses > least, `${when}: only ${poses} poses in a second`);
       if (when !== 'program') assert(pictures > least, `${when}: only ${pictures} pictures in a second`); // that hides the output as well
     }
-    return `poses and pictures in a second: ${JSON.stringify(paces)}`;
+    return `poses and pictures in a second: ${JSON.stringify(paces)}${ON_WINDOWS ? `, and the editor was ${JSON.stringify(states)}` : ''}`;
   },
   async keys(folder) {
     const { steps, marked, written, undone } = await open('keys', folder);
@@ -131,7 +148,7 @@ assert(asked.every((part) => ALL[part]), `There are only: ${Object.keys(ALL).joi
 if (!process.env.BUILT) {
   gather();
   cargo('test', '--release', '--features', 'selftest,tauri/custom-protocol'); // the same as below, so that nothing is made twice
-  tauri('build', '--bundles', 'app', '--features', 'selftest', '--config', JSON.stringify({ productName: NAME, identifier: 'io.github.projectaiko.mochi-live2d.check' }));
+  tauri('build', ...(ON_WINDOWS ? ['--no-bundle'] : ['--bundles', 'app']), '--features', 'selftest', '--config', JSON.stringify({ productName: NAME, identifier: 'io.github.projectaiko.mochi-live2d.check' }));
 }
 const results = await Promise.all(
   (process.argv[2] ? asked : Object.keys(CHECKS)).map(async (part) => {
@@ -145,8 +162,8 @@ const results = await Promise.all(
       return false;
     } finally {
       const pictures = process.env.PICTURES;
-      if (pictures) for (const name of readdirSync(folder).filter((name) => name.endsWith('.tiff'))) cpSync(join(folder, name), join(pictures, name));
-      rmSync(folder, { recursive: true, force: true });
+      if (pictures) for (const name of readdirSync(folder).filter(isPicture)) cpSync(join(folder, name), join(pictures, name));
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); // on Windows the parts of the web view close a little later
     }
   }),
 );

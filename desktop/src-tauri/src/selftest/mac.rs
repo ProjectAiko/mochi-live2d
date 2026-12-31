@@ -1,12 +1,20 @@
 //! What check.js needs of the Mac itself. All of it is for the main thread only.
 
 use std::ffi::{CStr, c_char, c_void};
-use std::path::PathBuf;
+use std::path::Path;
+use std::sync::mpsc::Sender;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send, sel};
+use tauri::webview::PlatformWebview;
+use tauri::{ActivationPolicy, AppHandle};
+
+use crate::output::mac;
+
+/// How the files with pictures end.
+pub const PICTURE: &str = "tiff";
 
 type Object = *mut AnyObject;
 const KEY_DOWN: usize = 10;
@@ -19,9 +27,23 @@ fn string(words: &str) -> Retained<AnyObject> {
     unsafe { msg_send![class!(NSString), stringWithUTF8String: bytes.as_ptr()] }
 }
 
+/// Has the program take no place in the dock and leave the keyboard to the others.
+pub fn stay_behind(app: &AppHandle) -> tauri::Result<()> {
+    app.set_activation_policy(ActivationPolicy::Accessory)
+}
+pub fn hide_program(app: &AppHandle) -> tauri::Result<()> {
+    app.hide()
+}
+pub fn show_program(app: &AppHandle) -> tauri::Result<()> {
+    app.show()
+}
+pub fn look_for_covers(view: &PlatformWebview, is_wanted: bool) {
+    mac::look_for_covers(view.inner(), is_wanted);
+}
+
 /// Gives the page the camera and the microphone that WebKit draws for its own tests.
-pub fn mock_devices(view: *mut c_void) {
-    let view = view.cast::<AnyObject>();
+pub fn mock_devices(view: &PlatformWebview) {
+    let view = view.inner().cast::<AnyObject>();
     // SAFETY: `view` is a web view, and it is asked first whether it knows the method
     unsafe {
         let settings: Object = msg_send![view, configuration];
@@ -33,8 +55,13 @@ pub fn mock_devices(view: *mut c_void) {
     }
 }
 
-/// Presses the command key with `key`, a capital with shift as well. The page is asked first, and then the menu, as the Mac does.
-pub fn press_key(view: *mut c_void, key: &str) -> bool {
+/// Presses the command key with `key`, or chooses what the menu has for it. `tell` hears whether anything took it.
+pub fn press_key(view: &PlatformWebview, key: &str, in_menu: bool, tell: Sender<bool>) {
+    let _ = tell.send(if in_menu { choose(view.inner(), key) } else { press(view.inner(), key) });
+}
+
+/// A capital is with shift as well. The page is asked first, and then the menu, as the Mac does.
+fn press(view: *mut c_void, key: &str) -> bool {
     let small = key.to_lowercase();
     let flags = if small == key { COMMAND } else { COMMAND | SHIFT };
     // SAFETY: `view` is a web view in a window, and the event has all that a key needs
@@ -66,7 +93,7 @@ pub fn press_key(view: *mut c_void, key: &str) -> bool {
 }
 
 /// Does what the menu has for the command key with `key`, in `view`. A window that is not in front hears no menu.
-pub fn choose(view: *mut c_void, key: &str) -> bool {
+fn choose(view: *mut c_void, key: &str) -> bool {
     /// # Safety
     /// `menu` is an `NSMenu` or null.
     unsafe fn find(menu: Object, key: &AnyObject) -> Option<Object> {
@@ -104,7 +131,7 @@ unsafe impl objc2::encode::Encode for Point {
 }
 
 /// What the last entry of the first menu does.
-pub fn quit() {
+pub fn quit(_: &AppHandle) {
     // SAFETY: every program has this object
     unsafe {
         let program: Object = msg_send![class!(NSApplication), sharedApplication];
@@ -113,7 +140,7 @@ pub fn quit() {
 }
 
 /// The titles in the bar and of all entries below it.
-pub fn menu_words() -> Vec<String> {
+pub fn menu_words(_: &AppHandle) -> Vec<String> {
     /// # Safety
     /// `menu` is an `NSMenu` or null.
     unsafe fn read(menu: Object, words: &mut Vec<String>) {
@@ -144,7 +171,8 @@ pub fn menu_words() -> Vec<String> {
 }
 
 /// Writes what `view`, a `WKWebView`, shows to `file` as a TIFF.
-pub fn picture(view: *mut c_void, file: PathBuf) {
+pub fn picture(view: &PlatformWebview, file: &Path) {
+    let file = file.to_path_buf();
     let done = RcBlock::new(move |image: Object, _: Object| {
         // SAFETY: `image` is an `NSImage` or null
         unsafe {
@@ -156,6 +184,6 @@ pub fn picture(view: *mut c_void, file: PathBuf) {
     });
     // SAFETY: `view` is the web view of a window that is open, and the block is copied by it
     unsafe {
-        let _: () = msg_send![view.cast::<AnyObject>(), takeSnapshotWithConfiguration: std::ptr::null::<AnyObject>(), completionHandler: &*done];
+        let _: () = msg_send![view.inner().cast::<AnyObject>(), takeSnapshotWithConfiguration: std::ptr::null::<AnyObject>(), completionHandler: &*done];
     }
 }

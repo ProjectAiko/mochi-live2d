@@ -1,4 +1,5 @@
 //! Mochi Live2D in a window of its own. The page is the one for browsers. Here is only what a program has to add: windows for files, a copy of the page for OBS, menus and the output window.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // without a console beside the window
 
 mod files;
 mod menu;
@@ -11,6 +12,8 @@ use std::error::Error;
 
 use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::webview::Color;
+#[cfg(windows)]
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{App, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
@@ -41,6 +44,27 @@ fn bridge(page: Option<&Url>) -> String {
     BRIDGE.replace("PAGE_FOR_OBS", &page.to_string())
 }
 
+/// Tells why the program cannot go on. On Windows nobody sees what a program with windows of its own writes, and it would just not open.
+fn complain(words: &str) {
+    eprintln!("{words}");
+    #[cfg(all(windows, not(feature = "selftest")))]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
+        use windows::core::HSTRING;
+        // SAFETY: both texts live until the user has closed the window
+        unsafe { MessageBoxW(None, &HSTRING::from(words), &HSTRING::from(TITLE), MB_ICONERROR) };
+    }
+}
+
+/// Whoever presses the button for the camera or the microphone wants it, and here is no address bar where a wrong answer could be taken back. The settings of Windows still have the last word.
+#[cfg(windows)]
+fn may_use(kind: PermissionKind) -> PermissionResponse {
+    match kind {
+        PermissionKind::Camera | PermissionKind::Microphone => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
+    }
+}
+
 fn open_window(app: &mut App) -> Result<(), Box<dyn Error>> {
     let handle = app.handle().clone();
     menu::set(&handle, menu::FIRST)?;
@@ -52,16 +76,22 @@ fn open_window(app: &mut App) -> Result<(), Box<dyn Error>> {
         .min_inner_size(SMALLEST.0, SMALLEST.1)
         .background_color(GROUND)
         .background_throttling(BackgroundThrottlingPolicy::Disabled) // she goes on in OBS while the window is hidden
+        .additional_browser_args(output::UNSEEN)
+        .browser_accelerator_keys(false) // F5 would take her off the air
         .disable_drag_drop_handler() // the page takes files that are dropped on it
         .initialization_script(bridge(page.as_ref()))
         .on_navigation(output::may_go)
         .on_new_window(move |url, features| output::open(&handle, &url, features));
+    #[cfg(windows)]
+    let builder = builder.on_permission_request(|_, kind| may_use(kind));
     let window = builder.build()?;
     output::work_unseen(&window)?;
     Ok(())
 }
 
 fn main() {
+    #[cfg(windows)]
+    std::panic::set_hook(Box::new(|panic| complain(&panic.to_string())));
     let states = tauri_plugin_window_state::Builder::new().with_state_flags(KEPT).with_filter(|label| label == WINDOW);
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -100,7 +130,7 @@ fn main() {
             }
         }),
         Err(error) => {
-            eprintln!("{TITLE} did not start: {error}");
+            complain(&format!("{TITLE} did not start: {error}"));
             std::process::exit(1);
         }
     }

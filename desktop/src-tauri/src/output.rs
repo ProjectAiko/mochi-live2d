@@ -11,6 +11,12 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBui
 
 const PAGE: &str = "index.html";
 const FOLDER: &str = "obs";
+/// Has the pages go on at full speed on Windows while nobody sees them. The first line and the sound are what the library asks for otherwise. The output window shares it all with the editor.
+pub const UNSEEN: &str = concat!(
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion",
+    " --autoplay-policy=no-user-gesture-required",
+    " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows",
+);
 
 /// Writes `page` to `path`, whole or not at all. What is there already stays, because OBS may be reading it.
 fn put(path: &Path, page: &[u8]) -> std::io::Result<()> {
@@ -40,6 +46,7 @@ fn open_output(app: &AppHandle, features: NewWindowFeatures) -> tauri::Result<We
         .title(crate::TITLE)
         .window_features(features)
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
+        .browser_accelerator_keys(false)
         .on_navigation(may_go)
         .on_document_title_changed(|window, title| {
             let _ = window.set_title(&title); // capture programs find the window by it
@@ -58,6 +65,7 @@ fn open_output(app: &AppHandle, features: NewWindowFeatures) -> tauri::Result<We
 }
 
 /// Ends the page before its window closes. On a Mac it would go on without one: the editor would take the window for open, and never get another.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 fn end_page(window: &WebviewWindow) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     window.with_webview(|view| mac::close(view.inner()))?;
@@ -65,6 +73,7 @@ fn end_page(window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 /// Has the page work at full speed also while the program is hidden. Without this it moves her only twice a second after half a minute.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 pub fn work_unseen(window: &WebviewWindow) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     window.with_webview(|view| mac::slow_down_unseen(view.inner(), false))?;
@@ -72,6 +81,7 @@ pub fn work_unseen(window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 /// Has the page go on while other windows cover it. A program that captures the window still sees it then.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 fn draw_always(window: &WebviewWindow) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     window.with_webview(|view| mac::look_for_covers(view.inner(), false))?;

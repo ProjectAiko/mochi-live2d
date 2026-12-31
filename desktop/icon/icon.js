@@ -1,5 +1,7 @@
 // Paints the program's icon from the character herself: node icon/icon.js
 // Then: node_modules/.bin/tauri icon icon/icon.png -o src-tauri/icons
+// The one for Windows is the same without the empty edge, so that she is not smaller than her neighbours there. Of what this makes, only icon.ico counts:
+// node_modules/.bin/tauri icon icon/windows.png -o /tmp/icons
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -9,6 +11,7 @@ import { createRenderer } from '../../src/render.js';
 const HERE = import.meta.dirname;
 const MODEL = resolve(HERE, '../../dist/mochi.model.json');
 const SIZE = 1024, TILE = 824, ROUND = 185; // dots, as Apple's own template has them
+const EDGE = 12; // dots around the tile on Windows
 const VIEW = { x: 875, y: 345, width: 610 }; // dots of the picture of her that the tile shows, around its middle
 const POSE = { ...neutral, yaw: 10, tilt: 3 };
 const GROUND = ['#ffe3ea', '#f08ba6', '#c93f6c'];
@@ -41,3 +44,7 @@ const { x, y, width } = VIEW;
 g.drawImage(picture, x - width / 2, y - width / 2, width, width, edge, edge, TILE, TILE);
 g.restore();
 writeFileSync(join(HERE, 'icon.png'), icon.toBuffer('image/png'));
+
+const whole = TILE + 2 * EDGE, bare = createCanvas(whole, whole);
+bare.getContext('2d').drawImage(icon, EDGE - edge, EDGE - edge);
+writeFileSync(join(HERE, 'windows.png'), bare.toBuffer('image/png'));

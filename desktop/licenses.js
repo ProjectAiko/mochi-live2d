@@ -10,8 +10,11 @@ const NAMES = /^(licen[cs]e|copying|copyright|notice|unlicense)/i;
 const LINE = `\n\n${'-'.repeat(79)}\n\n`;
 // Some libraries come without a text. These have the same one as another library, or as the place that they come from.
 const SAME = { 'alloc-stdlib': 'alloc-no-stdlib', selectors: 'cssparser' };
-const PLACES = { 'https://github.com/madsmtm/objc2': join(HERE, 'notices/objc2.txt') };
-const TARGETS = { arm64: 'aarch64-apple-darwin', x64: 'x86_64-apple-darwin' };
+const PLACES = {
+  'https://github.com/madsmtm/objc2': ['objc2.txt'],
+  'https://github.com/wravery/webview2-rs': ['webview2-rs.txt', 'webview2.txt'], // the second is for the part by Microsoft that it brings along
+};
+const TARGETS = { 'darwin-arm64': 'aarch64-apple-darwin', 'darwin-x64': 'x86_64-apple-darwin', 'win32-x64': 'x86_64-pc-windows-msvc' };
 
 /** The libraries that end up in the program, without those that only help to make it. */
 export function librariesIn({ packages, resolve: { root, nodes } }) {
@@ -30,7 +33,7 @@ function textsOf(library, libraries) {
   if (files.length) return files.map(({ name }) => readFileSync(join(folder, name), 'utf8').trim());
   const other = libraries.find(({ name }) => name === SAME[library.name]);
   if (other && other.license === library.license) return textsOf(other, libraries);
-  if (PLACES[library.repository]) return [readFileSync(PLACES[library.repository], 'utf8').trim()];
+  if (PLACES[library.repository]) return PLACES[library.repository].map((name) => readFileSync(join(HERE, 'notices', name), 'utf8').trim());
   throw Error(`${library.name} ${library.version} (${library.license}) comes without the text of its license: add it to licenses.js`);
 }
 
@@ -52,7 +55,7 @@ export function gatherLicenses(page) {
   const inPage = /<script type="text\/plain" id="licenses">([^]*?)<\/script>/.exec(readFileSync(page, 'utf8'));
   if (!inPage) throw Error(`${page} does not contain its licenses`);
   writeFileSync(join(FOLDER, 'Page.txt'), inPage[1]);
-  const metadata = ask('cargo', 'metadata', '--format-version', '1', '--locked', '--filter-platform', TARGETS[process.arch]);
+  const metadata = ask('cargo', 'metadata', '--format-version', '1', '--locked', '--filter-platform', TARGETS[`${process.platform}-${process.arch}`]);
   writeFileSync(join(FOLDER, 'Libraries.txt'), describe(librariesIn(JSON.parse(metadata))));
   copyFileSync(join(ask('rustc', '--print', 'sysroot').trim(), 'share/doc/rust/COPYRIGHT-library.html'), join(FOLDER, 'Rust.html'));
 }

@@ -1,4 +1,4 @@
-//! The menus at the top of the screen, in the language of the page.
+//! The menus at the top of the screen of a Mac, in the language of the page. On Windows they would lie in every window, also in that for the output, and everything in them is on the title bar or a key there anyway.
 
 use tauri::menu::{Menu, PredefinedMenuItem as Item, SubmenuBuilder};
 use tauri::{AppHandle, Wry};
@@ -152,6 +152,9 @@ fn build(app: &AppHandle, language: &str) -> tauri::Result<Menu<Wry>> {
 }
 
 pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
+    if !cfg!(target_os = "macos") {
+        return Ok(());
+    }
     app.set_menu(build(app, language)?).map(|_| ())
 }
 
