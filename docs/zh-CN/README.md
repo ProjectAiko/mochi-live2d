@@ -26,7 +26,7 @@ Mochi Live2D Studio 是在浏览器里运行的 2D 角色编辑器。内置角�
 
 不用安装，也不用注册。v0.11.0 已于 2026-12-31 正式发布。更新内容见 [CHANGELOG](../../CHANGELOG.md)。
 
-**也有 Mac 程序**（Apple 芯片、macOS 14 以上），可以到[发布页面](https://github.com/ProjectAiko/mochi-live2d/releases/latest)下载。第一次打开要多一个步骤，见 [Mac 程序](./DESKTOP.md#下载)。
+**也有 Mac 和 Windows 程序**，可以到[发布页面](https://github.com/ProjectAiko/mochi-live2d/releases/latest)下载。Mac 版需要 Apple 芯片和 macOS 14 以上；Windows 版是测试版，免安装，需要 64 位的 Windows 11。第一次打开要多一个步骤，见 [Mac 和 Windows 程序](./DESKTOP.md#下载)。
 
 **在自己的电脑上构建**，需要 Node.js 22 以上：
 
@@ -370,7 +370,7 @@ npm test           # 运行测试
 | `prompts/` | 拆图提示词 |
 | `tools/` | 构建、预览和控制 OBS 的工具 |
 | `test/` | 测试 |
-| `desktop/` | 把编辑器做成 [Mac 程序](./DESKTOP.md) |
+| `desktop/` | 把编辑器做成 [Mac 和 Windows 程序](./DESKTOP.md) |
 
 要部署自己的版本，在仓库的 **Settings → Pages → Source** 选择 **GitHub Actions**。之后每次推送到 `main`，`.github/workflows/pages.yml` 都会测试并发布。构建文件含有 Aiko 的图像，公开自己的版本前请先看[许可](#许可)。
 

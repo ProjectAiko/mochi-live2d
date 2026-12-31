@@ -1,7 +1,8 @@
 name: Windows program
 
-# Makes the program for Windows and checks it on a real Windows. Only on this branch, until the program is a part of the releases.
+# Makes the program for Windows and checks it on a real Windows. It takes about ten minutes, so it runs by hand, or for what is pushed to this branch. The zip file of the releases comes from here.
 on:
+  workflow_dispatch:
   push:
     branches: [feat/windows-program]
 

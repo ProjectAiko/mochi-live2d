@@ -17,7 +17,12 @@
 - 「変形」タブの「形を変えるとき」で、ポーズタブのほとんどのスライダーを選べるようになりました。左端と右端に別々の形を付けると、途中の形は自動でなめらかにつながります。どのパーツでも使えます。
 - 形を変えてあるスライダーや顔の向きは一覧に並び、押すとその姿勢に戻れます。
 - 新しく選べるようになったスライダーの形は、v0.10 以前では使えません。v0.10 以前で開いて保存し直すと、その形は失われます。
-- Mac アプリをダウンロードできるようになりました（Apple シリコン、macOS 14 以降）。ブラウザなしで開き、ウインドウが隠れていても OBS への動きは遅くなりません。Apple の公証を受けていないため、初回だけ「システム設定」での操作が必要です。手順は [Mac アプリとして使う](docs/DESKTOP.md)をご覧ください。
+- Mac アプリをダウンロードできるようになりました（Apple シリコン、macOS 14 以降）。ブラウザなしで開き、ウインドウが隠れていても OBS への動きは遅くなりません。Apple の公証を受けていないため、初回だけ「システム設定」での操作が必要です。手順は [Mac・Windows アプリとして使う](docs/DESKTOP.md)をご覧ください。
+- Windows アプリのテスト版も公開しました（64 ビットの Windows 11）。zip を展開するだけで、インストールはいりません。署名がないため、初回に Windows の警告が出ることがあります。Windows 10、実際のカメラとマイクではまだ試していません。
+- アプリでは、ページのいちばん上の行がタイトルバーになります。
+- 声を選ぶ前は、システムの言語に合う声を使います。合う声がないときは英語の声です。
+- システムの言語が日本語、英語、中国語のどれでもないとき、画面は英語で表示されます。これまでは日本語でした。
+- v0.11.0 は、公開した日（2026-12-31）のうちに差し替えました。Windows 版、タイトルバー、声と画面の言語は、このときに加えたものです。先に Mac アプリをダウンロードしていた場合は、もう一度ダウンロードしてください。
 - このバージョンで書き出したバックアップは、v0.10 以前では読み込めません。新しいサインや手の甲側のサインを使ったモーションと設定、レイヤーの順番を変えた設定も同じです。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
 
 ### English
@@ -33,7 +38,12 @@
 - In the Shape tab, When to Use This Shape now offers nearly all sliders of the Pose tab. Give each end of a slider a shape of its own, and everything in between follows smoothly. This works for every part.
 - A list shows the sliders and the directions of the head that have a shape already. Click one to go back to that pose.
 - v0.10 and earlier do not know the shapes of the sliders that are new here. Opening and saving them there loses these shapes.
-- There is a Mac program to download now, for Apple silicon and macOS 14 or later. It opens without a browser, and what it sends to OBS does not slow down while its window is hidden. It is not notarized by Apple, so you have to allow it in System Settings the first time. See [Use the editor as a Mac program](docs/en/DESKTOP.md).
+- There is a Mac program to download now, for Apple silicon and macOS 14 or later. It opens without a browser, and what it sends to OBS does not slow down while its window is hidden. It is not notarized by Apple, so you have to allow it in System Settings the first time. See [Use the editor as a Mac or Windows program](docs/en/DESKTOP.md).
+- There is a test version for Windows, too (64-bit Windows 11). Extract the zip file and open the program, without installing it. It is not signed, so Windows may show a warning the first time. Nobody has tried it yet on Windows 10, or with a real camera or microphone.
+- In the programs, the top row of the page is the title bar of the window.
+- Until you choose a voice, the character uses one for the language of your system, or an English one if there is none.
+- If your system is not in Japanese, English or Chinese, the page now starts in English. It used to be Japanese.
+- v0.11.0 was replaced on the day of its release, 2026-12-31. The Windows program, the title bar, and the changes to the languages of the voice and the page came with that. If you downloaded the Mac program before, please download it again.
 - Backups made with this version cannot be opened in v0.10 or earlier. Neither can motions and settings that use the new signs or the back of a hand, or settings with a changed layer order. After you update, press Reload in the Live tab so that OBS uses the new version too.
 
 ### 繁體中文
@@ -49,7 +59,12 @@
 - 「變形」分頁的「套用時機」現在可以選姿勢分頁的幾乎每個滑桿。最左和最右各調一個形狀，中間會自動平順地過渡，每個部位都能用。
 - 已經調過形狀的滑桿和轉頭方向會列出來，按一下就能回到那個姿勢。
 - 這次新增的滑桿形狀，v0.10 和更早的版本用不了；用那些版本開啟再存檔，這些形狀會消失。
-- 可以下載 Mac 程式了（Apple 晶片、macOS 14 以上）。不用瀏覽器就能開，視窗被蓋住或隱藏時，送到 OBS 的動作也不會變慢。程式沒有經過 Apple 公證，第一次要到「系統設定」允許，做法見 [Mac 程式](docs/zh-TW/DESKTOP.md)。
+- 可以下載 Mac 程式了（Apple 晶片、macOS 14 以上）。不用瀏覽器就能開，視窗被蓋住或隱藏時，送到 OBS 的動作也不會變慢。程式沒有經過 Apple 公證，第一次要到「系統設定」允許，做法見 [Mac 和 Windows 程式](docs/zh-TW/DESKTOP.md)。
+- 也有 Windows 程式的測試版（64 位元的 Windows 11）。解壓縮就能開，不用安裝。程式沒有簽章，第一次 Windows 可能會跳出警告。Windows 10、真的鏡頭和麥克風都還沒試過。
+- 在程式裡，頁面最上面那一列就是視窗的標題列。
+- 還沒選聲音時，會用符合系統語言的聲音；沒有符合的就用英文。
+- 系統語言不是日文、英文或中文時，介面改用英文顯示，以前是日文。
+- v0.11.0 在發布當天（2026-12-31）換過一次檔案。Windows 版、標題列、聲音和介面的語言都是那時加進來的。先前已經下載 Mac 程式的話，請重新下載。
 - 這一版存的備份檔，v0.10 和更早的版本讀不到。用到新手勢或手背的動作和設定檔、改過圖層順序的設定檔也一樣。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
 
 ### 简体中文
@@ -65,7 +80,12 @@
 - “变形”标签页的“应用时机”现在可以选姿势标签页的几乎每个滑块。最左和最右各调一个形状，中间会自动平滑过渡，每个部位都能用。
 - 已经调过形状的滑块和转头方向会列出来，点一下就能回到那个姿势。
 - 这次新增的滑块形状，v0.10 和更早的版本用不了；用那些版本打开再保存，这些形状会消失。
-- 可以下载 Mac 程序了（Apple 芯片、macOS 14 以上）。不用浏览器就能打开，窗口被遮住或隐藏时，发送到 OBS 的动作也不会变慢。程序没有经过 Apple 公证，第一次要到“系统设置”允许，做法见 [Mac 程序](docs/zh-CN/DESKTOP.md)。
+- 可以下载 Mac 程序了（Apple 芯片、macOS 14 以上）。不用浏览器就能打开，窗口被遮住或隐藏时，发送到 OBS 的动作也不会变慢。程序没有经过 Apple 公证，第一次要到“系统设置”允许，做法见 [Mac 和 Windows 程序](docs/zh-CN/DESKTOP.md)。
+- 也有 Windows 程序的测试版（64 位的 Windows 11）。解压就能打开，不用安装。程序没有签名，第一次 Windows 可能会弹出警告。Windows 10、真的摄像头和麦克风都还没试过。
+- 在程序里，页面最上面那一行就是窗口的标题栏。
+- 还没选声音时，会用符合系统语言的声音；没有符合的就用英语。
+- 系统语言不是日语、英语或中文时，界面改用英语显示，以前是日语。
+- v0.11.0 在发布当天（2026-12-31）换过一次文件。Windows 版、标题栏、声音和界面的语言都是那时加进来的。之前已经下载 Mac 程序的话，请重新下载。
 - 这一版保存的备份文件，v0.10 和更早的版本读不到。用到新手势或手背的动作和设置文件、改过图层顺序的设置文件也一样。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
 
 ## [0.10.1] - 2026-12-28

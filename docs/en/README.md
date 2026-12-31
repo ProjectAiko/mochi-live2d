@@ -26,7 +26,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
 
 Nothing to install and no account needed. Version v0.11.0 was released on 2026-12-31. See the [changelog](../../CHANGELOG.md).
 
-**There is a Mac program as well**, for Apple silicon and macOS 14 or later. Download it from the [releases](https://github.com/ProjectAiko/mochi-live2d/releases/latest). The first time, you have to allow the Mac to open it. See [Use the editor as a Mac program](./DESKTOP.md#download).
+**There are programs for Mac and Windows as well.** The Mac program needs Apple silicon and macOS 14 or later. The one for Windows is a test version for 64-bit Windows 11, with nothing to install. Download them from the [releases](https://github.com/ProjectAiko/mochi-live2d/releases/latest). The first time, you have to allow the computer to open them. See [Use the editor as a Mac program](./DESKTOP.md#download).
 
 **To build it yourself**, you need Node.js 22 or newer:
 
@@ -370,7 +370,7 @@ npm test           # run the tests
 | `prompts/` | Layer separation prompts |
 | `tools/` | Scripts for building, previews and controlling OBS |
 | `test/` | Tests |
-| `desktop/` | Turns the editor into a [Mac program](./DESKTOP.md) |
+| `desktop/` | Turns the editor into a [program for Mac and Windows](./DESKTOP.md) |
 
 To deploy your own version, set **Settings → Pages → Source** to **GitHub Actions** in your repository. Every push to `main` then runs the tests and deploys through `.github/workflows/pages.yml`. The built files contain Aiko's artwork, so read the [license](#license) before you publish one.
 

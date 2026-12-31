@@ -26,7 +26,7 @@ Mochi Live2D Studio は、ブラウザで動く 2D キャラクターエディ�
 
 インストールも登録も不要です。2026-12-31 に v0.11.0 を公開しました。更新内容は [CHANGELOG](./CHANGELOG.md) をご覧ください。
 
-**Mac アプリ**もあります（Apple シリコン、macOS 14 以降）。[リリースページ](https://github.com/ProjectAiko/mochi-live2d/releases/latest)からダウンロードできます。初回だけ、開くための操作が必要です。→ [Mac アプリとして使う](./docs/DESKTOP.md#ダウンロード)
+**Mac と Windows のアプリ**もあります。Mac 版は Apple シリコンと macOS 14 以降、Windows 版（テスト版、インストール不要）は 64 ビットの Windows 11 が必要です。[リリースページ](https://github.com/ProjectAiko/mochi-live2d/releases/latest)からダウンロードできます。初回だけ、開くための操作が必要です。→ [Mac・Windows アプリとして使う](./docs/DESKTOP.md#ダウンロード)
 
 **手元でビルドする場合**は、Node.js 22 以上が必要です。
 
@@ -370,7 +370,7 @@ npm test           # テストを実行
 | `prompts/` | パーツ分け用プロンプト |
 | `tools/` | ビルド、プレビュー、OBS 操作用のスクリプト |
 | `test/` | テスト |
-| `desktop/` | エディターを [Mac アプリ](./docs/DESKTOP.md)にするプログラム |
+| `desktop/` | エディターを [Mac・Windows アプリ](./docs/DESKTOP.md)にするプログラム |
 
 自分の版を公開するには、リポジトリの **Settings → Pages → Source** で **GitHub Actions** を選びます。以後は `main` にプッシュするたびに、`.github/workflows/pages.yml` がテストと公開を行います。ビルドしたファイルには Aiko の画像が含まれるため、公開する前に[ライセンス](#ライセンス)を確認してください。
 
