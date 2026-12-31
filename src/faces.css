@@ -50,6 +50,10 @@
 .sign-row {
   grid-template-columns: 64px 1fr;
 }
+/* Each hand has two lines of buttons, which belong together. */
+.sign-row + .sign-row {
+  margin-top: 10px;
+}
 .sign-bar {
   display: grid;
   grid-template-columns: 1.2fr repeat(5, 1fr);

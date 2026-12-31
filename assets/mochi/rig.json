@@ -203,6 +203,66 @@
       "サムズアップ（甲）"
     ],
     [
+      "Hand_OK",
+      "ok",
+      "OKサイン"
+    ],
+    [
+      "Hand_OK_Back",
+      "okBack",
+      "OKサイン（甲）"
+    ],
+    [
+      "Hand_Three",
+      "three",
+      "3本指"
+    ],
+    [
+      "Hand_Three_Back",
+      "threeBack",
+      "3本指（甲）"
+    ],
+    [
+      "Hand_Four",
+      "four",
+      "4本指"
+    ],
+    [
+      "Hand_Four_Back",
+      "fourBack",
+      "4本指（甲）"
+    ],
+    [
+      "Hand_Fox",
+      "foxSign",
+      "きつねサイン"
+    ],
+    [
+      "Hand_Fox_Back",
+      "foxSignBack",
+      "きつねサイン（甲）"
+    ],
+    [
+      "Hand_Heart",
+      "fingerHeart",
+      "指ハート"
+    ],
+    [
+      "Hand_Heart_Back",
+      "fingerHeartBack",
+      "指ハート（甲）"
+    ],
+    [
+      "Hand_Paw",
+      "catPaw",
+      "猫の手"
+    ],
+    [
+      "Hand_Paw_Back",
+      "catPawBack",
+      "猫の手（甲）"
+    ],
+    [
       "Hand_LR",
       "handR",
       "手"

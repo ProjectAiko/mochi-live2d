@@ -31,8 +31,8 @@ function eyes(img) {
   assert.ok(b2 > r2 + 70 && b2 > g2 && a2 === 255, 'blue iris');
 }
 test('Parts are unique, calibrated and within the original canvas', () => {
-  assert.equal(doc.parts.length, 62);
-  assert.equal(Object.keys(textures).length, 62);
+  assert.equal(doc.parts.length, 74);
+  assert.equal(Object.keys(textures).length, 74);
   for (const p of doc.parts) {
     assert.ok(
       p.x >= 0 && p.y >= 0 && p.x + p.width <= doc.w && p.y + p.height <= doc.h,
@@ -52,7 +52,7 @@ test('PSD has clipping bases, sleeves behind thighs and both eye colors', () => 
   const psd = readPsd(readFileSync('dist/Mochi.psd'), { useImageData: true });
   assert.deepEqual(
     [psd.width, psd.height, psd.children.length],
-    [1750, 2336, 62],
+    [1750, 2336, 74],
   );
   const ids = psd.children.map((p) => p.name.split(' ')[0]);
   for (const side of ['L', 'R'])

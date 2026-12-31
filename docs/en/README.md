@@ -16,7 +16,7 @@
   <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio in use: adjusting the layers of 伏見アイコ in the editor and playing her motions" width="840">
 </p>
 
-Mochi Live2D Studio is a 2D character editor that runs in your browser. The built-in character, **伏見アイコ(Aiko)**, has 62 layers, so you can try head turns, expressions and hair physics as soon as the page opens. You can also import your own PSD as a new character. Editing and saving happen in your browser.
+Mochi Live2D Studio is a 2D character editor that runs in your browser. The built-in character, **伏見アイコ(Aiko)**, has 74 layers, so you can try head turns, expressions and hair physics as soon as the page opens. You can also import your own PSD as a new character. Editing and saving happen in your browser.
 
 ## Get started
 
@@ -48,7 +48,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **Expressions and idle motions.** Use the 12 built-in expressions or make your own, and give them hotkeys. Left alone, the character moves by itself in one of five ways. See [Make the character move](#make-the-character-move).
 - **Speech.** Type a line, and the character says it out loud while its mouth and head move along. See [Let the character speak](#let-the-character-speak).
 - **AI chat.** Connect Claude, OpenAI, Gemini or an AI on your own computer, and talk with the character. It answers with a voice, faces and gestures. See [Chat with the character](#chat-with-the-character).
-- **Hand signs.** Switch each hand between an open palm, a fist, a pointing finger, a peace sign and thumbs up, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
+- **Hand signs.** Switch each hand between 11 signs, such as a peace sign, thumbs up, OK, a fox and a finger heart, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
 - **24-second demo.** Scrub through it and stop anywhere to check a movement.
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face and body with a webcam, and drive the mouth with your voice. Arm tracking is experimental. See [Make the character move](#make-the-character-move).
@@ -172,7 +172,7 @@ Each eye is tracked on its own, so the character winks when you do. If you do no
 
 The character leans and shrugs with you. With **Arms** on, it also raises its arms and bends its elbows. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. The character shows its palm or the back of its hand to suit the arm.
 
-With **Hands** on, a raised hand also bends its wrist and shows the same side as yours. The camera recognizes an open palm, a fist, a pointing finger, a peace sign and thumbs up, and the character makes the same sign. It does not move single fingers. If you [pick a hand sign](#make-a-hand-sign) yourself, it stays until you go back to **Auto**.
+With **Hands** on, a raised hand also bends its wrist and shows the same side as yours. The camera recognizes an open palm, a fist, a pointing finger, a peace sign, thumbs up, OK, three fingers, four fingers and the fox sign, and the character makes the same sign. It does not move single fingers. The camera cannot recognize a finger heart or a cat paw, so [use their buttons](#make-a-hand-sign) instead. If you pick a hand sign yourself, it stays until you go back to **Auto**.
 
 **Arms** and **Hands** are experimental. The arms are not steady yet: an arm may suddenly drop while your hand is up, or go up while your hand is down. In a dark room, or when you sit too close to the camera, the arms are harder to raise.
 
@@ -228,7 +228,7 @@ In LM Studio, turn on CORS in the server settings. If your browser asks whether 
 
 ### Make a hand sign
 
-Under **Hand Signs** in the **Pose** tab, each hand can show an open palm, a fist, a pointing finger, a peace sign or thumbs up. The buttons also work while the camera or the mouse moves the character, which keeps following.
+Under **Hand Signs** in the **Pose** tab, each hand has 11 signs: an open palm, a fist, a pointing finger, a peace sign, thumbs up, OK, three fingers, four fingers, a fox, a finger heart and a cat paw. The buttons also work while the camera or the mouse moves the character, which keeps following.
 
 - **Auto.** The hand depends on where the arm points. You see the palm when the arm is out to the side, the back of the hand when it is in front of the body, and the hand of the original illustration when the arm is down.
 - **Wrists.** Turn a hand with its **Wrist Bend** slider. A hand that gives a thumbs up leans by itself, so that the thumb points up.
@@ -236,7 +236,7 @@ Under **Hand Signs** in the **Pose** tab, each hand can show an open palm, a fis
 
 To switch with a hotkey, [save the sign as an expression](#make-your-own-expressions).
 
-A character you imported needs layers for its hands and for the signs. Their names are in the [layer separation prompts](../../prompts/layer-separation.md). Without these layers, a hand moves together with its arm.
+A character you imported needs layers for its hands and for the signs. Their names are in the [layer separation prompts](../../prompts/layer-separation.md). Without these layers, a hand moves together with its arm. The button of a sign without a layer is off. If the camera sees OK, three fingers, four fingers or the fox and the character has no layer for it, the hand makes the closest sign instead.
 
 ### Make your own expressions
 
@@ -298,7 +298,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 
 | Goal | In **Characters & Files** |
 | --- | --- |
-| Continue on another computer | **Back up project** exports a `.mochi.json` with all 62 images, your keyframes and every adjustment. Load it with **Restore as new**. |
+| Continue on another computer | **Back up project** exports a `.mochi.json` with all 74 images, your keyframes and every adjustment. Load it with **Restore as new**. |
 | Try other settings on the same artwork | **Save Settings JSON** saves the settings, expressions and keyframes without the images. |
 | Redraw a part | **Export Layered PSD**, edit it, then load it with **Update PSD**. Position and opacity are written to the PSD layers. Scale and rotation stay in the project only. |
 | Get a still image | **Export PNG** saves a full-size image with a transparent background. The button is also at the top right of the editor. |
@@ -336,7 +336,7 @@ When you rename a layer, **keep the ID and separator at the start**. Import matc
 
 **Can I open Live2D Cubism models?** No. The editor reads layered PSDs and its own `.mochi.json` files. It cannot import or export `.moc3`.
 
-**Do I need all 62 layers?** No. Skip the parts your character does not have, but include the ones needed for movement, such as the eyes and mouth.
+**Do I need all 74 layers?** No. Skip the parts your character does not have, but include the ones needed for movement, such as the eyes and mouth.
 
 **Why does it say "This PSD has no layer that can be used"?** No layer with a picture was found. Keep the layers separate and rasterize them before you save.
 

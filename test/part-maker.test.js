@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { initializeCanvas, writePsd } from 'ag-psd';
+import { SIGNS } from '../src/hands.js';
 import { isCertain } from '../src/part-finder.js';
 import { openPsd } from '../src/psd.js';
 import { makeParts } from '../src/part-maker.js';
@@ -78,7 +79,7 @@ test('The parts keep the order that they have in the file', () => {
   assert.ok(at('body') < at('skirt') && at('skirt') < at('face') && at('bangs') < at('sideL'));
   // Eyes and mouth stay with the face, and hands with their arms.
   assert.ok(at('face') < at('nose') && at('smile') < at('bangs'));
-  assert.ok(at('handR') < at('armR') && at('armR') - at('foreR') < 14);
+  assert.ok(at('handR') < at('armR') && at('armR') - at('foreR') <= 2 + 2 * SIGNS.length);
   assert.equal(new Set(layerOrder).size, template.parts.filter(({ mask }) => !mask).length);
 });
 

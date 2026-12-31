@@ -1,4 +1,4 @@
-import { SIGNS } from './hands.js';
+import { SIGNS, SIMILAR } from './hands.js';
 import { clamp, mix } from './motion.js';
 import { measureHand } from './tracking-hand.js';
 
@@ -24,6 +24,10 @@ const OTHER_SIDE = 0.2;
 // Seconds in which a new sign takes over most of what is known. One wrong picture does not change it.
 const STEADY = 0.15;
 const TAKES_OVER = 0.6;
+// A hand that opens or closes looks like one of the later signs on the way. They have to last for longer, and until then the hand
+// makes the sign that they look like.
+const LASTS = 0.9;
+const firstOf = (sign) => SIGNS.indexOf(SIMILAR[SIGNS[sign - 1]] ?? SIGNS[sign - 1]) + 1;
 // The palm or the back shows clearly beyond this. In between a hand is seen from its edge.
 const CLEAR = 0.2;
 // Seconds that a hand may be out of sight before the arm decides again.
@@ -76,6 +80,16 @@ export function pairHands(hands, body, aspect, before = {}) {
   );
 }
 
+const mostOf = (shares) => shares.indexOf(Math.max(...shares)) + 1;
+/** The sign to show, by how much of each was seen lately. A hand may flicker between signs that are alike, which count together. */
+function chooseSign(shares, shown) {
+  const sums = shares.map((_, i) => shares.reduce((sum, share, k) => sum + (firstOf(k + 1) === i + 1 ? share : 0), 0)),
+    first = mostOf(sums),
+    best = mostOf(shares.map((share, i) => (firstOf(i + 1) === first ? share : 0)));
+  if (sums[first - 1] <= TAKES_OVER) return shown;
+  return best === shown || shares[best - 1] > LASTS ? best : first;
+}
+
 // What one hand shows, without the pictures in which it seems to do something else for a moment.
 function createSteadyHand() {
   let signs, back, direction, flat, unseen;
@@ -89,12 +103,12 @@ function createSteadyHand() {
   forget();
 
   // The first sign after a while counts at once.
-  function seeSign(sign, share) {
-    if (!sign) return;
+  function seeSign(given, share) {
+    if (!given) return;
     const isFirst = !signs.chosen,
-      shares = signs.shares.map((value, i) => mix(value, Number(i === sign - 1), isFirst ? 1 : share)),
-      best = shares.indexOf(Math.max(...shares));
-    signs = { shares, chosen: shares[best] > TAKES_OVER ? best + 1 : signs.chosen };
+      sign = isFirst ? firstOf(given) : given,
+      shares = signs.shares.map((value, i) => mix(value, Number(i === sign - 1), isFirst ? 1 : share));
+    signs = { shares, chosen: chooseSign(shares, signs.chosen) };
   }
   function seeSide(palm, share) {
     if (Math.abs(palm) < CLEAR) return;
@@ -139,7 +153,7 @@ export function createHandTracker() {
     if (!raised[side] || !sign) return { ['sign' + letter]: 0, ['wrist' + letter]: 0 };
     // A thumb that is up already leans its hand, see leanOf.
     const bend = sign === THUMB ? 0 : clamp(turnTo(direction - painted - turned), -MOST_BENT, MOST_BENT) * flat;
-    return { ['sign' + letter]: sign + (isBack ? SIGNS.length : 0), ['wrist' + letter]: bend };
+    return { ['sign' + letter]: isBack ? -sign : sign, ['wrist' + letter]: bend };
   }
 
   return {

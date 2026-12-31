@@ -8,7 +8,6 @@ import { handSeen } from './fake-hand.js';
 const ASPECT = 0.75;
 const BOTH_UP = { arms: { Left: { upper: 35, fore: 170 }, Right: { upper: 35, fore: 170 } } };
 const [PALM, FIST, , PEACE, THUMB] = SIGNS.map((_, i) => i + 1);
-const BACK = SIGNS.length;
 const wristOf = (body, side) => body[side === 'Left' ? 15 : 16];
 const handOf = (body, side, hand = {}) => handSeen({ at: wristOf(body, side), side, ...hand });
 // The arms of the character while those of the person are up. Its forearms point to 180 then.
@@ -65,7 +64,7 @@ test('The hand on the other side of the mirror makes the sign of a person', () =
   const { look, body } = open();
   for (const [i, sign] of ['palm', 'fist', 'point', 'peace'].entries()) {
     assert.deepEqual(look([handOf(body, 'Left', { sign })]).signR, i + 1, sign);
-    assert.equal(look([handOf(body, 'Left', { sign, isBack: true })]).signR, i + 1 + BACK, sign);
+    assert.equal(look([handOf(body, 'Left', { sign, isBack: true })]).signR, -(i + 1), sign);
   }
   const { signR, signL } = look([handOf(body, 'Left', { sign: 'fist' }), handOf(body, 'Right', { sign: 'peace' })]);
   assert.deepEqual([signR, signL], [FIST, PEACE]);
@@ -79,6 +78,44 @@ test('The first sign counts at once, and one wrong picture changes nothing', () 
   assert.equal(look([fist], 1 / 15).signR, PALM);
   assert.equal(look([handOf(body, 'Left', { isBack: true })], 1 / 15).signR, PALM);
   assert.equal(look([fist], 0.3).signR, FIST);
+});
+
+test('A sign that a hand passes on its way to another one has to last', () => {
+  const FOUR = SIGNS.indexOf('four') + 1,
+    { tracker, look, body } = open(),
+    [palm, four] = ['palm', 'four'].map((sign) => handOf(body, 'Left', { sign }));
+  // An open hand is the closest one until then.
+  assert.equal(look([four], 1 / 15).signR, PALM);
+  assert.equal(look([handOf(body, 'Left', { sign: 'fist' })], 1 / 15).signR, PALM);
+  assert.equal(look([four], 0.2).signR, PALM);
+  assert.equal(look([four], 0.4).signR, FOUR);
+  assert.equal(look([palm], 0.3).signR, PALM, 'the others are as fast as ever');
+  tracker.restart();
+  assert.equal(look([four], 0.6).signR, FOUR);
+});
+
+test('A hand that is read as several signs which look alike makes the one that all of them are like', () => {
+  const POINT = SIGNS.indexOf('point') + 1;
+  for (const [wanted, ...signs] of [
+    [PALM, 'four', 'four', 'palm'], [PALM, 'three', 'four'], [PALM, 'ok', 'ok', 'palm'], [POINT, 'foxSign', 'point'],
+  ]) {
+    const { look, body } = open();
+    assert.equal(look([handOf(body, 'Left', { sign: 'fist' })]).signR, FIST);
+    const shown = Array.from({ length: 30 }, (_, i) =>
+      look([handOf(body, 'Left', { sign: signs[i % signs.length] })], 1 / 15).signR);
+    assert.deepEqual(new Set(shown.slice(5)), new Set([wanted]), `${signs} ${shown}`);
+  }
+});
+
+test('A later sign that is shown already stays while it is seen the most', () => {
+  const FOUR = SIGNS.indexOf('four') + 1,
+    { look, body } = open(),
+    [palm, four] = ['palm', 'four'].map((sign) => [handOf(body, 'Left', { sign })]);
+  assert.equal(look(four).signR, FOUR);
+  for (let i = 0; i < 10; i++) {
+    assert.equal(look(palm, 1 / 15).signR, FOUR, `${i}`);
+    assert.equal(look(four, 0.2).signR, FOUR, `${i}`);
+  }
 });
 
 test('A hand that is gone for a moment stays, and leaves the choice to the arm after that', () => {

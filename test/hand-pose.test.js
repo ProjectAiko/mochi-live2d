@@ -44,10 +44,10 @@ test('A sign turns over with its arm, and shows its back as long as the arm hang
 test('A sign from the back shows its back wherever the arm points', () => {
   for (const [i, name] of SIGNS.entries())
     for (const turned of from(-90, 230, 10))
-      assert.deepEqual(shown(SIGNS.length + i + 1, turned), { id: name + 'Back', wide: 1 }, `${name} ${turned}`);
+      assert.deepEqual(shown(-(i + 1), turned), { id: name + 'Back', wide: 1 }, `${name} ${turned}`);
   const only = (...ids) => (id) => ids.includes(id);
-  assert.deepEqual(shown(SIGNS.length + 2, 100, only('fist')), { id: 'fist', wide: 1 }, 'one side is better than another hand');
-  assert.deepEqual(shown(SIGNS.length + 2, 100, only('palm')), { id: null, wide: 1 });
+  assert.deepEqual(shown(-2, 100, only('fist')), { id: 'fist', wide: 1 }, 'one side is better than another hand');
+  assert.deepEqual(shown(-2, 100, only('palm')), { id: null, wide: 1 });
 });
 
 test('A hand is narrowest when it changes its picture, and never jumps to another width', () => {
@@ -114,6 +114,19 @@ test('A hand does without the pictures that a character does not have', () => {
   assert.equal(shown(0, -80, only('palmBack')).id, 'palmBack');
   // Whoever has only the back sees it turn over to the hand of the picture.
   assert.ok(shown(0, -19, only('palmBack')).wide < 0.4);
+});
+
+test('A character without a new sign makes the one that comes closest', () => {
+  const only = (...ids) => (id) => ids.includes(id),
+    first = only('palm', 'palmBack', 'fist', 'fistBack', 'point', 'pointBack');
+  const closest = { ok: 'palm', three: 'palm', four: 'palm', foxSign: 'point', fingerHeart: 'fist', catPaw: 'fist' };
+  for (const [name, other] of Object.entries(closest)) {
+    const sign = SIGNS.indexOf(name) + 1;
+    assert.equal(shown(sign, 100, first).id, other);
+    assert.equal(shown(-sign, 100, first).id, other + 'Back');
+    assert.equal(shown(sign, 100, only(name, other)).id, name, 'its own picture comes first');
+    assert.equal(shown(sign, 100, only()).id, null);
+  }
 });
 
 test('A sign of the other hand is mirrored, with its wrist and its forearm in place', () => {

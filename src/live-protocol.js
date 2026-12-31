@@ -40,7 +40,8 @@ const OPEN_DOCUMENTS = 3;
 // A value within the range of its control. There is no half of a picture.
 function clampValue(key, value) {
   const inside = clamp(value, ...RANGES.get(key));
-  return picked.includes(key) ? Math.round(inside) : inside;
+  // There is no sign -0.
+  return picked.includes(key) ? Math.round(inside) || 0 : inside;
 }
 
 export function clampPose(pose) {

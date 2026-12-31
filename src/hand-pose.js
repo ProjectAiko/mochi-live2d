@@ -1,5 +1,5 @@
 import { towards } from './arm-line.js';
-import { readSign, SIGNS } from './hands.js';
+import { readSign, SIGNS, SIMILAR } from './hands.js';
 import { ramp } from './motion.js';
 
 // Which picture of a hand can be seen. An arm turns its hand over by itself: a forearm that points further away from the body
@@ -36,8 +36,10 @@ function turnOver(value, between) {
  * @returns the picture as `id`, or null for the hand of the arm, and how `wide` it looks from 0 to 1
  */
 export function handShown(sign, turned, up, canShow) {
-  const { name = SIGNS[0], isBack } = readSign(sign),
+  const { name: wanted = SIGNS[0], isBack } = readSign(sign),
     first = (...ids) => ids.find(canShow) ?? null,
+    // Many characters have been made before there were as many signs.
+    name = first(wanted, wanted + 'Back') ? wanted : (SIMILAR[wanted] ?? wanted),
     // One side of a sign is better than another hand.
     palm = sign ? first(name, name + 'Back') : first(name),
     back = sign ? first(name + 'Back', name) : first(name + 'Back'),

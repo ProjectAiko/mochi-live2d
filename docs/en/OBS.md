@@ -137,7 +137,7 @@ Send `CallVendorRequest` with the message in `event_data`:
 | `armR`, `armL` | -10 to 90 | Raises the right and the left arm to the side, in degrees. 0 is down and about 70 is level |
 | `elbowR`, `elbowL` | -140 to 130 | Bends the right and the left elbow, in degrees. 0 is straight, positive raises the hand to the side, and negative brings the forearm in front of the body |
 | `wristR`, `wristL` | -45 to 45 | Bends the right and the left wrist, in degrees. Positive is away from the body, negative toward it. Only for characters whose hands are layers of their own |
-| `signR`, `signL` | 0 to 10, whole numbers | The sign of the right and the left hand: 0 automatic, 1 open palm, 2 fist, 3 pointing finger, 4 peace sign, 5 thumbs up. 6 to 10 are the same signs, always seen from the back of the hand. Only for characters that have layers for hand signs |
+| `signR`, `signL` | -11 to 11, whole numbers | The sign of the right and the left hand: 0 automatic, 1 open palm, 2 fist, 3 pointing finger, 4 peace sign, 5 thumbs up, 6 OK, 7 three fingers, 8 four fingers, 9 fox, 10 finger heart, 11 cat paw. A number below 0 is the same sign, always seen from the back of the hand. Only for characters that have layers for hand signs |
 | `shrugR`, `shrugL` | 0 to 1 | Shrugs the right and the left shoulder |
 | `blush`, `breath` | 0 to 1 | Blush, breathing in |
 | `bodyX`, `bodyY`, `bodyZ` | -1 to 1 | Moves the whole character. Positive is toward the right of the picture, up, and closer |

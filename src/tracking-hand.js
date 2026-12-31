@@ -13,12 +13,19 @@ const DEGREES = 180 / Math.PI;
 // right when it does.
 const NAMED = { Open_Palm: 'palm', Closed_Fist: 'fist', Pointing_Up: 'point', Victory: 'peace', Thumb_Up: 'thumb' };
 const SURE = 0.5;
+// It takes some signs that it does not know for one that looks like them.
+const FINER = { palm: ['ok', 'three', 'four'], peace: ['three'] };
 // The cosines between which a finger goes from bent to straight, at its middle joint and at its knuckle, and
 // how far its tip gets from the wrist then, by the length of the palm.
 const STRAIGHT = { joint: [0.1, 0.8], knuckle: [0, 0.75], reach: [1.25, 1.55] };
 const [CURLED, STRETCHED] = [0.4, 0.5];
 // A ring finger that is held down for a peace sign often stays half open. It is this much shorter then.
 const SHORTER = 0.82;
+// The index finger of an OK sign is bent, so its tip is closer to the wrist than that of the middle finger. The tip of the thumb
+// is next to it, by the length of the palm. A finger that is bent far enough needs no thumb, which the model often misses.
+const RING = { shorter: 0.85, apart: 0.42 };
+// A thumb lies across the palm if its tip is this far on the way from the knuckle of the index to that of the little finger.
+const FOLDED = 0.15;
 // A thumb that is up stands off the fist by so much of the palm, and its tip is that far above the knuckle.
 const THUMB_OFF = { away: [0.45, 0.75], along: [0.5, 0.85], above: 0.35 };
 // A hand that points to the camera has no direction in the picture. This is how much of its length shows.
@@ -56,14 +63,32 @@ function isThumbUp(world, points) {
     height(THUMB.tip) > Math.max(...[INDEX_TIP, INDEX_JOINT, THUMB.end].map(height));
 }
 
-function signByFingers(world, points) {
-  const [index, middle, ring] = fingersOf(world);
-  if (Math.max(index.open, middle.open, ring.open) < CURLED) return isThumbUp(world, points) ? 'thumb' : 'fist';
-  if (index.open <= STRETCHED) return null;
-  const isRingDown = ring.open < STRETCHED;
-  if (middle.open > STRETCHED) return isRingDown || ring.reach < SHORTER * middle.reach ? 'peace' : 'palm';
-  return isRingDown ? 'point' : null;
+/** Whether the thumb and the index finger make a ring. */
+function isRing(world, index, middle) {
+  const [tip, thumb, palm, wrist] = [INDEX_TIP, THUMB.tip, MIDDLE, WRIST].map((id) => world[id]),
+    isTouched = lengthOf(minus(thumb, tip)) < RING.apart * lengthOf(minus(palm, wrist));
+  return index.reach < RING.shorter * middle.reach && (isTouched || index.open < STRETCHED);
 }
+/** Whether the thumb lies across the palm. Beside an open hand, its tip is outside of the knuckles. */
+function isThumbFolded(world) {
+  const across = minus(world[LITTLE], world[INDEX]);
+  return dot(minus(world[THUMB.tip], world[INDEX]), across) > FOLDED * dot(across, across);
+}
+
+function signByFingers(world, points) {
+  const [index, middle, ring, little] = fingersOf(world),
+    isUp = ({ open }) => open > STRETCHED;
+  if (Math.max(index.open, middle.open, ring.open) < CURLED) return isThumbUp(world, points) ? 'thumb' : 'fist';
+  if (isUp(middle) && isUp(ring) && isRing(world, index, middle)) return 'ok';
+  if (!isUp(index)) return null;
+  if (!isUp(middle)) return isUp(ring) ? null : isUp(little) ? 'foxSign' : 'point';
+  if (!isUp(ring) || ring.reach < SHORTER * middle.reach) return 'peace';
+  if (little.open < CURLED) return 'three';
+  return isThumbFolded(world) ? 'four' : 'palm';
+}
+
+// The word of the model counts, unless the fingers say that it is a sign like that.
+const nameOf = (named, own) => (named && !FINER[named]?.includes(own) ? named : own);
 
 /**
  * What one hand in a picture does.
@@ -84,7 +109,7 @@ export function measureHand({ points: given, world: placed, name, score = 0 }, o
   const points = given.map(({ x, y }) => [x * out, y * aspect]),
     world = placed.map(({ x, y, z }) => [x, y, z]),
     [index, middle, little] = [INDEX, MIDDLE, LITTLE].map((id) => minus(points[id], points[WRIST])),
-    sign = (score > SURE && NAMED[name]) || signByFingers(world, points),
+    sign = nameOf(score > SURE ? NAMED[name] : null, signByFingers(world, points)),
     along = minus(world[MIDDLE], world[WRIST]);
   return {
     sign: SIGNS.indexOf(sign) + 1,

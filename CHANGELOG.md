@@ -5,28 +5,36 @@
 ## [Unreleased]
 
 ### 日本語
-- カメラの設定に「手」を追加しました（実験的機能）。「腕」といっしょにオンにすると、上げた手の手首の曲げ、手のひらと手の甲、手のサイン（手のひら、握りこぶし、指さし、ピース、サムズアップ）がキャラクターにも伝わります。初回は約 8 MB を読み込みます。
+- カメラの設定に「手」を追加しました（実験的機能）。「腕」といっしょにオンにすると、上げた手の手首の曲げ、手のひらと手の甲、手のサイン（手のひら、握りこぶし、指さし、ピース、サムズアップ、OK、3 本指、4 本指、きつね）がキャラクターにも伝わります。初回は約 8 MB を読み込みます。
+- 手のサインに、OK、3 本指、4 本指、きつね、指ハート、猫の手が増えました。これまでのサインの絵も、イラストの手に合わせて描き直しました。Aiko のレイヤーは 62 枚から 74 枚になりました。
 - 「手のサイン」で自分で選んだサインは、カメラより優先されます。「自動」に戻すと、またカメラに合わせて変わります。
 - カメラでモーションを記録すると、手首と手のサインもいっしょに記録されます。
-- `signR` と `signL` の 6～10 で、同じ手のサインを手の甲側から見せられます。手の甲側のサインが入ったモーション、設定、バックアップのファイルは、v0.10 以前では読み込めません。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
+- `signR` と `signL` では、6～11 が新しいサインです。-1～-11 のようにマイナスを付けると、同じサインを手の甲側から見せます。
+- このバージョンで書き出したバックアップは、v0.10 以前では読み込めません。新しいサインや手の甲側のサインを使ったモーションと設定、レイヤーの順番を変えた設定も同じです。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
 
 ### English
-- The camera window has a new option, Hands (experimental). Turn it on together with Arms, and a raised hand bends its wrist, shows its palm or its back, and makes signs like yours: an open palm, a fist, a pointing finger, a peace sign or thumbs up. The first time loads about 8 MB.
+- The camera window has a new option, Hands (experimental). Turn it on together with Arms, and a raised hand bends its wrist, shows its palm or its back, and makes signs like yours: an open palm, a fist, a pointing finger, a peace sign, thumbs up, OK, three or four fingers, or a fox. The first time loads about 8 MB.
+- There are six new hand signs: OK, three fingers, four fingers, a fox, a finger heart and a cat paw. The other signs have been painted again to match the hands of the illustration. Aiko now has 74 layers instead of 62.
 - A sign that you choose under Hand Signs comes before what the camera sees. Go back to Auto to let the camera decide again.
 - Recording a motion with the camera now also records the wrists and the hand signs that it sees.
-- `signR` and `signL` accept 6 to 10, which are the same signs seen from the back of the hand. Motions, settings and backups that use them cannot be opened in v0.10 or earlier. After you update, press Reload in the Live tab so that OBS uses the new version too.
+- For `signR` and `signL`, 6 to 11 are the new signs. A number below 0, down to -11, is the same sign seen from the back of the hand.
+- Backups made with this version cannot be opened in v0.10 or earlier. Neither can motions and settings that use the new signs or the back of a hand, or settings with a changed layer order. After you update, press Reload in the Live tab so that OBS uses the new version too.
 
 ### 繁體中文
-- 鏡頭設定新增「手」（實驗功能）。和「手臂」一起勾選後，舉起手時，手腕、手心手背和手勢都會跟著你。認得的手勢有手掌、握拳、食指、比 YA 和比讚。第一次要載入約 8 MB。
+- 鏡頭設定新增「手」（實驗功能）。和「手臂」一起勾選後，舉起手時，手腕、手心手背和手勢都會跟著你。認得的手勢有手掌、握拳、食指、比 YA、比讚、OK、比三、比四和狐狸。第一次要載入約 8 MB。
+- 新增六種手勢：OK、比三、比四、狐狸、手指愛心和貓爪。原本的手勢也照立繪的手重新畫過。Aiko 從 62 個圖層增加到 74 個。
 - 你在「手勢」自己選的手勢優先，按「自動」才會再跟著鏡頭。
 - 用鏡頭錄製動作時，手腕和手勢也會一起錄進去。
-- `signR` 和 `signL` 可以填 6 到 10，會用手背那一面比出同樣的手勢。用到這些手勢的動作、設定和備份檔，v0.10 以前的版本讀不到。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
+- `signR` 和 `signL` 的 6 到 11 是新手勢；加上負號（-1 到 -11）就是同一個手勢的手背。
+- 這一版存的備份檔，v0.10 和更早的版本讀不到。用到新手勢或手背的動作和設定檔、改過圖層順序的設定檔也一樣。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
 
 ### 简体中文
-- 镜头设置新增“手”（实验功能）。和“手臂”一起勾选后，举起手时，手腕、手心手背和手势都会跟着你。认得的手势有手掌、握拳、食指、比耶和点赞。第一次要加载约 8 MB。
+- 镜头设置新增“手”（实验功能）。和“手臂”一起勾选后，举起手时，手腕、手心手背和手势都会跟着你。认得的手势有手掌、握拳、食指、比耶、点赞、OK、比三、比四和狐狸。第一次要加载约 8 MB。
+- 新增六种手势：OK、比三、比四、狐狸、手指爱心和猫爪。原本的手势也照立绘的手重新画过。Aiko 从 62 个图层增加到 74 个。
 - 你在“手势”自己选的手势优先，点击“自动”才会再跟着镜头。
 - 用镜头录制动作时，手腕和手势也会一起录进去。
-- `signR` 和 `signL` 可以填 6 到 10，会用手背那一面比出同样的手势。用到这些手势的动作、设置和备份文件，v0.10 以前的版本读不到。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
+- `signR` 和 `signL` 的 6 到 11 是新手势；加上负号（-1 到 -11）就是同一个手势的手背。
+- 这一版保存的备份文件，v0.10 和更早的版本读不到。用到新手势或手背的动作和设置文件、改过图层顺序的设置文件也一样。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
 
 ## [0.10.1] - 2026-12-28
 

@@ -1,12 +1,15 @@
 // A hand that moves by itself has layers of its own. A character may have all of them, some, or none.
 
-// The signs that a hand can make, in the order of the numbers that a pose picks them with. 0 leaves the choice to the arm. Each
-// one is painted as the palm of the right hand and as the back of it, and the left hand shows them mirrored.
-export const SIGNS = ['palm', 'fist', 'point', 'peace', 'thumb'];
-/** The numbers after those of the signs are the same signs again, always seen from the back of the hand. */
-export const LAST_SIGN = SIGNS.length * 2;
+// The signs that a hand can make, in the order of the numbers that a pose picks them with. 0 leaves the choice to the arm, and a
+// number below 0 is the same sign, always seen from the back of the hand. New signs go to the end, so that old numbers keep their
+// meaning. Each one is painted as the palm of the right hand and as the back of it, and the left hand shows them mirrored.
+export const SIGNS = [
+  'palm', 'fist', 'point', 'peace', 'thumb', 'ok', 'three', 'four', 'foxSign', 'fingerHeart', 'catPaw',
+];
+/** The first signs that the later ones look like. They take their place where nothing better is known. */
+export const SIMILAR = { ok: 'palm', three: 'palm', four: 'palm', foxSign: 'point', fingerHeart: 'fist', catPaw: 'fist' };
 /** Which sign a number stands for: its name, or undefined for 0, and whether it has to be the back. */
-export const readSign = (sign) => ({ name: SIGNS[(sign - 1) % SIGNS.length], isBack: sign > SIGNS.length });
+export const readSign = (sign) => ({ name: SIGNS[Math.abs(sign) - 1], isBack: sign < 0 });
 const SIDES = ['R', 'L'];
 // What an arm has besides its sleeve, from the back to the front.
 export const LIMBS = ['cuff', 'fore', 'hand'];

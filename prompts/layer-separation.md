@@ -357,7 +357,9 @@ Output one RGBA PNG named Sleeve_Inside_LR.png. Keep the input canvas dimensions
 
 ### #21c Hand signs, one per file, with #21
 
-Draw the signs for the character's right hand only. The editor mirrors them for the left one, and leans the hand with the thumb out so that the thumb points up. One side of a sign is enough, and signs you leave out cannot be picked in the editor.
+Draw the signs for the character's right hand only. The editor mirrors them for the left one, and leans the hand with the thumb out so that the thumb points up. One side of a sign is enough, and signs you leave out cannot be picked in the editor. If one of the last six is missing and the camera sees it, the hand makes the closest one of the first five.
+
+Attach a large picture of the character's own hand as well, so that the lines, the colors and the shading of the signs match it.
 
 | Sign | File, palm side | File, back of the hand | Layer ID |
 | --- | --- | --- | --- |
@@ -366,6 +368,12 @@ Draw the signs for the character's right hand only. The editor mirrors them for 
 | The index finger stretched out, the others curled | `Hand_Point.png` | `Hand_Point_Back.png` | `point`, `pointBack` |
 | The index and the middle finger stretched out as a V | `Hand_Peace.png` | `Hand_Peace_Back.png` | `peace`, `peaceBack` |
 | A fist with the thumb stretched out sideways, at a right angle to the forearm | `Hand_Thumb.png` | `Hand_Thumb_Back.png` | `thumb`, `thumbBack` |
+| OK: the tips of the thumb and the index finger touch and make a ring, the other three fingers stretched out | `Hand_OK.png` | `Hand_OK_Back.png` | `ok`, `okBack` |
+| Three: the index, middle and ring finger stretched out, the thumb across the little finger | `Hand_Three.png` | `Hand_Three_Back.png` | `three`, `threeBack` |
+| Four: all fingers but the thumb stretched out, the thumb folded across the palm | `Hand_Four.png` | `Hand_Four_Back.png` | `four`, `fourBack` |
+| A fox: the index and the little finger stretched out as its ears, the tips of the thumb, the middle and the ring finger together as its nose | `Hand_Fox.png` | `Hand_Fox_Back.png` | `foxSign`, `foxSignBack` |
+| A finger heart: the tips of the thumb and the index finger crossed, the others curled | `Hand_Heart.png` | `Hand_Heart_Back.png` | `fingerHeart`, `fingerHeartBack` |
+| The paw of a cat: all fingers bent at their middle joints, the thumb next to them | `Hand_Paw.png` | `Hand_Paw_Back.png` | `catPaw`, `catPawBack` |
 
 ```text
 Draw one new hand in the exact style, line weight, skin tone and shading of the reference image.

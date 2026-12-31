@@ -14,7 +14,7 @@ const limbs = ['cuff', 'fore', 'hand', 'arm'];
 const signs = SIGNS.flatMap((name) => [name, name + 'Back']);
 const names = [...limbs, ...signs, 'body'];
 const colors = Object.fromEntries(
-  names.map((name, i) => [name, [40 + 60 * (i % 4), 40 + 60 * (Math.floor(i / 4) % 4), 200]]),
+  names.map((name, i) => [name, [40 + 60 * (i % 4), 40 + 60 * (Math.floor(i / 4) % 4), 200 - 80 * Math.floor(i / 16)]]),
 );
 const nameOf = (id) => (names.includes(id) ? id : id.slice(0, -1));
 const painted = Object.fromEntries(doc.parts.map(({ id }) => {
@@ -30,6 +30,8 @@ const painted = Object.fromEntries(doc.parts.map(({ id }) => {
 const draw = createRenderer(doc, painted, createCanvas);
 
 const letters = ['R', 'L'];
+// The numbers of the signs, as `signsOf` tells them.
+const ALL = SIGNS.map((name, i) => i + 1);
 const STAGE = [0, 50, 1750, 1300];
 const stage = createStage(STAGE);
 const allOf = (letter) => limbs.map((name) => name + letter);
@@ -129,7 +131,7 @@ test('A sign goes along with the settings of its hand, and nobody can pick one t
   const without = drawWith(({ id }) => (id.startsWith('fist') ? { missing: true } : {}),
     { ...painted, fist: null, fistBack: null });
   assert.deepEqual(look('R', { ...UP, sign: 2 }, { draw: without }).hands, ['hand']);
-  assert.deepEqual(without.signsOf('armR', showing(signs)), [1, 3, 4, 5]);
+  assert.deepEqual(without.signsOf('armR', showing(signs)), ALL.filter((sign) => sign !== 2));
 });
 
 test('A sign can be see-through, and is narrow while its hand turns over', () => {
@@ -237,8 +239,9 @@ test('A hidden hand has no signs either, and a hidden sign leaves the usual hand
   assert.deepEqual(look('R', { ...UP, sign: 2 }, { patches: { handR: { visible: false } } }).hands, []);
   const hidden = { fist: { visible: false }, fistBack: { opacity: 0 } };
   assert.deepEqual(look('R', { ...UP, sign: 2 }, { patches: hidden }).hands, ['hand']);
-  assert.deepEqual(draw.signsOf('armR', { fist: { visible: false } }), [1, 2, 3, 4, 5]);
-  assert.deepEqual(draw.signsOf('armR', { fist: { visible: false }, fistBack: { opacity: 0 } }), [1, 3, 4, 5]);
+  assert.deepEqual(draw.signsOf('armR', { fist: { visible: false } }), ALL);
+  assert.deepEqual(draw.signsOf('armR', { fist: { visible: false }, fistBack: { opacity: 0 } }),
+    ALL.filter((sign) => sign !== 2));
 });
 
 test('A sleeve slides down a raised arm and uncovers the forearm, unless the settings hold it', () => {

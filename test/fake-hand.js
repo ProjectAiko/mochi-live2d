@@ -7,6 +7,12 @@ const LENGTHS = [0.85, 0.95, 0.88, 0.7];
 // Which fingers are stretched. The last one is the thumb.
 const STRETCHED = {
   palm: [1, 1, 1, 1, 1], fist: [0, 0, 0, 0, 0], point: [1, 0, 0, 0, 0], peace: [1, 1, 0, 0, 0], thumb: [0, 0, 0, 0, 1],
+  three: [1, 1, 1, 0, 0], four: [1, 1, 1, 1, 0], foxSign: [1, 0, 0, 1, 0], ok: [0, 1, 1, 1, 0],
+};
+// The index finger and the thumb of an OK sign make a ring.
+const RING = {
+  3: { across: 0.62, up: 0.72, out: 0.2 }, 4: { across: 0.68, up: 1, out: 0.35 },
+  6: { across: 0.42, up: 1.3, out: 0.2 }, 7: { across: 0.55, up: 1.32, out: 0.38 }, 8: { across: 0.66, up: 1.1, out: 0.4 },
 };
 const [ALONG, CURLED] = [[0.45, 0.75, 1], [[0.3, 0.4], [-0.05, 0.45], [-0.15, 0.15]]];
 const RADIANS = Math.PI / 180;
@@ -36,6 +42,7 @@ export function handSeen({
       points.push({ across, up: up + rise * LENGTHS[i], out });
     }
   });
+  if (sign === 'ok') for (const [id, point] of Object.entries(RING)) points[id] = point;
   const [s, c] = [Math.sin(direction * RADIANS), Math.cos(direction * RADIANS)],
     away = side === 'Left' ? 1 : -1,
     turn = isBack ? -1 : 1;

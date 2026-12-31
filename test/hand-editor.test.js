@@ -190,7 +190,7 @@ test('The timeline names the signs, moves in whole steps and has no curves for t
     e.keyTrack.onchange();
   };
   choose('signR');
-  assert.deepEqual([+e.keyValue.min, +e.keyValue.max, +e.keyValue.step], [0, SIGNS.length * 2, 1]);
+  assert.deepEqual([+e.keyValue.min, +e.keyValue.max, +e.keyValue.step], [-SIGNS.length, SIGNS.length, 1]);
   assert.equal(e.keyNumber.textContent, DICT.ja['sign.auto']);
   // Its number says nothing to somebody who listens to the slider either.
   assert.equal(e.keyValue.attributes['aria-valuetext'], DICT.ja['sign.auto']);
@@ -218,16 +218,17 @@ test('The timeline names the signs, moves in whole steps and has no curves for t
 
 test('Signs that a character does not have cannot be picked, and the page says so if it has none at all', async () => {
   const { e, buttons, read, load } = await openHands();
-  const enabled = (side) => buttons(side).map(({ disabled }) => !disabled);
-  assert.deepEqual([enabled('R'), enabled('L')], [Array(6).fill(true), Array(6).fill(true)]);
+  const enabled = (side) => buttons(side).map(({ disabled }) => !disabled),
+    all = (value) => [value, ...SIGNS.map(() => value)];
+  assert.deepEqual([enabled('R'), enabled('L')], [all(true), all(true)]);
   const settings = await read(),
     hidden = (ids) => Object.fromEntries(ids.map((id) => [id, { x: 0, y: 0, visible: false }]));
   // One of its sides is enough for a sign.
   await load({ ...settings, layers: hidden(['fist', 'fistBack', 'peaceBack']) });
-  assert.deepEqual(enabled('R'), [true, true, false, true, true, true]);
+  assert.deepEqual(enabled('R'), all(true).with(FIST, false));
   assert.equal(e.signHint.textContent, DICT.ja['hand.hint']);
   await load({ ...settings, layers: hidden(SIGNS.flatMap((name) => [name, name + 'Back'])) });
-  assert.deepEqual(enabled('L'), Array(6).fill(false));
+  assert.deepEqual(enabled('L'), all(false));
   assert.equal(e.signHint.textContent, DICT.ja['hand.none']);
 });
 
@@ -260,5 +261,5 @@ test('A sign can still be taken back after its pictures are gone', async () => {
   assert.deepEqual(enabled(), [true, ...SIGNS.map(() => false)]);
   buttons('L')[0].onclick();
   assert.equal(chosen('L'), 0);
-  assert.deepEqual(enabled(), Array(6).fill(false));
+  assert.deepEqual(enabled(), [false, ...SIGNS.map(() => false)]);
 });

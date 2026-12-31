@@ -1,4 +1,4 @@
-import { LAST_SIGN } from './hands.js';
+import { SIGNS } from './hands.js';
 
 // What the body does above the waist. The camera only moves it when it also
 // watches the body.
@@ -11,8 +11,8 @@ const TORSO = [
   ['elbowL', -140, 130],
   ['wristR', -45, 45],
   ['wristL', -45, 45],
-  ['signR', 0, LAST_SIGN],
-  ['signL', 0, LAST_SIGN],
+  ['signR', -SIGNS.length, SIGNS.length],
+  ['signL', -SIGNS.length, SIGNS.length],
   ['shrugR', 0, 1],
   ['shrugL', 0, 1],
 ];

@@ -13,7 +13,23 @@ const THUMB = { sign: 'thumb', direction: 90 };
 test('The fingers show the sign, whichever hand it is and whichever side of it shows', () => {
   for (const side of ['Left', 'Right'])
     for (const isBack of [false, true])
-      for (const sign of ['palm', 'fist', 'point', 'peace']) assert.equal(signOf({ sign, side, isBack }), sign, `${side} ${isBack}`);
+      for (const sign of ['palm', 'fist', 'point', 'peace', 'ok', 'three', 'four', 'foxSign'])
+        assert.equal(signOf({ sign, side, isBack }), sign, `${side} ${isBack}`);
+});
+
+test('A sign that the model takes for a similar one is still seen', () => {
+  for (const [sign, name] of [['ok', 'Open_Palm'], ['three', 'Open_Palm'], ['four', 'Open_Palm'], ['three', 'Victory']])
+    assert.equal(signOf({ sign, name }), sign);
+  // The others are no such signs, whatever the fingers look like.
+  assert.equal(signOf({ sign: 'point', name: 'Open_Palm' }), 'palm');
+});
+
+test('A thumb next to an open hand does not make a four', () => {
+  const hand = handSeen(),
+    moved = (across) => hand.world.map((point, i) => (i === 4 ? { ...point, x: -across * 0.09 } : point));
+  // At the side of the index finger, whose knuckle is at 0.32.
+  assert.equal(SIGNS[measureHand({ ...hand, world: moved(0.36) }, 1, 0.75).sign - 1], 'palm');
+  assert.equal(SIGNS[measureHand({ ...hand, world: moved(0) }, 1, 0.75).sign - 1], 'four');
 });
 
 test('A thumb counts only if it is up', () => {

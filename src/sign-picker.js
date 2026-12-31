@@ -1,7 +1,10 @@
 import { readSign, SIGNS } from './hands.js';
 
 // A picture tells everybody what a sign looks like. Its name is there for whoever cannot see it.
-const PICTURES = { palm: '✋', fist: '✊', point: '☝️', peace: '✌️', thumb: '👍' };
+const PICTURES = {
+  palm: '✋', fist: '✊', point: '☝️', peace: '✌️', thumb: '👍', ok: '👌', three: '3️⃣', four: '4️⃣', foxSign: '🦊', fingerHeart: '💗',
+  catPaw: '🐾',
+};
 
 /**
  * A row of buttons for the sign that a hand makes, as its number in SIGNS. The first one is 0 and leaves it to the arm.

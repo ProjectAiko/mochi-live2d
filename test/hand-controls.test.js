@@ -28,8 +28,8 @@ test('Both hands have a wrist that turns and a sign, and an elbow bends far enou
     for (const all of [controls, tracks]) {
       assert.deepEqual(rangeOf(all, 'elbow' + side), [-140, 130]);
       assert.deepEqual(rangeOf(all, 'wrist' + side), [-45, 45]);
-      // Each sign from both sides, and later ones never show the palm.
-      assert.deepEqual(rangeOf(all, 'sign' + side), [0, 10]);
+      // Below 0 are the same signs from the back.
+      assert.deepEqual(rangeOf(all, 'sign' + side), [-11, 11]);
     }
     assert.deepEqual([neutral['wrist' + side], neutral['sign' + side]], [0, 0]);
   }
@@ -40,7 +40,7 @@ test('A sign on the timeline lasts until the next one, whatever the curve is', (
     at = (seconds) => sampleTracks(data, seconds, neutral).signR;
   assert.deepEqual([0, 1, 1.5, 1.99, 2, 2.01, 2.99, 3, 9].map(at), [2, 2, 2, 2, 4, 4, 4, 1, 1]);
   assert.deepEqual(readTracks(data), data);
-  for (const value of [1.5, -1, 11, '2']) assert.throws(() => readTracks({ signL: [[0, value]] }), /error\.frames/, String(value));
+  for (const value of [1.5, -12, 12, '2']) assert.throws(() => readTracks({ signL: [[0, value]] }), /error\.frames/, String(value));
   assert.throws(() => readTracks({ wristL: [[0, 46]] }), /error\.frames/);
 });
 
@@ -87,7 +87,9 @@ test('Another program can pick a sign, and no other one flashes up on the way', 
   assert.deepEqual(listed(seen, 'signR'), [0, 1, 5, 3]);
   const read = (values) => readMessage({ type: 'params', values })?.values;
   assert.deepEqual(read({ signL: 2.4, wristL: 90, elbowL: -200 }), { signL: 2, wristL: 45, elbowL: -140 });
-  assert.deepEqual(read({ signL: 14 }), { signL: 10 });
+  assert.deepEqual(read({ signL: 14 }), { signL: 11 });
+  assert.deepEqual(read({ signL: -2 }), { signL: -2 });
+  assert.deepEqual(read({ signL: -0.3 }), { signL: 0 });
   assert.equal(read({ signL: 'fist' }), undefined);
 });
 
@@ -163,5 +165,5 @@ test('A sign belongs to a face that is made by hand, and a file cannot have half
   assert.deepEqual(poseWith(waving, { signL: 3 }), { ...neutral, signL: 3 });
   const read = (own) => readFaces([{ id: 'my-hand', name: 'Hand', values: own }])[0].values;
   assert.deepEqual(read(values), values);
-  for (const signR of [1.5, 11, -1, '2']) assert.throws(() => read({ signR }), /error\.faces/, String(signR));
+  for (const signR of [1.5, 12, -12, '2']) assert.throws(() => read({ signR }), /error\.faces/, String(signR));
 });
