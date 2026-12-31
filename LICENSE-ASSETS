@@ -13,7 +13,7 @@ This license governs all character artwork, illustrations, layered textures, rig
 You may view, download, and load these files **solely** for the purpose of:
 
 1. Building, running, and testing Mochi Live2D Studio locally (`npm run build`, `npm test`, local preview).
-2. Trying out the official Mochi Live2D Studio online demo.
+2. Trying out the official Mochi Live2D Studio online demo or the official Mac program.
 
 ## Prohibited Use
 
@@ -30,7 +30,7 @@ Without prior written permission from the copyright holder, you may **NOT**:
 
 本リポジトリに含まれるキャラクター「伏見アイコ(Aiko)」のイラスト・パーツ画像・リグ設定・プレビュー素材（`assets/mochi/`、`docs/media/` およびこれらを含むビルド生成物）の著作権はすべて権利者に帰属します（All Rights Reserved）。
 
-- **許可される範囲**：Mochi Live2D Studio 本体のビルド、動作確認、テスト、および公式デモの試用のみ。
+- **許可される範囲**：Mochi Live2D Studio 本体のビルド、動作確認、テスト、および公式デモと公式 Mac アプリの試用のみ。
 - **禁止事項**：権利者の書面による事前の許諾なく、別プロジェクトや配信・VTuber 活動での使用、再配布、商用利用、AI 学習用データとしての利用を行うことはできません。
 
 ---
@@ -39,5 +39,5 @@ Without prior written permission from the copyright holder, you may **NOT**:
 
 本專案內附角色「伏見アイコ(Aiko)」之立繪、分層圖檔、骨架設定與預覽媒體素材（包含 `assets/mochi/`、`docs/media/` 及含其圖像之建置產出物）均由著作權人保留所有權利（All Rights Reserved），不適用程式碼之 GPL-3.0 開源授權。
 
-- **允許範圍**：僅限於本機建置、執行、測試 Mochi Live2D Studio，或體驗官方線上展示時載入使用。
+- **允許範圍**：僅限於本機建置、執行、測試 Mochi Live2D Studio，或體驗官方線上展示與官方 Mac 程式時載入使用。
 - **禁止事項**：未經著作權人事先書面許可，不得將 伏見アイコ(Aiko) 角色或任一圖層用於其他專案、直播／VTuber 形象、再散佈、商業用途，或作為 AI／機器學習訓練資料。
