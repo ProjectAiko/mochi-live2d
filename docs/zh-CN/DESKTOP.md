@@ -1,12 +1,26 @@
-# 做成 Mac 程序
+# Mac 程序
 
 [日本語](../DESKTOP.md) · [English](../en/DESKTOP.md) · [Chinese (Traditional)](../zh-TW/DESKTOP.md) · **Chinese (Simplified)**
 
-可以把编辑器做成 Mac 程序，双击 `Mochi Live2D.app` 就能打开，不需要浏览器。用的是 Rust 写的 [Tauri](https://tauri.app)。
+编辑器也有 Mac 程序版，不需要浏览器就能打开。用的是 Rust 写的 [Tauri](https://tauri.app)。
 
 界面和功能直接用网页版的 `dist/index.html`，没有另外写一份，所以网页改了以后重新构建，程序就会跟着更新。
 
 > 内置的 Aiko 未经书面许可不得用于直播或转发，程序图标画的也是 Aiko。详见[素材许可](../../LICENSE-ASSETS)。
+
+## 下载
+
+到[最新版本的页面](https://github.com/ProjectAiko/mochi-live2d/releases/latest)，下载文件名结尾是 `mac-arm64.zip` 的文件。需要 Apple 芯片（M1 以后）的 Mac 和 macOS 14 以上。
+
+1. 双击 zip 解压，把 `Mochi Live2D.app` 移到“应用程序”文件夹。
+2. 打开程序。因为没有经过 Apple 公证，第一次 Mac 会弹出警告、不让它打开。请关掉警告，不要移到废纸篓。
+3. 打开“系统设置”→“隐私与安全性”，向下滚动，点击“仍要打开”。警告再次出现时点击“打开”。
+
+同一个版本只要做一次。不想这样做的话，可以用功能相同的[浏览器版](https://projectaiko.github.io/mochi-live2d/)。
+
+要更新时，用新下载的程序替换旧的就好，角色和设置都会留着。Mac 可能会再问一次摄像头和麦克风的权限。
+
+各个库的许可文本放在程序里的 `Contents/Resources/licenses/`（在程序上点右键，选“显示包内容”）。
 
 ## 和浏览器不同的地方
 
@@ -40,7 +54,9 @@ npm run build
 
 第一次要几分钟，之后约一分钟。做好的 `Mochi Live2D.app` 会放在 `desktop/`。编译只用 4 个核心，要改就设置 `CARGO_BUILD_JOBS`。
 
-目前还不适合直接发给别人：程序只有给自己电脑用的签名，没有经过 Apple 公证，也还没附上里面各个 Rust 库的许可文本。每次重新构建后，Mac 可能会再问一次摄像头和麦克风的权限。
+要连给别人下载的 zip 一起做，请运行 `npm run build -- zip`。
+
+程序没有经过 Apple 公证，在别人的 Mac 上[第一次打开会弹出警告](#下载)。每次重新构建后，Mac 可能会再问一次摄像头和麦克风的权限。
 
 ## 检查
 
@@ -76,4 +92,4 @@ node check.js page output     # 只检查其中几项
 | [words/](../../desktop/src-tauri/words/) | Mac 询问权限时显示的说明，四种语言 |
 | [icon.js](../../desktop/icon/icon.js) | 用 Aiko 画程序图标 |
 
-目前只有 Mac 版（macOS 14 以上）。代码有留 Windows 的写法，但没有在 Windows 上编译或测试过。
+目前只有 Apple 芯片的 Mac 版（macOS 14 以上）。代码有留 Windows 的写法，但没有在 Windows 上编译或测试过。

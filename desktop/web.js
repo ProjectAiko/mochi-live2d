@@ -1,7 +1,8 @@
-// Gathers what the program shows in `web/`: the page for browsers, as `npm run build` has made it.
+// Gathers what the program needs: in `web/` the page for browsers, as `npm run build` has made it, and in `licenses/` its licenses.
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { HERE } from './cargo.js';
+import { gatherLicenses } from './licenses.js';
 
 export const PAGE = resolve(HERE, '../dist/index.html');
 
@@ -11,4 +12,5 @@ export function gather() {
   rmSync(web, { recursive: true, force: true });
   mkdirSync(web);
   copyFileSync(PAGE, join(web, 'index.html'));
+  gatherLicenses(PAGE);
 }

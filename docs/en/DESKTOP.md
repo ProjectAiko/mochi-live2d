@@ -2,11 +2,25 @@
 
 [日本語](../DESKTOP.md) · **English** · [Chinese (Traditional)](../zh-TW/DESKTOP.md) · [Chinese (Simplified)](../zh-CN/DESKTOP.md)
 
-You can build the editor as a Mac program. Double-click `Mochi Live2D.app` and it opens, without a browser. It is made with [Tauri](https://tauri.app), which is written in Rust.
+The editor is also there as a Mac program, which opens without a browser. It is made with [Tauri](https://tauri.app), which is written in Rust.
 
 It shows the same `dist/index.html` as the browser. There is no second version of the editor, so building the program again is all it takes after a change.
 
 > The built-in Aiko cannot be used on streams or passed on without written permission. The icon shows her as well. See the [artwork license](../../LICENSE-ASSETS).
+
+## Download
+
+Get the file whose name ends in `mac-arm64.zip` from the [latest release](https://github.com/ProjectAiko/mochi-live2d/releases/latest). You need a Mac with Apple silicon (M1 or later) and macOS 14 or later.
+
+1. Double-click the zip file, and move `Mochi Live2D.app` to your Applications folder.
+2. Open the program. It is not notarized by Apple, so the Mac shows a warning the first time and does not open it. Close the warning, without moving the program to the Trash.
+3. Open **System Settings** → **Privacy & Security**, scroll down, and click **Open Anyway**. When the warning comes back, click **Open**.
+
+You only do this once for each version. If you would rather not, use the [version for browsers](https://projectaiko.github.io/mochi-live2d/), which has the same features.
+
+To update, replace the program with the new one. Your characters and settings stay. The Mac may ask for the camera and the microphone again.
+
+The licenses of the libraries are inside the program, in `Contents/Resources/licenses/` (right-click it and choose **Show Package Contents**).
 
 ## What differs from a browser
 
@@ -40,7 +54,9 @@ npm run build
 
 The first time takes a few minutes, later ones about one. `Mochi Live2D.app` ends up in `desktop/`. Compiling uses four cores. Set `CARGO_BUILD_JOBS` for another number.
 
-The program is not ready to be handed out. It is signed for your own computer only and not notarized by Apple, and it does not yet contain the licenses of the Rust libraries in it. The Mac may ask for the camera and the microphone again each time you build it.
+To make the zip file for others as well, run `npm run build -- zip`.
+
+The program is not notarized by Apple, so other Macs [show a warning the first time](#download). The Mac may ask for the camera and the microphone again each time you build it.
 
 ## Check it
 
@@ -76,4 +92,4 @@ The check opens real windows, of which only a corner shows at the lower right of
 | [words/](../../desktop/src-tauri/words/) | What the Mac shows when it asks for the camera and the microphone |
 | [icon.js](../../desktop/icon/icon.js) | Paints the icon |
 
-There is only a version for the Mac so far (macOS 14 or later). Parts of the code allow for Windows, but nobody has compiled or tried it there.
+There is only a version for Macs with Apple silicon so far (macOS 14 or later). Parts of the code allow for Windows, but nobody has compiled or tried it there.
