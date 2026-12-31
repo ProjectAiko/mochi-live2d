@@ -168,10 +168,13 @@ Each eye is tracked on its own, so the character winks when you do. If you do no
 2. Move back until both of your shoulders are in the picture.
 3. Sit comfortably with your arms down. The character takes this as its resting pose. If you change how you sit, select **Zero** again.
 4. To use your arms, tick **Arms** below it as well, and keep your hands in the picture.
+5. To use your wrists and hands too, tick **Hands**. The first time downloads about 8 MB.
 
-The character leans and shrugs with you. With **Arms** on, it also raises its arms and bends its elbows. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. The camera does not track wrists and fingers, but the character shows its palm or the back of its hand to suit the arm, and you can [pick a hand sign](#make-a-hand-sign).
+The character leans and shrugs with you. With **Arms** on, it also raises its arms and bends its elbows. It works like a mirror: raise your left hand, and the arm on the left of the screen goes up. Hold your hand out to the side of your shoulder or next to your head. While your elbow is down and your hand is in front of your chest or your face, the character keeps that arm down. The character shows its palm or the back of its hand to suit the arm.
 
-**Arms** is experimental. It is not steady yet: an arm may suddenly drop while your hand is up, or go up while your hand is down. In a dark room, or when you sit too close to the camera, the arms are harder to raise.
+With **Hands** on, a raised hand also bends its wrist and shows the same side as yours. The camera recognizes an open palm, a fist, a pointing finger, a peace sign and thumbs up, and the character makes the same sign. It does not move single fingers. If you [pick a hand sign](#make-a-hand-sign) yourself, it stays until you go back to **Auto**.
+
+**Arms** and **Hands** are experimental. The arms are not steady yet: an arm may suddenly drop while your hand is up, or go up while your hand is down. In a dark room, or when you sit too close to the camera, the arms are harder to raise.
 
 Blue lines in the camera window show the shoulders and arms that it follows. When a hand leaves the picture, the character lowers that arm. If the character trembles, raise **Smoothing**. Lower it for a faster reaction. If your computer slows down, turn **Body** off. Your face is still tracked.
 
@@ -241,7 +244,7 @@ A character you imported needs layers for its hands and for the signs. Their nam
 2. Select **＋ Add** to save it, then type a name.
 3. Press the button of an expression to show it. In the Idle, Mouse and Cam modes it goes on top of the movement, and pressing it again takes it off.
 
-With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running. Hand signs and wrist angles are saved, while your head angle, gaze, body and arms are left out.
+With the camera on there is a quicker way: make a face at the camera and select **＋ Add**. The camera keeps running. Hand signs and wrist angles that you chose are saved, while the signs that the camera sees, your head angle, gaze, body and arms are left out.
 
 To change an expression, choose it and select **Adjust**, move the sliders, then select **Update**.
 
@@ -315,7 +318,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | API keys for AI services | Only sent to that service. They are kept in localStorage, without encryption, only if you turn that on. They are not part of character files, settings JSON or backups, and do not go to OBS |
 | Artwork, settings, movement and the voices of Mio and Yamato while connected to OBS | Sent to the OBS address you enter, which is your own computer by default |
 
-When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body** also downloads a body model of about 9 MB from there. If you never turn the camera on, it contacts neither.
+When you turn on the camera, the editor downloads MediaPipe from `cdn.jsdelivr.net` and the face model from `storage.googleapis.com`. **Body** also downloads a body model of about 9 MB from there, and **Hands** a hand model of about 8 MB. If you never turn the camera on, it contacts neither.
 
 The first time you use the voice of Mio or Yamato, the editor downloads the speech models from Hugging Face (`huggingface.co`), about 10 MB in all, and keeps them in your browser. What the character says is not sent there.
 

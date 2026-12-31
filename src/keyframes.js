@@ -1,4 +1,4 @@
-import { SIGNS } from './hands.js';
+import { LAST_SIGN } from './hands.js';
 
 // What the body does above the waist. The camera only moves it when it also
 // watches the body.
@@ -11,15 +11,15 @@ const TORSO = [
   ['elbowL', -140, 130],
   ['wristR', -45, 45],
   ['wristL', -45, 45],
-  ['signR', 0, SIGNS.length],
-  ['signL', 0, SIGNS.length],
+  ['signR', 0, LAST_SIGN],
+  ['signL', 0, LAST_SIGN],
   ['shrugR', 0, 1],
   ['shrugL', 0, 1],
 ];
 export const upperBody = TORSO.map(([name]) => name);
 /** These pick one of several pictures, so there is nothing between two of their values. */
 export const picked = ['signR', 'signL'];
-/** The camera sees where an arm is, but what its hand does is chosen by hand. */
+/** What a hand does can be chosen by hand, also while the camera or the mouse moves the rest. */
 export const untracked = ['wristR', 'wristL', ...picked];
 /** The camera only moves these when it is asked for the arms as well. */
 export const limbs = ['armR', 'armL', 'elbowR', 'elbowL'];

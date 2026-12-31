@@ -190,7 +190,7 @@ test('The timeline names the signs, moves in whole steps and has no curves for t
     e.keyTrack.onchange();
   };
   choose('signR');
-  assert.deepEqual([+e.keyValue.min, +e.keyValue.max, +e.keyValue.step], [0, SIGNS.length, 1]);
+  assert.deepEqual([+e.keyValue.min, +e.keyValue.max, +e.keyValue.step], [0, SIGNS.length * 2, 1]);
   assert.equal(e.keyNumber.textContent, DICT.ja['sign.auto']);
   // Its number says nothing to somebody who listens to the slider either.
   assert.equal(e.keyValue.attributes['aria-valuetext'], DICT.ja['sign.auto']);

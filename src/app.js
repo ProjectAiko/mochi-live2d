@@ -1,5 +1,5 @@
 import { controls, sampleTracks, duration, hasKeys, picked, untracked } from './keyframes.js';
-import { isSign, poseOfSign, sideOfSign, SIGNS } from './hands.js';
+import { isSign, poseOfSign, readSign, sideOfSign } from './hands.js';
 import { createSignPicker } from './sign-picker.js';
 import { createTimelineEditor } from './timeline-editor.js';
 import { createRecorder, movedBy } from './recorder.js';
@@ -14,12 +14,13 @@ import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
 import { createBodyCamera } from './tracking-body-camera.js';
+import { createHandCamera } from './tracking-hand-camera.js';
 import { createCalibration } from './tracking-calibration.js';
 import { createMicrophone } from './microphone.js';
 import { CLOSED } from './mouth-shapes.js';
 import { measureFace } from './tracking-measure.js';
 import { createOfflineTracker } from './tracking-offline.js';
-import { drawBody, drawFace, drawOffline } from './tracking-overlay.js';
+import { drawBody, drawFace, drawHands, drawOffline } from './tracking-overlay.js';
 import { createPoseTracker } from './tracking-pose.js';
 import { forgetProfile, hasProfile, readProfile, saveProfile } from './tracking-profile.js';
 import { createSmoother, smoothed } from './tracking-smooth.js';
@@ -294,7 +295,10 @@ async function main() {
   const explain = (err) => Object.hasOwn(DICT.ja, err.message) ? tr(err.message) : err.message;
   const labelFor = (id) => partLabel(id, resolveLang());
   const picker = createPartPicker({ $, tr, lang: resolveLang, makeCanvas });
-  const nameOfSign = (sign) => (sign ? labelFor(SIGNS[sign - 1]) : tr('sign.auto'));
+  const nameOfSign = (sign) => {
+    const { name, isBack } = readSign(sign);
+    return name ? labelFor(name + (isBack ? 'Back' : '')) : tr('sign.auto');
+  };
 
   function download(blob, name) {
     if (!blob) {
@@ -396,7 +400,7 @@ async function main() {
     seesArms: () => camOpts.arms && bodyCam.pose?.armR !== undefined,
     turnOn: (source) => (source === 'camera' ? startCamera() : changeMode(source)),
     isReady: (source) =>
-      mode === source && (source !== 'camera' || (isCalibrated() && bodyCam.state !== 'loading')),
+      mode === source && (source !== 'camera' || (isCalibrated() && ![bodyCam, handCam].some(({ state }) => state === 'loading'))),
     onChange: updateModeStatus,
     report,
   });
@@ -409,13 +413,17 @@ async function main() {
   }
   // Whether the hands are as somebody has chosen them, and not as the timeline or the idle motion holds them.
   const hasChosenHands = () => !timelinePose && mode !== 'idle';
+  // What has been chosen while the camera is on. The camera moves the rest of the hands.
+  let ownHands = {};
+  const chosenHands = () =>
+    mode === 'camera' ? ownHands : valuesOf(untracked, hasChosenHands() ? pose : neutral);
   // The hands from before a take. They do not change until its end.
   let takeHands = {};
   // A source that is on already stays on after the take, with the face it had.
   function prepareTake(source) {
     const isOn = mode === source,
       before = { ...pose };
-    takeHands = valuesOf(untracked, hasChosenHands() ? before : neutral);
+    takeHands = chosenHands();
     // What plays along comes and goes with the take.
     const rewind = () => {
       (isOn ? showTimeline : seekCustom)(0);
@@ -457,6 +465,7 @@ async function main() {
   // Everything else about a hand can go on following the camera or the mouse.
   function moveHand(key, value) {
     if (!TRACKING.includes(mode)) changeMode('manual');
+    if (mode === 'camera') ownHands = { ...ownHands, [key]: value };
     pose[key] = value;
     // An overlay would hide what is chosen by hand.
     if (performer.goal(pose)[key] !== value) live?.perform({ type: 'stop' });
@@ -622,6 +631,7 @@ async function main() {
 
   function changeMode(value, { isFresh = value === 'manual' && mode === 'idle' } = {}) {
     recorder.leave(value);
+    const wasCamera = mode === 'camera';
     setAuditioning(false);
     if (aligning) setAlignment(false);
     if (isFresh) startByHand();
@@ -632,13 +642,14 @@ async function main() {
     if (isFresh || isUncovered || speech.isActing || (TRACKING.includes(value) && value !== mode)) cut();
     if (isUncovered) live?.perform({ type: 'stop' });
     if (value !== 'camera' && (camOpening || camStream)) stopCamera();
+    // A hand that the camera has moved was not chosen by anybody.
+    if (value === 'camera') ownHands = chosenHands();
+    if (value === 'camera' || wasCamera) pose = { ...pose, ...ownHands };
     if (value === 'play') timelinePose = true;
     if (value !== 'play' && value !== 'paused') {
       // The mouse only moves the head, so half a blink or a raised arm would stay for good. A sign may have been chosen.
       if (value === 'mouse' && ['idle', 'play', 'camera'].includes(mode))
         pose = { ...neutral, ...valuesOf([...movedBy(value), ...(mode === 'camera' ? untracked : [])]) };
-      // The camera does not move the hands either.
-      if (value === 'camera' && !hasChosenHands()) for (const key of untracked) pose[key] = 0;
       if (timelinePose) {
         dyn.reset();
         motion = still;
@@ -653,7 +664,7 @@ async function main() {
     syncModeBar();
     syncIdle();
     showFace();
-    if (isFresh) syncPose();
+    if (isFresh || wasCamera) syncPose();
     invalidate();
   }
 
@@ -677,6 +688,7 @@ async function main() {
     manualWind = 0;
     t = 0;
     pose = { ...neutral };
+    ownHands = {};
     dyn.reset();
     motion = dyn.positions();
     changeMode('paused');
@@ -897,8 +909,9 @@ async function main() {
   const calibration = createCalibration(readProfile(storage));
   const offline = createOfflineTracker(makeCanvas);
   const bodyCam = createBodyCamera(makeCanvas);
+  const handCam = createHandCamera();
   let trackPose = createPoseTracker();
-  const calmPose = Object.fromEntries([...smoothed, 'happyEye'].map((key) => [key, 0]));
+  const calmPose = Object.fromEntries([...smoothed, 'happyEye', ...picked].map((key) => [key, 0]));
   let camTarget = { ...calmPose };
   // Seconds that the line in the picture stays.
   let camHintLeft = 0;
@@ -914,6 +927,7 @@ async function main() {
     idle: true,
     body: false,
     arms: false,
+    hands: false,
     smooth: 1,
     headGain: 1,
     bodyGain: 1,
@@ -938,7 +952,8 @@ async function main() {
     if (!camOpts.idle || now - camLastFaceSeen < 1500) return;
     camIdleActive = true;
     const p = idlePose(now * 0.001, state.idle, state.keyframes);
-    camTarget = Object.fromEntries(Object.keys(calmPose).map((key) => [key, p[key] ?? 0]));
+    // Nobody has chosen the hands of the idle motion.
+    camTarget = Object.fromEntries(Object.keys(calmPose).map((key) => [key, untracked.includes(key) ? 0 : p[key] ?? 0]));
   }
 
   // While the model loads, the offline tracker only stands in for it.
@@ -978,6 +993,7 @@ async function main() {
     calibration.restart();
     offline.restart();
     bodyCam.restart();
+    handCam.restart();
     trackPose = createPoseTracker();
     camIdleActive = false;
     camLastFaceSeen = performance.now();
@@ -1094,6 +1110,7 @@ async function main() {
       changeMode('camera');
       loadMediaPipe();
       if (camOpts.body) bodyCam.start();
+      if (followsHands()) handCam.start();
       if (camOpts.mic) startMic();
     } catch (err) {
       if (camOpening !== request) return;
@@ -1160,6 +1177,7 @@ async function main() {
     const seconds = Math.min(LONGEST_GAP, (now - camLastSample) / 1000);
     camLastSample = now;
     const news = camOpts.body && bodyCam.watch(video, now, { ...camOpts, painted: paintedArms() });
+    if (followsHands()) handCam.watch(video, now, bodyCam.points);
     if (news && !calibration.isAsking) showCamHint('cam.body.' + news);
     const mark = mpState === 'ready' ? followModel(video, now, seconds) : followOffline(video);
     if (mark) {
@@ -1175,6 +1193,7 @@ async function main() {
     if (!ctx) return;
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     if (bodyCam.points) drawBody(ctx, bodyCam.points, shapeOf(video), camOpts.arms);
+    if (followsHands()) drawHands(ctx, handCam.points, shapeOf(video));
     mark?.(ctx);
   }
 
@@ -1184,6 +1203,19 @@ async function main() {
       text = lines.join('\n');
     if ($('camBodyNote').textContent !== text) $('camBodyNote').textContent = text;
     $('camLegendBody').hidden = state === 'off';
+    showHands();
+  }
+  function showHands() {
+    const text = tr('cam.hands.' + handCam.state, { reason: handCam.reason });
+    if ($('camHandsNote').textContent !== text) $('camHandsNote').textContent = text;
+  }
+  // The hands need the arms, and those need the body.
+  const followsHands = () => camOpts.body && camOpts.arms && camOpts.hands;
+  function changeHands() {
+    $('camOptHands').disabled = !camOpts.body || !camOpts.arms;
+    if (!followsHands()) handCam.stop();
+    else if (camStream) handCam.start();
+    showHands();
   }
   // Follows the body as well, or only the face again.
   async function changeBody(isWanted) {
@@ -1192,6 +1224,7 @@ async function main() {
     saveCamOpts();
     if (!isWanted) bodyCam.stop();
     else if (camStream) bodyCam.start();
+    changeHands();
     showBody();
     const [track] = camStream?.getVideoTracks() ?? [];
     try {
@@ -1232,7 +1265,15 @@ async function main() {
   $('camOptArms').onchange = () => {
     camOpts.arms = $('camOptArms').checked;
     saveCamOpts();
+    changeHands();
   };
+  $('camOptHands').checked = !!camOpts.hands;
+  $('camOptHands').onchange = () => {
+    camOpts.hands = $('camOptHands').checked;
+    saveCamOpts();
+    changeHands();
+  };
+  changeHands();
   showBody();
   // Whoever has just ticked the box above looks at it, and not into the camera.
   $('camVideo').onresize = () => {
@@ -1240,6 +1281,7 @@ async function main() {
     calibration.resize();
     offline.restart();
     bodyCam.restart();
+    handCam.restart();
   };
   if ($('camClose')) $('camClose').onclick = () => changeMode('manual');
   function syncCamPrivacy() {
@@ -1447,10 +1489,10 @@ async function main() {
   // With nobody in front of the camera the character moves by itself, and that
   // is nobody's face.
   const trackedFace = () =>
-    isCalibrated() && !camIdleActive ? faceOf(performer.goal(pose), { isTracked: true }) : {};
+    isCalibrated() && !camIdleActive ? faceOf(performer.goal({ ...pose, ...chosenHands() }), { isTracked: true }) : {};
   // What lies over the sliders is part of the face, so it moves onto them.
   function faceByHand() {
-    const shown = performer.goal(pose);
+    const shown = performer.goal(mode === 'camera' ? { ...pose, ...ownHands } : pose);
     changeMode('manual');
     pose = { ...shown, wind: pose.wind };
     syncPose();
@@ -3275,13 +3317,18 @@ async function main() {
     } else if (mode === 'camera') {
       updateCameraTracking(now);
       const tSec = now * 0.001,
-        target = { ...camTarget, ...bodyCam.pose };
+        target = { ...camTarget, ...bodyCam.pose, ...(followsHands() && handCam.follow(bodyCam.pose, paintedArms())) };
       // Arms that nobody watches hang down, unless they play along with a take.
       const own = recorder.isBusy ? recorder.moved : smoothed;
       for (const key of smoothed) {
         // `cut` is enough to get from there to what the camera sees.
         if (!own.includes(key)) smoother.reset([key]);
         else pose[key] = smoother.follow(key, target[key], tSec, camOpts.smooth);
+      }
+      const held = recorder.isBusy ? takeHands : ownHands;
+      for (const key of untracked) {
+        if (recorder.isBusy && !own.includes(key)) continue;
+        pose[key] = held[key] || (picked.includes(key) ? target : pose)[key];
       }
       pose.happyEye = camTarget.happyEye;
       pose.breath = camIdleActive

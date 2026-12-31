@@ -6,6 +6,7 @@ import { sampleTracks } from '../src/keyframes.js';
 import { neutral } from '../src/motion.js';
 import { render } from './arm-stage.js';
 import { bodySeen } from './fake-body.js';
+import { handSeen } from './fake-hand.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { createPoseLibrary, createWorkers } from './fake-watcher.js';
 import { createWindow, openEditor, sliderValues } from './open-editor.js';
@@ -38,9 +39,10 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
   // A stage without a size takes no time to draw.
   Object.defineProperty(e.screen, 'clientHeight', { value: 0 });
   let now = 0;
-  async function look(body = {}, { face = {}, seconds = 2, late = 0 } = {}) {
+  async function look(body = {}, { face = {}, seconds = 2, late = 0, hand = null } = {}) {
     seen.face = face;
     seen.body = body && bodySeen({ ...AT_A_DESK, ...body });
+    seen.hands = hand && seen.body ? [handSeen({ at: seen.body[15], aspect: AT_A_DESK.aspect, ...hand })] : [];
     for (let i = 0; i < seconds * 10; i++) {
       tick((now += 100));
       if (i % (late + 1) === late) await browser.settle();
@@ -52,8 +54,8 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
     await settle();
     await browser.settle();
   }
-  async function choose({ body, arms }) {
-    for (const [box, isOn] of [[e.camOptBody, body], [e.camOptArms, arms]]) {
+  async function choose({ body, arms, hands }) {
+    for (const [box, isOn] of [[e.camOptBody, body], [e.camOptArms, arms], [e.camOptHands, hands]]) {
       if (isOn === undefined) continue;
       assert.ok(!box.disabled);
       box.checked = isOn;
@@ -66,7 +68,7 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
     return JSON.parse(downloads.pop().join('')).keyframes ?? {};
   }
   const says = (key) => assert.equal(e.camBodyNote.textContent, DICT.ja[key]);
-  return { e, seen, saved, cameras, look, openCamera, choose, keyframes, says, ...browser };
+  return { e, seen, saved, downloads, cameras, look, openCamera, choose, keyframes, says, ...browser };
 }
 const sizeOf = ({ width, height }) => [width.ideal, height.ideal];
 
@@ -504,4 +506,106 @@ test('How calm the character moves is a matter of degree, and an older choice st
   // It was a checkbox before.
   assert.equal((await turned({ smooth: false })).shown, 0);
   assert.equal((await turned({ smooth: true })).shown, 1);
+});
+
+const WITH_HANDS = { ...WITH_ARMS, hands: true };
+const RIGHT_SIGNS = (e) => e.signs.children[0].children[1].children;
+const signOn = (e) => RIGHT_SIGNS(e).findIndex((button) => button.attributes['aria-pressed'] === 'true');
+// What the right hand does after somebody has held a hand like this for a while.
+const signAfter = async ({ e, look }, body, hand) => {
+  await look(body, { hand });
+  return signOn(e);
+};
+const [AUTO, FIST, POINT, PEACE] = [0, 2, 3, 4];
+
+test('A raised hand makes the sign of a person once somebody asks for it', async () => {
+  const editor = await openEditorWithBody({ options: { body: true } }),
+    { e, workers, look, openCamera, choose, saved } = editor;
+  await openCamera();
+  assert.equal(e.camOptHands.disabled, true, 'the hands need the arms');
+  await choose({ arms: true });
+  assert.equal(workers.length, 1);
+  assert.equal(e.camHandsNote.textContent, DICT.ja['cam.hands.off']);
+  await choose({ hands: true });
+  assert.equal(workers.length, 2);
+  assert.equal(JSON.parse(saved[OPTIONS]).hands, true);
+  await look();
+  assert.equal(e.camHandsNote.textContent, DICT.ja['cam.hands.ready']);
+  const { wristR } = await look(HAND_UP, { hand: { sign: 'peace', direction: 165 } });
+  assert.equal(signOn(e), PEACE);
+  assert.ok(wristR < -5, `the wrist is at ${wristR}`);
+  assert.equal(await signAfter(editor, HAND_UP, { sign: 'fist', isBack: true }), FIST, 'both sides of a sign have one button');
+  // The arm hangs down again.
+  assert.equal(await signAfter(editor, {}, { sign: 'fist' }), AUTO);
+  await look(HAND_UP, { hand: { sign: 'fist' } });
+  await choose({ arms: false });
+  assert.equal(workers[1].isStopped, true);
+  assert.equal(await signAfter(editor, HAND_UP, { sign: 'fist' }), AUTO);
+});
+
+test('A sign that is chosen by hand stays, until somebody leaves it to the camera again', async () => {
+  const editor = await openEditorWithBody({ options: WITH_HANDS }),
+    { e, look, openCamera } = editor;
+  await openCamera();
+  await look();
+  await look(HAND_UP, { hand: { sign: 'peace' } });
+  RIGHT_SIGNS(e)[POINT].onclick();
+  assert.equal(await signAfter(editor, HAND_UP, { sign: 'peace' }), POINT);
+  RIGHT_SIGNS(e)[AUTO].onclick();
+  assert.equal(await signAfter(editor, HAND_UP, { sign: 'peace' }), PEACE);
+  // What the camera has seen was nobody's choice, so it does not stay after the camera.
+  e.camClose.onclick();
+  assert.equal(signOn(e), AUTO);
+  await openCamera();
+  await look();
+  assert.equal(await signAfter(editor, HAND_UP, { sign: 'fist' }), FIST);
+  RIGHT_SIGNS(e)[POINT].onclick();
+  e.camClose.onclick();
+  assert.equal(signOn(e), POINT);
+  await openCamera();
+  await look();
+  e.rest.onclick();
+  assert.equal(signOn(e), AUTO, 'everything starts anew');
+});
+
+test('A take has the signs of the camera, and the wrists', async () => {
+  const { e, look, openCamera, keyframes } = await openEditorWithBody({ options: WITH_HANDS });
+  await openCamera();
+  await look(HAND_UP, { hand: { sign: 'fist' } });
+  e.recordStart.onclick();
+  await look(HAND_UP, { seconds: 4, hand: { sign: 'fist', direction: 160 } });
+  await look(HAND_UP, { seconds: 1, hand: { sign: 'peace', direction: 160 } });
+  e.recordStart.onclick();
+  const { signR, wristR } = keyframes();
+  // The timeline repeats, so a take ends as it began.
+  assert.deepEqual(signR.map(([, sign]) => sign), [FIST, PEACE, FIST]);
+  assert.ok(sampleTracks({ wristR }, 0.5, neutral).wristR < -5);
+});
+
+test('The face of somebody at the camera is saved without the sign that the camera sees', async () => {
+  const { e, look, openCamera, downloads } = await openEditorWithBody({ options: WITH_HANDS });
+  await openCamera();
+  await look();
+  await look(HAND_UP, { hand: { sign: 'peace' }, face: { mouth: { gap: 0.18 } } });
+  assert.equal(signOn(e), PEACE);
+  RIGHT_SIGNS(e)[AUTO].onclick();
+  const facesNow = () => {
+    e.faceAdd.onclick();
+    e.save.onclick();
+    return JSON.parse(downloads.pop().join('')).expressions.at(-1).values;
+  };
+  assert.deepEqual(['signR', 'wristR'].filter((key) => key in facesNow()), []);
+  RIGHT_SIGNS(e)[POINT].onclick();
+  assert.equal(facesNow().signR, POINT);
+});
+
+test('Arms go on without the model of the hands', async () => {
+  const { e, look, openCamera, says } = await openEditorWithBody({ options: WITH_HANDS, model: { handsOffline: true } });
+  await openCamera();
+  await look();
+  says('cam.body.ready');
+  assert.equal(e.camHandsNote.textContent, DICT.ja['cam.hands.failed'].replace('{reason}', 'no hands'));
+  const { armR } = await look(HAND_UP, { hand: { sign: 'fist' } });
+  assert.ok(armR > 40);
+  assert.equal(signOn(e), AUTO);
 });

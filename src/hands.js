@@ -3,6 +3,10 @@
 // The signs that a hand can make, in the order of the numbers that a pose picks them with. 0 leaves the choice to the arm. Each
 // one is painted as the palm of the right hand and as the back of it, and the left hand shows them mirrored.
 export const SIGNS = ['palm', 'fist', 'point', 'peace', 'thumb'];
+/** The numbers after those of the signs are the same signs again, always seen from the back of the hand. */
+export const LAST_SIGN = SIGNS.length * 2;
+/** Which sign a number stands for: its name, or undefined for 0, and whether it has to be the back. */
+export const readSign = (sign) => ({ name: SIGNS[(sign - 1) % SIGNS.length], isBack: sign > SIGNS.length });
 const SIDES = ['R', 'L'];
 // What an arm has besides its sleeve, from the back to the front.
 export const LIMBS = ['cuff', 'fore', 'hand'];

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
-import { drawBody, drawFace, drawOffline } from '../src/tracking-overlay.js';
+import { drawBody, drawFace, drawHands, drawOffline } from '../src/tracking-overlay.js';
 import { bodySeen } from './fake-body.js';
 import { seenOf } from './fake-camera.js';
+import { handSeen } from './fake-hand.js';
 
 const REST = {
   gaze: 0, gazeY: 0, blink: 0, wink: 0, winkL: 0, eyeWide: 0, open: 0, round: 0,
@@ -139,4 +140,17 @@ test('The arms of the body are marked where they are in the mirror, as far as th
   const without = show({ arms: { Left: { upper: 90 } } }, false);
   assert.equal(without(40, 110), 0, 'an arm that nobody asked for');
   assert.ok(without(130, 190) > 50, 'the shoulders without it');
+});
+
+test('A hand is marked finger by finger where it is in the mirror', () => {
+  const canvas = createCanvas(320, 240),
+    ctx = canvas.getContext('2d');
+  drawHands(ctx, [handSeen({ at: { x: 0.8, y: 0.8 } }).points], 0.75);
+  const lines = (x, y, width, height) => {
+    const { data } = ctx.getImageData(x, y, width, height);
+    return Array.from({ length: width * height }, (_, i) => data[i * 4 + 3]).filter((alpha) => alpha > 100).length;
+  };
+  assert.ok(lines(20, 90, 90, 110) > 100);
+  assert.equal(lines(160, 0, 160, 240), 0);
+  drawHands(ctx, [], 0.75);
 });

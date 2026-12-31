@@ -2,6 +2,32 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [Unreleased]
+
+### 日本語
+- カメラの設定に「手」を追加しました（実験的機能）。「腕」といっしょにオンにすると、上げた手の手首の曲げ、手のひらと手の甲、手のサイン（手のひら、握りこぶし、指さし、ピース、サムズアップ）がキャラクターにも伝わります。初回は約 8 MB を読み込みます。
+- 「手のサイン」で自分で選んだサインは、カメラより優先されます。「自動」に戻すと、またカメラに合わせて変わります。
+- カメラでモーションを記録すると、手首と手のサインもいっしょに記録されます。
+- `signR` と `signL` の 6～10 で、同じ手のサインを手の甲側から見せられます。手の甲側のサインが入ったモーション、設定、バックアップのファイルは、v0.10 以前では読み込めません。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
+
+### English
+- The camera window has a new option, Hands (experimental). Turn it on together with Arms, and a raised hand bends its wrist, shows its palm or its back, and makes signs like yours: an open palm, a fist, a pointing finger, a peace sign or thumbs up. The first time loads about 8 MB.
+- A sign that you choose under Hand Signs comes before what the camera sees. Go back to Auto to let the camera decide again.
+- Recording a motion with the camera now also records the wrists and the hand signs that it sees.
+- `signR` and `signL` accept 6 to 10, which are the same signs seen from the back of the hand. Motions, settings and backups that use them cannot be opened in v0.10 or earlier. After you update, press Reload in the Live tab so that OBS uses the new version too.
+
+### 繁體中文
+- 鏡頭設定新增「手」（實驗功能）。和「手臂」一起勾選後，舉起手時，手腕、手心手背和手勢都會跟著你。認得的手勢有手掌、握拳、食指、比 YA 和比讚。第一次要載入約 8 MB。
+- 你在「手勢」自己選的手勢優先，按「自動」才會再跟著鏡頭。
+- 用鏡頭錄製動作時，手腕和手勢也會一起錄進去。
+- `signR` 和 `signL` 可以填 6 到 10，會用手背那一面比出同樣的手勢。用到這些手勢的動作、設定和備份檔，v0.10 以前的版本讀不到。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
+
+### 简体中文
+- 镜头设置新增“手”（实验功能）。和“手臂”一起勾选后，举起手时，手腕、手心手背和手势都会跟着你。认得的手势有手掌、握拳、食指、比耶和点赞。第一次要加载约 8 MB。
+- 你在“手势”自己选的手势优先，点击“自动”才会再跟着镜头。
+- 用镜头录制动作时，手腕和手势也会一起录进去。
+- `signR` 和 `signL` 可以填 6 到 10，会用手背那一面比出同样的手势。用到这些手势的动作、设置和备份文件，v0.10 以前的版本读不到。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
+
 ## [0.10.1] - 2026-12-28
 
 ### 日本語

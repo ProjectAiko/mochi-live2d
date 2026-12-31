@@ -1,4 +1,4 @@
-import { SIGNS } from './hands.js';
+import { readSign, SIGNS } from './hands.js';
 
 // A picture tells everybody what a sign looks like. Its name is there for whoever cannot see it.
 const PICTURES = { palm: '✋', fist: '✊', point: '☝️', peace: '✌️', thumb: '👍' };
@@ -33,7 +33,9 @@ export function createSignPicker(container, { nameOf, pick }) {
     });
   }
   function show(chosen) {
-    buttons.forEach((button, sign) => button.setAttribute('aria-pressed', String(sign === chosen)));
+    // Both sides of a hand share a button.
+    const on = SIGNS.indexOf(readSign(chosen).name) + 1;
+    buttons.forEach((button, sign) => button.setAttribute('aria-pressed', String(sign === on)));
     if (chosen === shown) return;
     shown = chosen;
     enable();

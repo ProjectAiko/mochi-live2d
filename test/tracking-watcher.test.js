@@ -1,17 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWatcher } from '../src/tracking-watcher.js';
+import { handSeen } from './fake-hand.js';
 import { createPoseLibrary, createWorkers } from './fake-watcher.js';
 
 const video = { name: 'video' };
 
-function openWatcher(seen = {}) {
+function openWatcher(seen = {}, task) {
   const browser = createWorkers(createPoseLibrary(seen)),
     results = [],
     states = [];
   const watcher = createWatcher(
     { onSeen: (points, now) => results.push([points, now]), onChange: () => states.push(watcher.state) },
     browser.globals,
+    task,
   );
   return { ...browser, watcher, results, states, seen };
 }
@@ -163,4 +165,21 @@ test('A browser without workers says so instead of failing', () => {
     watcher.stop();
   }
   assert.deepEqual(states, ['failed', 'off', 'failed', 'off']);
+});
+
+test('The hands have a model of their own, and come with what it calls their signs', async () => {
+  const hand = handSeen({ sign: 'fist', name: 'Closed_Fist', score: 0.8 }),
+    { watcher, results, seen, settle } = openWatcher({ hands: [hand] }, 'hands');
+  watcher.start();
+  await settle();
+  assert.match(seen.handOptions.baseOptions.modelAssetPath, /^https:\/\/storage\.googleapis\.com\/.*gesture_recognizer\.task$/);
+  assert.deepEqual([seen.handOptions.numHands, seen.options], [2, undefined]);
+  watcher.watch(video, 10);
+  await settle();
+  // They come from another place, so they only look the same.
+  assert.deepEqual(JSON.parse(JSON.stringify(results)), JSON.parse(JSON.stringify([[[hand], 10]])));
+  seen.hands = [];
+  watcher.watch(video, 20);
+  await settle();
+  assert.equal(results[1][0].length, 0);
 });

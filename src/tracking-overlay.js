@@ -20,6 +20,8 @@ const EYES = {
 const SHOULDERS = [11, 12];
 const ARMS = [[11, 13, 15], [12, 14, 16]];
 const LEAST = 0.5;
+// The thumb and the fingers of a hand, and the palm between them.
+const FINGERS = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [0, 5, 9, 13, 17, 0]];
 // A face that is narrower than this on the canvas would hide behind the names of
 // its eyes. The meters have them as well.
 const ROOMY = 70;
@@ -217,4 +219,17 @@ export function drawBody(ctx, points, aspect, hasArms = true) {
     drawLine(ctx, seen, BODY, 2.4, false);
     for (const [x, y] of seen) drawDot(ctx, x, y, 3, BODY);
   }
+}
+
+/**
+ * The hands, finger by finger.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number }[][]} hands the landmarks of each one
+ * @param {number} aspect the height of the picture by its width
+ */
+export function drawHands(ctx, hands, aspect) {
+  const place = mirrorOn(ctx.canvas, aspect);
+  for (const points of hands)
+    for (const joints of FINGERS) drawLine(ctx, joints.map((id) => place(points[id])), BODY, 1.4, false);
 }

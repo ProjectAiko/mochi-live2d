@@ -1,5 +1,5 @@
 import { towards } from './arm-line.js';
-import { SIGNS } from './hands.js';
+import { readSign, SIGNS } from './hands.js';
 import { ramp } from './motion.js';
 
 // Which picture of a hand can be seen. An arm turns its hand over by itself: a forearm that points further away from the body
@@ -29,19 +29,20 @@ function turnOver(value, between) {
 }
 
 /**
- * @param {number} sign that the hand should make, as its number in SIGNS. 0 leaves the choice to the arm.
+ * @param {number} sign that the hand should make, as its number, see `readSign`. 0 leaves the choice to the arm.
  * @param {number} turned by how many degrees the forearm points further outwards than it is painted
  * @param {number} up its direction in degrees: 0 is down, 90 outwards and 180 up
  * @param {(id: string) => boolean} canShow whether there is a picture
  * @returns the picture as `id`, or null for the hand of the arm, and how `wide` it looks from 0 to 1
  */
 export function handShown(sign, turned, up, canShow) {
-  const name = SIGNS[sign - 1] ?? SIGNS[0],
+  const { name = SIGNS[0], isBack } = readSign(sign),
     first = (...ids) => ids.find(canShow) ?? null,
     // One side of a sign is better than another hand.
     palm = sign ? first(name, name + 'Back') : first(name),
     back = sign ? first(name + 'Back', name) : first(name + 'Back'),
     rest = sign ? back : null;
+  if (isBack) return { id: back, wide: 1 };
   const [inwards, outwards, overHead] = [turnOver(turned, INWARDS), turnOver(turned, OUTWARDS), turnOver(up, OVER_HEAD)],
     before = inwards.isOver ? rest : back,
     below = outwards.isOver ? palm : before;

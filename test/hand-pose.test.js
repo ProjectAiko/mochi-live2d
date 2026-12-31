@@ -41,6 +41,15 @@ test('A sign turns over with its arm, and shows its back as long as the arm hang
   }
 });
 
+test('A sign from the back shows its back wherever the arm points', () => {
+  for (const [i, name] of SIGNS.entries())
+    for (const turned of from(-90, 230, 10))
+      assert.deepEqual(shown(SIGNS.length + i + 1, turned), { id: name + 'Back', wide: 1 }, `${name} ${turned}`);
+  const only = (...ids) => (id) => ids.includes(id);
+  assert.deepEqual(shown(SIGNS.length + 2, 100, only('fist')), { id: 'fist', wide: 1 }, 'one side is better than another hand');
+  assert.deepEqual(shown(SIGNS.length + 2, 100, only('palm')), { id: null, wide: 1 });
+});
+
 test('A hand is narrowest when it changes its picture, and never jumps to another width', () => {
   for (const sign of [0, 2]) {
     let last = shown(sign, -90);

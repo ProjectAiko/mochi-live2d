@@ -1,27 +1,51 @@
 // The version is fixed. Later ones send statistics about their use to Google,
 // and this one only runs in a classic worker.
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const MODELS = 'https://storage.googleapis.com/mediapipe-models/';
+/** What there is to look for: the model, and how many of it. */
+const TASKS = {
+  body: { model: 'pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', most: { numPoses: 1 } },
+  hands: { model: 'gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task', most: { numHands: 2 } },
+};
 
 // What the worker does. Its text goes there, so it can only use what is in here.
 function work() {
-  let landmarker = null;
+  let find = null;
 
-  async function load({ library, model }) {
-    const { FilesetResolver, PoseLandmarker } = await import(library + '/vision_bundle.mjs'),
-      files = await FilesetResolver.forVisionTasks(library + '/wasm');
-    landmarker = await PoseLandmarker.createFromOptions(files, {
+  const finders = {
+    async body({ PoseLandmarker }, files, options) {
+      const model = await PoseLandmarker.createFromOptions(files, options);
+      return (picture, now) => model.detectForVideo(picture, now).landmarks[0] ?? null;
+    },
+    async hands({ GestureRecognizer }, files, options) {
+      const model = await GestureRecognizer.createFromOptions(files, options);
+      return (picture, now) => {
+        const { landmarks, worldLandmarks, gestures, handednesses } = model.recognizeForVideo(picture, now);
+        return landmarks.map((points, i) => ({
+          points,
+          world: worldLandmarks[i],
+          name: gestures[i]?.[0]?.categoryName,
+          score: gestures[i]?.[0]?.score,
+          side: handednesses[i]?.[0]?.categoryName,
+        }));
+      };
+    },
+  };
+
+  async function load({ library, task, model, most }) {
+    const parts = await import(library + '/vision_bundle.mjs'),
+      files = await parts.FilesetResolver.forVisionTasks(library + '/wasm');
+    find = await finders[task](parts, files, {
       baseOptions: { modelAssetPath: model, delegate: 'GPU' },
       runningMode: 'VIDEO',
-      numPoses: 1,
+      ...most,
     });
     return { isReady: true };
   }
 
   function look({ picture, now }) {
     try {
-      return { points: landmarker.detectForVideo(picture, now).landmarks[0] ?? null, now };
+      return { seen: find(picture, now), now };
     } finally {
       picture.close();
     }
@@ -37,17 +61,18 @@ function work() {
 }
 
 /**
- * Looks for a body in pictures without holding up the page. It takes one picture
+ * Looks for a body or for hands in pictures without holding up the page. It takes one picture
  * at a time, so a slow computer gets fewer of them and not late ones.
  *
  * @param {{
- *   onSeen: (points: {x: number, y: number, z: number, visibility: number}[] | null, now: number) => void,
+ *   onSeen: (seen: object[] | null, now: number) => void,
  *   onChange: () => void,
- * }} events `onSeen` gets the 33 points of a body, or null for a picture without
- *   one, and `onChange` tells that `state` is another one
+ * }} events `onSeen` gets the 33 points of a body, or null for a picture without one. For hands it
+ *   gets a list of them, see `Hand` in tracking-hand.js. `onChange` tells that `state` is another one
  * @param {typeof globalThis} browser
+ * @param {'body' | 'hands'} task
  */
-export function createWatcher({ onSeen, onChange }, browser = globalThis) {
+export function createWatcher({ onSeen, onChange }, browser = globalThis, task = 'body') {
   let worker = null,
     script = null,
     state = 'off',
@@ -64,14 +89,14 @@ export function createWatcher({ onSeen, onChange }, browser = globalThis) {
   }
   const fail = (why) => end('failed', why || 'worker');
 
-  function receive({ error, isReady, points, now }) {
+  function receive({ error, isReady, seen, now }) {
     if (error) return fail(error);
     if (isReady) {
       state = 'ready';
       return onChange();
     }
     isBusy = false;
-    onSeen(points, now);
+    onSeen(seen, now);
   }
 
   function open() {
@@ -82,7 +107,8 @@ export function createWatcher({ onSeen, onChange }, browser = globalThis) {
     // What a worker has sent before it was ended may still arrive.
     opened.onmessage = ({ data }) => opened === worker && receive(data);
     opened.onerror = ({ message }) => opened === worker && fail(message);
-    opened.postMessage({ library: LIBRARY, model: MODEL });
+    const { model, most } = TASKS[task];
+    opened.postMessage({ library: LIBRARY, task, model: MODELS + model, most });
     return opened;
   }
 
@@ -94,6 +120,10 @@ export function createWatcher({ onSeen, onChange }, browser = globalThis) {
     /** Why it has failed. */
     get reason() {
       return reason;
+    },
+    /** Whether it still looks at a picture, so that it would not take another one. */
+    get isBusy() {
+      return isBusy;
     },
     start() {
       if (worker) return;

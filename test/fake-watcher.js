@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm';
 
-// Enough of a browser to run the worker that looks for a body. Messages wait
+// Enough of a browser to run the worker that looks for a body or for hands. Messages wait
 // until a test delivers them, and `library` stands for what it loads from the
 // network.
 export function createWorkers(library) {
@@ -49,8 +49,9 @@ export function createWorkers(library) {
 }
 
 // The part of MediaPipe that is used. `seen.body` is what stands in front of the
-// camera, as points, and `seen.error` goes wrong. It takes as long to load as
-// `seen.loading` does.
+// camera, as points, `seen.hands` are the hands there as handSeen makes them, and
+// `seen.error` goes wrong. It takes as long to load as `seen.loading` does. The
+// model of the hands has a `handsOffline` of its own.
 export function createPoseLibrary(seen) {
   const landmarker = {
     detectForVideo(picture, now) {
@@ -59,7 +60,28 @@ export function createPoseLibrary(seen) {
       return { landmarks: seen.body ? [seen.body] : [] };
     },
   };
+  const recognizer = {
+    recognizeForVideo(picture, now) {
+      if (seen.handError) throw new Error(seen.handError);
+      seen.handLooks = [...(seen.handLooks ?? []), now];
+      const hands = seen.hands ?? [];
+      return {
+        landmarks: hands.map(({ points }) => points),
+        worldLandmarks: hands.map(({ world }) => world),
+        gestures: hands.map(({ name, score }) => [{ categoryName: name, score }]),
+        handednesses: hands.map(({ side }) => [{ categoryName: side, score: 0.9 }]),
+      };
+    },
+  };
   return {
+    GestureRecognizer: {
+      async createFromOptions(files, options) {
+        await seen.loading;
+        if (seen.handsOffline) throw new Error('no hands');
+        seen.handOptions = { ...options, files };
+        return recognizer;
+      },
+    },
     FilesetResolver: { forVisionTasks: async (path) => ({ path }) },
     PoseLandmarker: {
       async createFromOptions(files, options) {
