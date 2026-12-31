@@ -80,7 +80,7 @@ jobs:
           BUILT: 1
         run: .github/scripts/try-obs.ps1
 
-      - name: Make the installer
+      - name: Make the files to download
         if: always()
         working-directory: desktop
         run: node build.js
@@ -92,9 +92,18 @@ jobs:
           path: *made
           key: *key
 
-      - name: Install it, open it, and take it off again
+      - name: Open it from the zip file, install it, and take it off again
         if: always()
-        run: .github/scripts/try-installer.ps1
+        run: .github/scripts/try-program.ps1
+
+      # As it is, without another zip file around it
+      - name: Keep the program that needs no installer
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: desktop/*-windows-x64.zip
+          archive: false
+          if-no-files-found: error
 
       - name: Keep the installer
         if: always()

@@ -1,8 +1,8 @@
 // Makes the program: node build.js, or on a Mac with the file to download as well: node build.js zip
-// It then lies beside this file, on Windows as its installer. The first time takes a few minutes, after that about one.
+// It then lies beside this file, on Windows as its installer and as a zip file with the program that needs none. The first time takes a few minutes, after that about one.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, readFileSync, rmSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { APP, HERE, ON_WINDOWS, tauri } from './cargo.js';
 import { gather } from './web.js';
@@ -16,12 +16,24 @@ function checkPlaces(program) {
   if (readFileSync(program).includes(homedir())) throw Error(`The program contains ${homedir()}: see PLACES in cargo.js`);
 }
 
-function makeInstaller() {
-  const place = nameFor('windows', '-setup.exe');
+function makeForWindows() {
+  const program = join(RELEASE, 'mochi-live2d.exe'), installer = nameFor('windows', '-setup.exe'), zip = nameFor('windows', '.zip');
   tauri('build', '--bundles', 'nsis');
-  checkPlaces(join(RELEASE, 'mochi-live2d.exe'));
-  copyFileSync(join(RELEASE, 'bundle/nsis', `${productName}_${version}_${process.arch}-setup.exe`), place);
-  console.log(`Made ${place}`);
+  checkPlaces(program);
+  copyFileSync(join(RELEASE, 'bundle/nsis', `${productName}_${version}_${process.arch}-setup.exe`), installer);
+  console.log(`Made ${installer}`);
+
+  // The page is inside the program, which runs from any folder. Only the licenses lie beside it.
+  const folder = mkdtempSync(join(tmpdir(), 'mochi-zip-')), name = `${productName}.exe`;
+  try {
+    copyFileSync(program, join(folder, name));
+    cpSync(join(HERE, 'licenses'), join(folder, 'licenses'), { recursive: true });
+    rmSync(zip, { force: true });
+    execFileSync(join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', zip, '-C', folder, name, 'licenses']); // the one of Git makes no zip files
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+  console.log(`Made ${zip}`);
 }
 
 function makeApp(isForDownload) {
@@ -40,5 +52,5 @@ function makeApp(isForDownload) {
 }
 
 gather();
-if (ON_WINDOWS) makeInstaller();
+if (ON_WINDOWS) makeForWindows();
 else makeApp(process.argv[2] === 'zip');

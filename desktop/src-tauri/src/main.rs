@@ -56,6 +56,15 @@ fn complain(words: &str) {
     }
 }
 
+/// What draws the page on Windows. The installer sees to it, but the program also runs without having been installed.
+#[cfg(windows)]
+const NO_WEBVIEW: &str = "\
+    このプログラムには Microsoft Edge WebView2 ランタイムが必要です。次のページからインストールしてください。\n\
+    This program needs the Microsoft Edge WebView2 Runtime. Please install it from this page.\n\
+    這個程式需要 Microsoft Edge WebView2 執行階段，請從下面的網頁安裝。\n\
+    此程序需要 Microsoft Edge WebView2 运行时，请从下面的网页安装。\n\n\
+    https://developer.microsoft.com/microsoft-edge/webview2/";
+
 /// Whoever presses the button for the camera or the microphone wants it, and here is no address bar where a wrong answer could be taken back. The settings of Windows still have the last word.
 #[cfg(windows)]
 fn may_use(kind: PermissionKind) -> PermissionResponse {
@@ -91,7 +100,13 @@ fn open_window(app: &mut App) -> Result<(), Box<dyn Error>> {
 
 fn main() {
     #[cfg(windows)]
-    std::panic::set_hook(Box::new(|panic| complain(&panic.to_string())));
+    {
+        std::panic::set_hook(Box::new(|panic| complain(&panic.to_string())));
+        if tauri::webview_version().is_err() {
+            complain(NO_WEBVIEW);
+            std::process::exit(1);
+        }
+    }
     let states = tauri_plugin_window_state::Builder::new().with_state_flags(KEPT).with_filter(|label| label == WINDOW);
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
