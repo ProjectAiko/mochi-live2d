@@ -33,22 +33,26 @@ const inOrder = (voices) => [...voices].sort((a, b) => rankOf(a) - rankOf(b));
  * The voice for somebody who has not chosen any. It is never an online one, as nobody knows yet that those send the text away.
  *
  * @param {Voice[]} voices
- * @param {string} lang the language of the page
+ * @param {string[]} languages those that the user wants to hear, the best one first. Without a voice for any of them it is English.
  * @returns {Voice | undefined}
  */
-export function usualVoice(voices, lang) {
-  const here = placeOf(lang),
-    // The voices that the page makes fit the mouth best.
-    sorted = inOrder(voices.filter(({ isOnline }) => !isOnline)).sort((a, b) => !!b.isMade - !!a.isMade),
-    spoken = sorted.filter((voice) => placeOf(voice.lang).language === here.language);
-  return spoken.find((voice) => placeOf(voice.lang).region === here.region) ?? spoken[0] ?? sorted[0];
+export function usualVoice(voices, languages) {
+  // The voices that the page makes fit the mouth best.
+  const sorted = inOrder(voices.filter(({ isOnline }) => !isOnline)).sort((a, b) => !!b.isMade - !!a.isMade);
+  for (const lang of [...languages, 'en']) {
+    const here = placeOf(lang),
+      spoken = sorted.filter((voice) => placeOf(voice.lang).language === here.language),
+      found = spoken.find((voice) => placeOf(voice.lang).region === here.region) ?? spoken[0];
+    if (found) return found;
+  }
+  return sorted[0];
 }
 
 /**
  * All voices by language, in the order of a menu.
  *
  * @param {Voice[]} voices
- * @param {string} lang the language of the page
+ * @param {string} lang the language that comes first
  * @returns {{ lang: string, isMade: boolean, voices: Voice[] }[]}
  */
 export function groupVoices(voices, lang) {

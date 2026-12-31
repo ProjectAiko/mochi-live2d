@@ -271,14 +271,16 @@ async function main() {
       ? 'light'
       : 'dark';
   };
+  const systemLanguages = () => {
+    const { languages, language } = typeof navigator !== 'undefined' ? navigator : {};
+    return (languages?.length ? [...languages] : [language]).filter(Boolean);
+  };
+  const chosenLang = () => (uiPrefs.lang !== 'auto' && DICT[uiPrefs.lang] ? uiPrefs.lang : null);
   const resolveLang = () => {
-    if (uiPrefs.lang && uiPrefs.lang !== 'auto' && DICT[uiPrefs.lang]) return uiPrefs.lang;
-    const list = typeof navigator !== 'undefined'
-      ? (navigator.languages?.length ? navigator.languages : [navigator.language])
-      : [];
-    for (const raw of list) {
-      const tag = String(raw || '').toLowerCase();
-      if (!tag) continue;
+    const chosen = chosenLang();
+    if (chosen) return chosen;
+    for (const raw of systemLanguages()) {
+      const tag = String(raw).toLowerCase();
       if (tag.startsWith('ja')) return 'ja';
       if (tag.startsWith('zh')) {
         if (tag.includes('hant')) return 'zh-TW';
@@ -288,6 +290,8 @@ async function main() {
     }
     return 'ja';
   };
+  // What the user wants to hear: the language that they have chosen for the page, and those of the system.
+  const heardLanguages = () => [chosenLang(), ...systemLanguages()].filter(Boolean);
   const tr = (key, values) => {
     const message = DICT[resolveLang()]?.[key] ?? DICT.ja[key] ?? key;
     return values ? message.replace(/\{(\w+)\}/g, (_, name) => values[name]) : message;
@@ -1602,7 +1606,7 @@ async function main() {
     $, tr, storage, browser,
     slider: range,
     stage: live?.voice ?? null,
-    editor: { lang: resolveLang, faces: ownFaces },
+    editor: { lang: resolveLang, languages: heardLanguages, faces: ownFaces },
     onChange() {
       syncSayRow();
       live?.syncVoice();

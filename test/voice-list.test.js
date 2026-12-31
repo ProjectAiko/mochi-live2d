@@ -24,23 +24,33 @@ const EDGE = [
   voice('en-US', 'Microsoft Zira - English (United States)'),
 ];
 
-test('The usual voice speaks the language of the page and stays on this computer', () => {
-  const usual = (voices, lang) => usualVoice(voices, lang).name;
+test('The usual voice speaks the language of the system and stays on this computer', () => {
+  const usual = (voices, ...languages) => usualVoice(voices, languages).name;
   assert.equal(usual(MAC, 'zh-TW'), '美佳');
+  assert.equal(usual(MAC, 'zh-Hant-TW', 'ja-TW'), '美佳');
   assert.equal(usual(MAC, 'zh-CN'), '婷婷');
   assert.equal(usual(MAC, 'en'), 'Samantha');
   assert.equal(usual(MAC, 'ja'), 'Mio', 'its sound comes with the length of every phone');
+  assert.equal(usual(MAC, 'it-IT'), 'Alice', 'also one that the page does not speak itself');
   assert.equal(usual(EDGE, 'zh-TW'), 'Microsoft Hanhan - Chinese (Traditional, Taiwan)');
 });
 
+test('Without a voice for the first language of the system the next one counts, and in the end English', () => {
+  const usual = (voices, ...languages) => usualVoice(voices, languages).name;
+  assert.equal(usual(MAC, 'de-DE', 'it-IT', 'en-US'), 'Alice');
+  assert.equal(usual(MAC, 'de-DE'), 'Samantha');
+  assert.equal(usual(EDGE, 'fr-FR'), 'Microsoft Zira - English (United States)');
+  assert.equal(usual([...JAPANESE, voice('fr-FR', 'Thomas'), voice('en-GB', 'Daniel')], 'de'), 'Daniel');
+  assert.equal(usual(MAC), 'Samantha', 'nobody knows the language');
+});
+
 test('Without such a voice another one has to do', () => {
-  assert.equal(usualVoice(JAPANESE, 'zh-TW').id, 'chibi:mio');
+  assert.equal(usualVoice(JAPANESE, ['zh-TW']).id, 'chibi:mio');
   const online = voice('zh-TW', 'Google 國語（臺灣）', true);
-  assert.equal(usualVoice([...JAPANESE, online], 'zh-TW').name, 'Mio', 'a text only leaves this computer if somebody wants that');
-  assert.equal(usualVoice([...JAPANESE, online, voice('zh-CN', '婷婷')], 'zh-TW').name, '婷婷');
-  assert.equal(usualVoice([...JAPANESE, voice('en-GB', 'Daniel'), voice('fr-FR', 'Thomas')], 'en').name, 'Daniel');
-  assert.equal(usualVoice([...JAPANESE, voice('zh-CN', '婷婷')], 'zh-TW').name, '婷婷');
-  assert.equal(usualVoice([], 'en'), undefined);
+  assert.equal(usualVoice([...JAPANESE, online], ['zh-TW']).name, 'Mio', 'a text only leaves this computer if somebody wants that');
+  assert.equal(usualVoice([...JAPANESE, online, voice('zh-CN', '婷婷')], ['zh-TW']).name, '婷婷');
+  assert.equal(usualVoice([...JAPANESE, voice('en-GB', 'Daniel'), voice('fr-FR', 'Thomas')], ['en']).name, 'Daniel');
+  assert.equal(usualVoice([], ['en']), undefined);
 });
 
 test('The voices are listed by language, first the one of the page', () => {
@@ -75,5 +85,5 @@ test('Names are short enough for a menu', () => {
 test('Languages are told apart however a browser writes them', () => {
   const [group] = groupVoices([voice('en-US', 'A'), voice('cmn-Hant-TW', 'B'), voice('???', 'C')], 'zh-TW');
   assert.equal(group.voices[0].name, 'B');
-  assert.equal(usualVoice([voice('zh', 'plain'), voice('zh-TW', 'here')], 'zh-CN').name, 'plain');
+  assert.equal(usualVoice([voice('zh', 'plain'), voice('zh-TW', 'here')], ['zh-CN']).name, 'plain');
 });

@@ -8,7 +8,7 @@ export const SPEECH_RANGES = {
   volume: [0, 1, 0.05],
   opening: [0.4, 1.4, 0.05],
 };
-// Without a voice, the page chooses one that fits its language.
+// Without a voice, the page chooses one that fits the language of the system.
 const USUAL = { voice: '', rate: 1, pitch: 1, volume: 0.8, opening: 1, sways: true, acts: true };
 
 function isValid(key, value) {

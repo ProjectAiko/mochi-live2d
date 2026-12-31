@@ -42,10 +42,10 @@ function nameOfLanguage(lang, page) {
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   browser: typeof globalThis,
  *   stage: import('./stage-player.js').Stage | null,
- *   editor: { lang: () => string, faces: () => { id: string, name: string, values: object }[] },
+ *   editor: { lang: () => string, languages: () => string[], faces: () => { id: string, name: string, values: object }[] },
  *   onChange: () => void,
- * }} page `stage` is where viewers hear the voice, `editor` is what this needs from the rest of the page, and `onChange` tells
- *   that the voice or the line below the stage has changed
+ * }} page `stage` is where viewers hear the voice, `editor` is what this needs from the rest of the page, where `languages` are
+ *   those that the user wants to hear, the best one first, and `onChange` tells that the voice or the line below the stage has changed
  */
 export function createSpeechPanel({ $, tr, slider, storage, browser, stage, editor, onChange }) {
   const settings = createSpeechSettings(storage),
@@ -57,6 +57,7 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, stage, edit
     marks = createMarks({
       bars: { faces: $('speechFaces'), moves: $('speechMoves') }, field: $('sayText'), tr, own: editor.faces,
     });
+  const firstLanguage = () => editor.languages()[0] ?? editor.lang();
   let menu = [],
     listed = '',
     problem = '',
@@ -66,13 +67,13 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, stage, edit
 
   function voiceNow() {
     const all = voices.list();
-    return all.find(({ id }) => id === settings.now.voice) ?? usualVoice(all, editor.lang());
+    return all.find(({ id }) => id === settings.now.voice) ?? usualVoice(all, editor.languages());
   }
   // Another voice would have to do until the browser has found the right one.
   function isFound() {
     const { id, lang } = voiceNow(),
       { voice } = settings.now;
-    return !voices.isSearching || (voice ? id === voice : lang.split('-')[0] === editor.lang().split('-')[0]);
+    return !voices.isSearching || (voice ? id === voice : lang.split('-')[0] === firstLanguage().split('-')[0]);
   }
   const nameOf = ({ name, isOnline }) => (isOnline ? tr('speech.online', { name: shortName(name) }) : shortName(name));
 
@@ -130,7 +131,7 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, stage, edit
 
   // The menu stays as it is while nothing in it is different, so that nobody loses it while it is open.
   function syncMenu() {
-    const groups = groupVoices(voices.list(), editor.lang()),
+    const groups = groupVoices(voices.list(), firstLanguage()),
       page = editor.lang(),
       known = JSON.stringify([page, groups]);
     if (known === listed) return;
@@ -191,9 +192,9 @@ export function createSpeechPanel({ $, tr, slider, storage, browser, stage, edit
      */
     sayInPieces,
     stop: speaker.stop,
-    /** The language of the voice. As long as the browser is still looking for it, that is most likely the one of the page. */
+    /** The language of the voice. As long as the browser is still looking for it, that is most likely the first one that the user wants. */
     get lang() {
-      return isFound() ? voiceNow().lang : editor.lang();
+      return isFound() ? voiceNow().lang : firstLanguage();
     },
     /** The voice that speaks. Only one that the page makes itself can be heard somewhere else. */
     get voice() {

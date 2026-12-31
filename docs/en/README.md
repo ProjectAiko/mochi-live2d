@@ -190,7 +190,7 @@ Blue lines in the camera window show the shoulders and arms that it follows. Whe
 
 Type a line into **Say** below the stage and press Enter. The character says it out loud, and its mouth and head move along. You can type the next line while it is still speaking, and it will take its turn. **Stop** ends everything, including the lines that wait.
 
-Choose a voice in the **Voice** tab, where you can also set the speed, pitch, volume and mouth size. Until you choose one, the editor picks a voice for your interface language that only works on your own computer, or the Japanese voice Mio if there is none.
+Choose a voice in the **Voice** tab, where you can also set the speed, pitch, volume and mouth size. Until you choose one, the editor picks a voice for the language of your system that only works on your own computer. If there is none, it takes an English one, and without that the Japanese voice Mio. An interface language that you have chosen in the settings comes first.
 
 - **Voices of your browser and system.** There are voices for English, Japanese, Chinese and many other languages. Which ones you have depends on your computer and browser. The mouth is estimated from the text and from the words as they are read. If you choose a voice marked **(online)**, what it says is sent to the company that provides it, usually the maker of your browser.
 - **Mio and Yamato.** These speak Japanese only. Your computer makes the sound itself, so the mouth fits every single sound. The first time downloads about 10 MB from Hugging Face. You cannot change their pitch.

@@ -284,6 +284,30 @@ test('Another language gives another voice, and names everything in it', async (
   assert.equal(e.speechVoice.value, 'chibi:mio');
 });
 
+test('The voice speaks the language of the system, also where the page does not, and otherwise English', async () => {
+  const german = { name: 'Anna', lang: 'de-DE', voiceURI: 'Anna', localService: true, default: false };
+  const voiceFor = async (lang, voices) => (await openSpeech({ lang, voices })).e;
+  const e = await voiceFor('de-DE', [...VOICES, german]);
+  assert.equal(e.speechVoice.value, 'Anna');
+  assert.equal((await voiceFor('de-DE', VOICES)).speechVoice.value, 'Samantha');
+  // Whoever chooses a language for the page wants to hear it as well.
+  e.langSelect.value = 'zh-TW';
+  e.langSelect.onchange();
+  assert.equal(e.speechVoice.value, '美佳');
+  e.langSelect.value = 'auto';
+  e.langSelect.onchange();
+  assert.equal(e.speechVoice.value, 'Anna');
+});
+
+test('Nobody hears another language while the browser still looks for its voices', async () => {
+  const { e, speech, type, workers } = await openSpeech({ voices: [], lang: 'de-DE' });
+  type('Hallo.');
+  assert.deepEqual([speech.said.length, workers.workers.length], [0, 0], 'the page itself is in Japanese');
+  speech.bring(VOICES);
+  assert.equal(speech.said[0].voice.name, 'Samantha');
+  assert.match(e.sayVoice.textContent, /Samantha/);
+});
+
 // Without a voice, the mouse at rest leaves the head and the face as they are.
 async function openStill(options) {
   const opened = await openSpeech(options);
