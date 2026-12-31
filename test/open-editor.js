@@ -19,9 +19,6 @@ const BARS = {
   liveBackdrops: 'background',
 };
 
-// The editor gets the face model from the network when the camera starts.
-const VISION = /import\(["'`]https:[^)]+\/vision_bundle\.mjs["'`]\)/;
-
 // The calls of a class list that the editor makes.
 function createClassList() {
   const names = new Set();
@@ -32,7 +29,7 @@ function createClassList() {
 }
 
 // Exercise the shipped bundle with native Canvas and just the DOM calls the editor needs.
-// Without a network there is no face model, unless a test brings its own `importVision`.
+// Without workers there is no model for the camera, see createTracking in fake-watcher.js.
 export async function openEditor(globals = {}) {
   const html = readFileSync('dist/index.html', 'utf8');
   assert.doesNotMatch(
@@ -118,11 +115,7 @@ export async function openEditor(globals = {}) {
     fail = reject;
   });
   const program = html.match(/<script>([\s\S]+?)<\/script>/)[1];
-  assert.match(program, VISION);
-  runInNewContext(program.replace(VISION, 'importVision()'), {
-    importVision: async () => {
-      throw new Error('offline');
-    },
+  runInNewContext(program, {
     document,
     structuredClone,
     btoa,

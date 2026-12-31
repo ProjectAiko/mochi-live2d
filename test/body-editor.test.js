@@ -7,8 +7,8 @@ import { neutral } from '../src/motion.js';
 import { render } from './arm-stage.js';
 import { bodySeen } from './fake-body.js';
 import { handSeen } from './fake-hand.js';
-import { attachVideo, createCamera, settle } from './fake-camera.js';
-import { createPoseLibrary, createWorkers } from './fake-watcher.js';
+import { attachVideo, settle } from './fake-camera.js';
+import { createTracking } from './fake-watcher.js';
 import { createWindow, openEditor, sliderValues } from './open-editor.js';
 
 const OPTIONS = 'mochi-cam-opts-v1';
@@ -28,10 +28,10 @@ const AT_A_DESK = { size: 0.3, aspect: 9 / 16 };
 async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
   if (options) saved[OPTIONS] = JSON.stringify(options);
   const seen = { face: {}, body: null, ...model },
-    browser = createWorkers(createPoseLibrary(seen)),
-    cameras = [];
+    cameras = [],
+    browser = createTracking(seen, cameras);
   const { elements: e, tick, downloads } = await openEditor({
-    ...createCamera(seen, cameras), ...browser.globals, localStorage: createWindow({}, saved).localStorage,
+    ...browser.globals, localStorage: createWindow({}, saved).localStorage,
   });
   attachVideo(e);
   e.camVideo = Object.assign(createCanvas(640, 360), {
@@ -67,10 +67,12 @@ async function openEditorWithBody({ options, model = {}, saved = {} } = {}) {
   }
   function keyframes() {
     e.save.onclick();
-    return JSON.parse(downloads.pop().join('')).keyframes ?? {};
+    return JSON.parse(downloads.pop().parts.join('')).keyframes ?? {};
   }
   const says = (key) => assert.equal(e.camBodyNote.textContent, DICT.ja[key]);
-  return { e, seen, saved, downloads, cameras, look, openCamera, choose, keyframes, says, ...browser };
+  // The face always has a worker.
+  const workersFor = (task) => browser.workers.filter((worker) => worker.task === task);
+  return { e, seen, saved, downloads, cameras, look, openCamera, choose, keyframes, says, workersFor, ...browser };
 }
 const sizeOf = ({ width, height }) => [width.ideal, height.ideal];
 
@@ -87,10 +89,10 @@ test('The body follows once somebody asks for it, and the next visit still knows
   await first.openCamera();
   first.says('cam.body.off');
   near((await first.look({ lean: 5 })).lean, 0, 0.01);
-  assert.equal(first.workers.length, 0, 'nothing is loaded that nobody needs');
+  assert.equal(first.workersFor('body').length, 0, 'nothing is loaded that nobody needs');
   assert.equal(first.e.camLegendBody.hidden, true);
   await first.choose({ body: true });
-  assert.equal(first.workers.length, 1);
+  assert.equal(first.workersFor('body').length, 1);
   assert.equal(first.e.camLegendBody.hidden, false);
   await first.look();
   first.says('cam.body.ready');
@@ -105,7 +107,7 @@ test('The body follows once somebody asks for it, and the next visit still knows
   near((await next.look({ lean: 5 })).lean, 5, 0.2);
   await next.choose({ body: false });
   near((await next.look({ lean: 5 })).lean, 0, 0.1);
-  assert.equal(next.workers[0].isStopped, true);
+  assert.equal(next.workersFor('body')[0].isStopped, true);
   assert.equal(JSON.parse(next.saved[OPTIONS]).body, false);
 });
 
@@ -121,7 +123,7 @@ test('The arms only follow if somebody asks for them as well, and the next visit
   await first.look(LEVEL);
   near(leftEnd(first.e), 0.35, 0.02, 'the line ends at the shoulder');
   await first.choose({ arms: true });
-  assert.equal(first.workers.length, 1, 'the same model sees them');
+  assert.equal(first.workersFor('body').length, 1, 'the same model sees them');
   const pose = await first.look(LEVEL);
   near(leftEnd(first.e), 0, 0.01, 'the line goes along the arm');
   near(pose.armR, HIGHEST, 1);
@@ -522,14 +524,14 @@ const [AUTO, FIST, POINT, PEACE] = [0, 2, 3, 4];
 
 test('A raised hand makes the sign of a person once somebody asks for it', async () => {
   const editor = await openEditorWithBody({ options: { body: true } }),
-    { e, workers, look, openCamera, choose, saved } = editor;
+    { e, workersFor, look, openCamera, choose, saved } = editor;
   await openCamera();
   assert.equal(e.camOptHands.disabled, true, 'the hands need the arms');
   await choose({ arms: true });
-  assert.equal(workers.length, 1);
+  assert.deepEqual([workersFor('body').length, workersFor('hands').length], [1, 0]);
   assert.equal(e.camHandsNote.textContent, DICT.ja['cam.hands.off']);
   await choose({ hands: true });
-  assert.equal(workers.length, 2);
+  assert.deepEqual([workersFor('body').length, workersFor('hands').length], [1, 1]);
   assert.equal(JSON.parse(saved[OPTIONS]).hands, true);
   await look();
   assert.equal(e.camHandsNote.textContent, DICT.ja['cam.hands.ready']);
@@ -541,7 +543,7 @@ test('A raised hand makes the sign of a person once somebody asks for it', async
   assert.equal(await signAfter(editor, {}, { sign: 'fist' }), AUTO);
   await look(HAND_UP, { hand: { sign: 'fist' } });
   await choose({ arms: false });
-  assert.equal(workers[1].isStopped, true);
+  assert.equal(workersFor('hands')[0].isStopped, true);
   assert.equal(await signAfter(editor, HAND_UP, { sign: 'fist' }), AUTO);
 });
 
@@ -594,7 +596,7 @@ test('The face of somebody at the camera is saved without the sign that the came
   const facesNow = () => {
     e.faceAdd.onclick();
     e.save.onclick();
-    return JSON.parse(downloads.pop().join('')).expressions.at(-1).values;
+    return JSON.parse(downloads.pop().parts.join('')).expressions.at(-1).values;
   };
   assert.deepEqual(['signR', 'wristR'].filter((key) => key in facesNow()), []);
   RIGHT_SIGNS(e)[POINT].onclick();

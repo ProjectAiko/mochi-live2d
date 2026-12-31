@@ -2,7 +2,7 @@ import { createHandTracker } from './tracking-hands.js';
 import { createWatcher } from './tracking-watcher.js';
 
 // Milliseconds between two pictures. A sign does not need more of them, and the face and the body get the
-// rest of the graphics card.
+// rest of the computer.
 const GAP = 60;
 // Without an answer for so many, nobody knows what the hands do.
 const LATE = 4000;

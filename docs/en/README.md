@@ -157,7 +157,7 @@ The shapes of several sliders add up. Below the slider is a list of those that h
 - **Idle.** Left alone, the character breathes, blinks and sways a little. The menu next to the modes makes it calm, lively, curious or sleepy, or plays the motion from your timeline. Each character remembers its own choice.
 - **Demo, Mouse and Manual.** Play the 24-second demo, have the character follow your cursor, or pose it with the sliders and XY pad.
 - **Camera.** Face forward with your eyes open and mouth closed, and the character starts to follow you. The editor tracks 468 points on your face with MediaPipe and falls back to simpler offline tracking if MediaPipe cannot load. Before you use it for the first time, [let the camera remember your face](#let-the-camera-remember-your-face).
-- **Microphone.** Choose **Cam**, then press 🎙️ on the camera panel. The editor hears which vowel you say, A, I, U, E or O, and gives the mouth its shape. While you are silent, the mouth follows the camera. This has been tested with voices in Japanese, Mandarin and English. It works best in a quiet room, and music may move the mouth as well. The line on the button shows how loud the sound is.
+- **Microphone.** Choose **Cam**, then press 🎤 on the camera panel. The editor hears which vowel you say, A, I, U, E or O, and gives the mouth its shape. While you are silent, the mouth follows the camera. This has been tested with voices in Japanese, Mandarin and English. It works best in a quiet room, and music may move the mouth as well. The line on the button shows how loud the sound is.
 
 ### Let the camera remember your face
 

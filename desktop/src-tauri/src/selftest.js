@@ -327,6 +327,10 @@
       const asked = [];
       Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { value: async (wish) => { asked.push(Object.keys(wish).filter((key) => wish[key])); return canvas.captureStream(25); } });
       speak('zh-TW');
+      // The longest time without a new picture on the screen, from now on.
+      let still = 0, last = performance.now(), isOn = true;
+      const next = () => { const at = performance.now(); still = Math.max(still, Math.round(at - last)); last = at; if (isOn) requestAnimationFrame(next); };
+      requestAnimationFrame(next);
       $('camOptBody').checked = true;
       $('modeCamera').click();
       if ($('camOptBody').checked) { $('camOptBody').checked = false; $('camOptBody').click(); }
@@ -335,12 +339,13 @@
       const label = await until(() => /468/.test(look()) && $('camLabel').textContent, 'the tracking of the face', 45000).catch(() => null);
       await wait(1500);
       const body = await until(() => { look(); return $('camBodyNote').textContent === '正在追蹤你的身體' && $('camBodyNote').textContent; }, 'the tracking of the body', 20000).catch(() => null);
+      isOn = false;
       const probe = document.createElement('canvas').getContext('2d');
       probe.drawImage($('camVideo'), 0, 0, 100, 100);
       const light = Math.max(...probe.getImageData(0, 0, 100, 100).data.filter((_, i) => i % 4 === 1));
       await picture('picture-camera');
       await wait(1000);
-      return { asked, labels, label, body, light, size: [$('camVideo').videoWidth, $('camVideo').videoHeight, $('camVideo').paused], status: $('status').textContent };
+      return { asked, labels, label, body, still, light, size: [$('camVideo').videoWidth, $('camVideo').videoHeight, $('camVideo').paused], status: $('status').textContent };
     },
 
     /** The way to the camera and the microphone, with those that WebKit and Chromium draw for their own tests. */

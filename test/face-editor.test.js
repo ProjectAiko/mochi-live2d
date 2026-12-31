@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { MOST_FACES } from '../src/faces.js';
 import { IDLE_STYLES } from '../src/idle.js';
 import { ACTIONS, EXPRESSION_NAMES, VIEWS } from '../src/live-protocol.js';
-import { attachVideo, createCamera, settle } from './fake-camera.js';
+import { attachVideo, settle } from './fake-camera.js';
+import { createTracking } from './fake-watcher.js';
 import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
 
 const STEP = 0.05;
@@ -18,7 +19,7 @@ async function openFaces({ camera, saved = {} } = {}) {
     window = createWindow(page, saved);
   let now = 0;
   const editor = await openEditor({
-    window, localStorage: window.localStorage, URL: TextUrl, ...camera, performance: { now: () => now },
+    window, localStorage: window.localStorage, URL: TextUrl, ...camera?.globals, performance: { now: () => now },
   });
   const { elements: e, downloads, document } = editor;
   if (camera) attachVideo(e);
@@ -32,10 +33,17 @@ async function openFaces({ camera, saved = {} } = {}) {
       each?.(i * STEP);
     }
   };
+  // The same with a camera, which answers after every picture.
+  const watch = async (seconds) => {
+    for (let i = 0; i < Math.round(seconds / STEP); i++) {
+      run(STEP);
+      await camera.settle();
+    }
+  };
   editor.tick(now);
   const read = async () => (e.save.onclick(), JSON.parse(await downloads.pop().text()));
   return {
-    ...editor, e, page, saved, run, read, document,
+    ...editor, e, page, saved, run, watch, read, document,
     slider: (key) => +poseRows(e)[key].children[1].value,
     slide(key, value) {
       const input = poseRows(e)[key].children[1];
@@ -250,15 +258,15 @@ test('The name field keeps what it had unless a name is given', async () => {
 test('The camera stays on while it takes a face', async () => {
   const seen = { face: {} },
     cameras = [];
-  const { e, run, faces } = await openFaces({ camera: createCamera(seen, cameras) });
+  const { e, watch, faces } = await openFaces({ camera: createTracking(seen, cameras) });
   await e.modeCamera.onclick();
   await settle();
-  run(1);
+  await watch(1);
   e.faceAdd.onclick();
   assert.deepEqual(await faces(), []);
   assert.match(e.status.textContent, /カメラに向かって/);
   seen.face = { turn: 20, mouth: { gap: 0.18 }, scores: { cheekPuff: 0.9 } };
-  run(2);
+  await watch(2);
   e.faceAdd.onclick();
   const [face] = await faces();
   assert.ok(face.values.open > 0.5 && face.values.cheekPuff > 0.5, JSON.stringify(face.values));
@@ -270,16 +278,16 @@ test('The camera stays on while it takes a face', async () => {
   // Over the camera the button puts it on and takes it off.
   seen.face = {};
   own(e)[0].onclick();
-  run(1);
+  await watch(1);
   assert.deepEqual(lit(e.exprBar, 'expr'), [face.id]);
   own(e)[0].onclick();
-  run(1);
+  await watch(1);
   assert.deepEqual([lit(e.exprBar, 'expr'), cameras[0].stopped], [[], false]);
 });
 
 test('Nobody in front of the camera, no face to save', async () => {
   const seen = { face: null };
-  const { e, run, faces, load, read } = await openFaces({ camera: createCamera(seen) });
+  const { e, watch, faces, load, read } = await openFaces({ camera: createTracking(seen) });
   await load({ ...(await read()), idle: 'sleepy' });
   await e.modeCamera.onclick();
   await settle();
@@ -289,18 +297,18 @@ test('Nobody in front of the camera, no face to save', async () => {
     assert.deepEqual(await faces(), [], reason);
     assert.match(e.status.textContent, /カメラに向かって/, reason);
   };
-  run(0.5);
+  await watch(0.5);
   await refuses('nobody has been there yet');
-  run(4);
+  await watch(4);
   await refuses('the character moves by itself');
   const talking = { mouth: { gap: 0.18 } };
   seen.face = talking;
-  run(4 * STEP);
+  await watch(4 * STEP);
   await refuses('the camera still gets to know the face');
   seen.face = {};
-  run(1);
+  await watch(1);
   seen.face = talking;
-  run(1);
+  await watch(1);
   e.faceAdd.onclick();
   assert.equal((await faces()).length, 1);
 });

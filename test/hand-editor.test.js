@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { DICT, LANGS } from '../src/i18n.js';
 import { SIGNS, isOptional } from '../src/hands.js';
 import { partLabel } from '../src/part-labels.js';
-import { attachVideo, createCamera, settle } from './fake-camera.js';
+import { attachVideo, settle } from './fake-camera.js';
+import { createTracking } from './fake-watcher.js';
 import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
 
 const STEP = 0.05;
@@ -16,7 +17,7 @@ async function openHands({ camera, saved = {} } = {}) {
     window = createWindow(page, saved);
   let now = 0;
   const editor = await openEditor({
-    window, localStorage: window.localStorage, URL: TextUrl, ...camera, performance: { now: () => now },
+    window, localStorage: window.localStorage, URL: TextUrl, ...camera?.globals, performance: { now: () => now },
   });
   const { elements: e, downloads } = editor;
   if (camera) attachVideo(e);
@@ -27,10 +28,17 @@ async function openHands({ camera, saved = {} } = {}) {
     for (let i = 0; i < Math.round(seconds / STEP); i++) editor.tick((now += STEP * 1000));
   };
   editor.tick(now);
+  // The same with a camera, which answers after every picture.
+  const watch = async (seconds) => {
+    for (let i = 0; i < Math.round(seconds / STEP); i++) {
+      run(STEP);
+      await camera.settle();
+    }
+  };
   const read = async () => (e.save.onclick(), JSON.parse(await downloads.pop().text()));
   const buttons = (side) => e.signs.children['RL'.indexOf(side)].children[1].children;
   return {
-    ...editor, e, page, run, read, buttons,
+    ...editor, e, page, run, watch, read, buttons,
     // The sign that a row shows as pressed
     chosen: (side) => buttons(side).findIndex(({ attributes }) => attributes['aria-pressed'] === 'true'),
     slide(key, value) {
@@ -97,18 +105,18 @@ test('A button changes one hand by hand, and a new face keeps it', async () => {
 
 test('A hand can make a sign and turn while the camera or the mouse goes on', async () => {
   const seen = { face: {} },
-    { e, buttons, chosen, slide, run, face } = await openHands({ camera: createCamera(seen) });
+    { e, buttons, chosen, slide, watch, face } = await openHands({ camera: createTracking(seen) });
   await e.modeCamera.onclick();
   await settle();
-  run(1);
+  await watch(1);
   buttons('R')[PEACE].onclick();
   slide('wristR', -20);
-  run(1);
+  await watch(1);
   assert.ok(isOn(e.modeCamera));
   assert.deepEqual([chosen('R'), +poseRows(e).wristR.children[1].value], [PEACE, -20]);
   e.modeMouse.onclick();
   buttons('L')[FIST].onclick();
-  run(1);
+  await watch(1);
   assert.ok(isOn(e.modeMouse));
   assert.equal(chosen('L'), FIST);
   // An arm is not one of them. It goes where the slider is, and nobody else moves it.
@@ -118,7 +126,7 @@ test('A hand can make a sign and turn while the camera or the mouse goes on', as
 });
 
 test('A hand that moved by itself lets go when the camera or the mouse takes over, but a chosen one does not', async () => {
-  const { e, buttons, chosen, run, read, load } = await openHands({ camera: createCamera({ face: {} }) });
+  const { e, buttons, chosen, watch, read, load } = await openHands({ camera: createTracking({ face: {} }) });
   const hand = () => [chosen('R'), Math.round(poseRows(e).wristR.children[1].value)];
   await load({ ...(await read()), keyframes: { signR: [[0, FIST]], wristR: [[0, 20]] }, idle: 'timeline' });
   const starts = {
@@ -131,26 +139,26 @@ test('A hand that moved by itself lets go when the camera or the mouse takes ove
   for (const [name, start] of Object.entries(starts))
     for (const follow of [e.modeMouse, e.modeCamera]) {
       start();
-      run(1);
+      await watch(1);
       assert.deepEqual(hand(), [FIST, 20], name);
       await follow.onclick();
       await settle();
-      run(1);
+      await watch(1);
       assert.ok(isOn(follow));
       assert.deepEqual(hand(), [0, 0], name);
     }
   buttons('R')[PEACE].onclick();
   e.modeMouse.onclick();
-  run(1);
+  await watch(1);
   assert.deepEqual(hand(), [PEACE, 0]);
   // The camera would never bring back what a stopped motion left there.
   starts.play();
-  run(1);
+  await watch(1);
   e.play.onclick();
   assert.deepEqual(hand(), [FIST, 20]);
   await e.modeCamera.onclick();
   await settle();
-  run(1);
+  await watch(1);
   assert.deepEqual(hand(), [0, 0]);
 });
 

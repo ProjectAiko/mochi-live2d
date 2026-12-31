@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attachVideo, createCamera, settle } from './fake-camera.js';
+import { attachVideo, settle } from './fake-camera.js';
+import { createTracking } from './fake-watcher.js';
 import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
 
 const STEP = 0.05;
@@ -12,7 +13,7 @@ const choose = (e, name) => e.recordSources.children.find((b) => b.dataset.sourc
 // The editor with its timeline open. Nothing moves until a test lets time pass.
 async function openTimeline(camera) {
   const page = {};
-  const editor = await openEditor({ window: createWindow(page), URL: TextUrl, performance, ...camera });
+  const editor = await openEditor({ window: createWindow(page), URL: TextUrl, performance, ...camera?.globals });
   const { elements: e, downloads } = editor;
   if (camera) attachVideo(e);
   e.filesPage.hidden = e.settingsModal.hidden = true;
@@ -30,6 +31,13 @@ async function openTimeline(camera) {
       for (let i = 1; i <= frames; i++) {
         each?.(i * STEP);
         editor.tick((now += STEP * 1000));
+      }
+    },
+    // The same with a camera, which answers after every picture.
+    async watch(seconds) {
+      for (let i = 0; i < Math.round(seconds / STEP); i++) {
+        editor.tick((now += STEP * 1000));
+        await camera.settle();
       }
     },
     point: (x, y = 0) => page.pointermove({ clientX: 320 * (1 + x), clientY: 320 * (1 + y) }),
@@ -294,23 +302,23 @@ test('Undo waits until the take is over', async () => {
 test('A take with the camera waits for a calibrated face and records all of it', async () => {
   const seen = { face: null },
     cameras = [];
-  const { e, run, set, keyframes } = await openTimeline(createCamera(seen, cameras));
+  const { e, watch, set, keyframes } = await openTimeline(createTracking(seen, cameras));
   set(700, 'cheekPuff', 1);
   assert.ok(e.recordSources.children[0].classList.contains('on'));
   e.recordStart.onclick();
   await settle();
   assert.equal(cameras.length, 1);
   // Nobody is there yet.
-  run(4);
+  await watch(4);
   assert.equal(e.recordCount.hidden, false);
   assert.equal(e.recordNumber.textContent, '');
   seen.face = {};
-  run(1);
+  await watch(1);
   assert.equal(e.recordNumber.textContent, '3');
-  run(3);
+  await watch(3);
   assert.equal(e.stage.classList.contains('is-recording'), true);
   seen.face = { turn: 15, side: -7, mouth: { gap: 0.18 } };
-  run(2);
+  await watch(2);
   const yaw = yawOf(e);
   assert.ok(Math.abs(yaw) > 14, 'turned to ' + yaw);
   e.recordStart.onclick();
@@ -328,17 +336,17 @@ test('A take with the camera waits for a calibrated face and records all of it',
 
 test('A camera that only watches the face leaves the arms to the timeline', async () => {
   const seen = { face: {} };
-  const { e, run, set, keyframes } = await openTimeline(createCamera(seen));
+  const { e, watch, set, keyframes } = await openTimeline(createTracking(seen));
   set(0, 'armR', 0);
   set(200, 'armR', 80);
   set(400, 'yaw', 20);
   const before = await keyframes();
   e.recordStart.onclick();
   await settle();
-  run(4);
+  await watch(4);
   assert.equal(e.stage.classList.contains('is-recording'), true);
   const began = +e.seek.value;
-  run(1);
+  await watch(1);
   assert.ok(Math.abs(sliderOf(e, ARM) - 40 * (began + 1)) < 2, 'the arm is at ' + sliderOf(e, ARM));
   e.recordStart.onclick();
   const after = await keyframes();
@@ -349,7 +357,7 @@ test('A camera that only watches the face leaves the arms to the timeline', asyn
 test('A sign that is on goes into a take, unless the timeline has signs that play along', async () => {
   const [FIST, PEACE] = [2, 4];
   for (const source of ['camera', 'mouse']) {
-    const { e, run, set, keyframes } = await openTimeline(createCamera({ face: {} })),
+    const { e, watch, set, keyframes } = await openTimeline(createTracking({ face: {} })),
       signs = (row) => e.signs.children[row].children[1].children,
       chosen = () => [0, 1].map((row) => signs(row).findIndex(({ attributes }) => attributes['aria-pressed'] === 'true'));
     set(0, 'signL', 0);
@@ -360,19 +368,19 @@ test('A sign that is on goes into a take, unless the timeline has signs that pla
     await settle();
     signs(0)[FIST].onclick();
     signs(1)[FIST].onclick();
-    run(1);
+    await watch(1);
     openTab(e, 'animation');
     e.recordStart.onclick();
-    run(3 + 2 * STEP);
+    await watch(3 + 2 * STEP);
     assert.deepEqual(chosen(), [FIST, 0], source);
-    run(2);
+    await watch(2);
     assert.equal(e.stage.classList.contains('is-recording'), true);
     assert.deepEqual(chosen(), [FIST, PEACE], source);
     e.recordStart.onclick();
     const { signR, signL } = await keyframes();
     assert.deepEqual({ signR, signL }, { signR: [[0, FIST]], ...before }, source);
     // What only played along is gone again.
-    run(1);
+    await watch(1);
     assert.deepEqual(chosen(), [FIST, FIST], source);
   }
 });
@@ -380,19 +388,19 @@ test('A sign that is on goes into a take, unless the timeline has signs that pla
 test('A sign stays on when something else than the current mode is recorded', async () => {
   const FIST = 2;
   for (const [mode, source] of [['modeMouse', 'camera'], ['modeCamera', 'mouse']]) {
-    const { e, run, keyframes } = await openTimeline(createCamera({ face: {} })),
+    const { e, watch, keyframes } = await openTimeline(createTracking({ face: {} })),
       signs = e.signs.children[0].children[1].children,
       isOn = () => signs[FIST].attributes['aria-pressed'] === 'true';
     openTab(e, 'pose');
     await e[mode].onclick();
     await settle();
     signs[FIST].onclick();
-    run(1);
+    await watch(1);
     openTab(e, 'animation');
     choose(e, source);
     e.recordStart.onclick();
     await settle();
-    run(5);
+    await watch(5);
     assert.equal(e.stage.classList.contains('is-recording'), true, source);
     assert.ok(isOn(), source);
     e.recordStart.onclick();
@@ -403,19 +411,19 @@ test('A sign stays on when something else than the current mode is recorded', as
 test('A camera that is on already stays on and keeps its calibration', async () => {
   const seen = { face: { turn: 10 } },
     cameras = [];
-  const { e, run, keyframes } = await openTimeline(createCamera(seen, cameras));
+  const { e, watch, keyframes } = await openTimeline(createTracking(seen, cameras));
   openTab(e, 'pose');
   await e.modeCamera.onclick();
   await settle();
-  run(1);
+  await watch(1);
   openTab(e, 'animation');
   assert.equal(cameras[0].stopped, false);
   assert.equal(e.keyEditor.hidden, false);
   seen.face = { turn: 25 };
   e.recordStart.onclick();
-  run(3 + 2 * STEP);
+  await watch(3 + 2 * STEP);
   assert.equal(e.stage.classList.contains('is-recording'), true);
-  run(1);
+  await watch(1);
   e.screen.onpointerdown({ button: 0, pointerType: 'touch' });
   assert.equal(cameras.length, 1);
   assert.equal(cameras[0].stopped, false);
@@ -433,7 +441,7 @@ test('Without a camera nothing is recorded, and the reason stays on the screen',
     {},
     { mediaDevices: { getUserMedia: () => Promise.reject(new Error('refused')) } },
   ]) {
-    const { e, run, keyframes } = await openTimeline({ ...createCamera({}), navigator });
+    const { e, run, keyframes } = await openTimeline({ globals: { ...createTracking({}).globals, navigator } });
     e.recordStart.onclick();
     await settle();
     run(5);
@@ -447,11 +455,11 @@ test('Without a camera nothing is recorded, and the reason stays on the screen',
 
 test('Giving up while the camera opens turns it off again', async () => {
   const cameras = [];
-  const { e, run, press } = await openTimeline(createCamera({ face: {} }, cameras));
+  const { e, watch, press } = await openTimeline(createTracking({ face: {} }, cameras));
   e.recordStart.onclick();
   assert.ok(press('Escape'));
   await settle();
-  run(5);
+  await watch(5);
   assert.equal(cameras[0].stopped, true);
   assert.equal(e.camBox.hidden, true);
   assert.equal(e.stage.classList.contains('is-recording'), false);

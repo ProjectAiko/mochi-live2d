@@ -84,6 +84,8 @@ function checkCaptions({ buttons, row, reached, widths, states, screenSize, word
   return `the buttons begin at ${left} and the large window is ${large.size.join(' x ')}`;
 }
 
+// Milliseconds. A busy computer gets half a second, and models on the graphics card took up to 16 seconds.
+const LONGEST_STILL = 2500;
 const CHECKS = {
   async page(folder) {
     copyFileSync(resolve(PAGE, '../Mochi.psd'), join(folder, 'Mochi.psd'));
@@ -155,11 +157,12 @@ const CHECKS = {
   async camera(folder) {
     if (!MATERIAL) return 'left out, as MATERIAL names no folder with face.jpg';
     copyFileSync(join(MATERIAL, 'face.jpg'), join(folder, 'face.jpg'));
-    const { asked, labels, label, body, light, size } = await open('camera', folder);
+    const { asked, labels, label, body, still, light, size } = await open('camera', folder);
     assert.deepEqual(asked[0], ['video']);
     assert(label, `the face is not followed: ${JSON.stringify([labels, light, size])}`);
     assert(body, `the body is not followed: ${JSON.stringify(labels)}`);
-    return [label, body].join(' / ');
+    assert(still < LONGEST_STILL, `the character stands still for ${still} ms while the camera starts`);
+    return `${label} / ${body} / never still for more than ${still} ms`;
   },
   async mock(folder) {
     const { video, audio, size } = await open('mock', folder);

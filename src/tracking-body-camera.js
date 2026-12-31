@@ -5,7 +5,7 @@ import { createSight } from './tracking-sight.js';
 import { createWatcher } from './tracking-watcher.js';
 
 // Milliseconds without an answer after which nobody knows where the arms are.
-// Without a graphics card an answer takes up to three seconds.
+// On a slow computer an answer takes up to three seconds.
 const LATE = 4000;
 // Seconds without anybody after which it is worth a word.
 const PATIENCE = 3;

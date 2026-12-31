@@ -104,23 +104,10 @@ export function paintFace({ x = 0, y = 0, shut = {}, mouth = 0, frown = false } 
   return canvas;
 }
 
-// What the editor needs from the browser for a camera that shows `seen.face`.
-// Every camera that was opened ends up in `cameras`.
-export function createCamera(seen, cameras = []) {
-  const landmarker = {
-    detectForVideo: (picture) => {
-      seen.picture = picture;
-      if (!seen.face) return { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] };
-      const { points, scores, matrix } = seenOf(seen.face);
-      return {
-        faceLandmarks: [points],
-        faceBlendshapes: [
-          { categories: Object.entries(scores).map(([categoryName, score]) => ({ categoryName, score })) },
-        ],
-        facialTransformationMatrixes: matrix ? [{ data: matrix }] : [],
-      };
-    },
-  };
+// What the editor needs from the browser to open a camera. Every one that was
+// opened ends up in `cameras`. Who looks into it is up to the workers, see
+// createTracking in fake-watcher.js.
+export function createCamera(cameras = []) {
   async function getUserMedia({ video }) {
     const camera = {
       stopped: false,
@@ -131,18 +118,13 @@ export function createCamera(seen, cameras = []) {
     cameras.push(camera);
     return { getTracks: () => [camera], getVideoTracks: () => [camera] };
   }
-  return {
-    performance,
-    navigator: { mediaDevices: { getUserMedia } },
-    importVision: async () => ({
-      FilesetResolver: { forVisionTasks: async () => ({}) },
-      FaceLandmarker: { createFromOptions: async () => landmarker },
-    }),
-  };
+  return { performance, navigator: { mediaDevices: { getUserMedia } } };
 }
 
+// The picture itself is empty. Only somebody who goes by its colors looks at it.
 export function attachVideo(elements) {
-  Object.assign(elements.camVideo, { readyState: 4, play: async () => {} });
+  const { onresize } = elements.camVideo;
+  elements.camVideo = Object.assign(createCanvas(320, 240), { readyState: 4, play: async () => {}, onresize });
   elements.camOverlay = createCanvas(320, 240);
 }
 

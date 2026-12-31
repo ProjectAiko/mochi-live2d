@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { vowelOf } from '../src/vowels.js';
-import { attachVideo, createCamera, settle } from './fake-camera.js';
+import { attachVideo, settle } from './fake-camera.js';
 import { createMicrophones } from './fake-microphone.js';
 import { speak } from './fake-voice.js';
+import { createTracking } from './fake-watcher.js';
 import { listeners, openEditor, sliderValues, whenever } from './open-editor.js';
 
 const FRAME = 1 / 60;
@@ -11,11 +12,11 @@ const FRAME = 1 / 60;
 // An editor with a microphone and with a camera that shows `seen.face`, and a way to let some seconds pass.
 async function openWithVoice(shapes, { noise, seen = {}, ...options } = {}) {
   const { browser, contexts, streams } = createMicrophones(speak(shapes, { noise }), options),
-    camera = createCamera(seen),
-    getUserMedia = (wish) => (wish.video ? camera : browser).navigator.mediaDevices.getUserMedia(wish),
+    camera = createTracking(seen),
+    getUserMedia = (wish) => (wish.video ? camera.globals : browser).navigator.mediaDevices.getUserMedia(wish),
     page = {},
     window = { AudioContext: browser.AudioContext, ...listeners(page) },
-    { elements, tick } = await openEditor({ ...camera, navigator: { mediaDevices: { getUserMedia } }, atob, window });
+    { elements, tick } = await openEditor({ ...camera.globals, navigator: { mediaDevices: { getUserMedia } }, atob, window });
   attachVideo(elements);
   // The pose moves without a picture of it, which would take most of the time.
   elements.screen.clientWidth = 0;
@@ -27,7 +28,14 @@ async function openWithVoice(shapes, { noise, seen = {}, ...options } = {}) {
       look(sliderValues(elements));
     }
   };
-  return { elements, streams, page, wait };
+  // The same with a camera, which answers after every picture.
+  const watch = async (seconds) => {
+    for (const end = time + seconds; time < end; ) {
+      wait(FRAME / 2);
+      await camera.settle();
+    }
+  };
+  return { elements, streams, page, wait, watch };
 }
 
 test('The mouth of the character says the vowels that somebody says', async () => {
@@ -100,16 +108,16 @@ test('A timeline has the mouth while nobody speaks, and a voice takes it over', 
 
 test('A camera has the mouth while nobody speaks, and a voice takes it over', async () => {
   const seen = { face: {} },
-    { elements: e, wait } = await openWithVoice([['rest', 4], ['i', 1]], { seen });
+    { elements: e, watch } = await openWithVoice([['rest', 4], ['i', 1]], { seen });
   await e.modeCamera.onclick();
   e.micToggle.onclick();
   await settle();
   // The camera gets to know the face before somebody opens the mouth without a sound.
-  wait(2);
+  await watch(2);
   seen.face = { mouth: { gap: 0.2 } };
-  wait(1.5);
+  await watch(1.5);
   assert.ok(sliderValues(e).open > 0.7, `${sliderValues(e).open}`);
-  wait(1);
+  await watch(1);
   assert.equal(vowelOf(sliderValues(e)), 'i');
 });
 

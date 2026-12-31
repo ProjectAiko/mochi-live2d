@@ -183,3 +183,40 @@ test('The hands have a model of their own, and come with what it calls their sig
   await settle();
   assert.equal(results[1][0].length, 0);
 });
+
+test('The face comes with what the model says about it', async () => {
+  const { watcher, results, seen, settle } = openWatcher({ face: { scores: { jawOpen: 0.4 } } }, 'face');
+  watcher.start();
+  await settle();
+  assert.match(seen.faceOptions.baseOptions.modelAssetPath, /^https:\/\/storage\.googleapis\.com\/.*face_landmarker\.task$/);
+  const { runningMode, numFaces, outputFaceBlendshapes, outputFacialTransformationMatrixes } = seen.faceOptions;
+  assert.deepEqual([runningMode, numFaces, outputFaceBlendshapes, outputFacialTransformationMatrixes], ['VIDEO', 1, true, true]);
+  watcher.watch(video, 10);
+  await settle();
+  const [[face, now]] = results;
+  assert.deepEqual([face.points.length, { ...face.scores }, face.matrix.length, now], [478, { jawOpen: 0.4 }, 16, 10]);
+  seen.face = null;
+  watcher.watch(video, 20);
+  await settle();
+  assert.deepEqual(results[1], [null, 20]);
+});
+
+test('A library that never comes counts as failed', async () => {
+  const browser = createWorkers(new Promise(() => {})),
+    watcher = createWatcher({ onSeen() {}, onChange() {} }, browser.globals, 'face');
+  watcher.start();
+  await browser.settle();
+  assert.equal(watcher.state, 'loading');
+  browser.workers[0].timers[0].act();
+  await browser.settle();
+  assert.deepEqual([watcher.state, watcher.reason], ['failed', 'timeout']);
+});
+
+test('The models stay off the graphics card, which the character needs', async () => {
+  for (const [task, options] of [['face', 'faceOptions'], ['body', 'options'], ['hands', 'handOptions']]) {
+    const { watcher, seen, settle } = openWatcher({}, task);
+    watcher.start();
+    await settle();
+    assert.equal(seen[options].baseOptions.delegate, 'CPU', task);
+  }
+});

@@ -14,6 +14,7 @@ import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
 import { sweepDuration, sweepYaw } from './turns.js';
 import { createBodyCamera } from './tracking-body-camera.js';
+import { createFaceCamera } from './tracking-face-camera.js';
 import { createHandCamera } from './tracking-hand-camera.js';
 import { createCalibration } from './tracking-calibration.js';
 import { createMicrophone } from './microphone.js';
@@ -913,7 +914,9 @@ async function main() {
   let camLastSample = 0;
   let camLastFaceSeen = 0;
   let camIdleActive = false;
-  let mpLandmarker = null;
+  // When the face model has seen the last picture, and how to mark the face in it.
+  let camFaceAt = null;
+  let camFaceMark = null;
   let mpState = 'idle'; // 'idle' | 'loading' | 'ready' | 'fallback'
   // A browser that blocks storage throws as soon as somebody touches it, so
   // nobody does before it is needed.
@@ -926,6 +929,13 @@ async function main() {
   const offline = createOfflineTracker(makeCanvas);
   const bodyCam = createBodyCamera(makeCanvas);
   const handCam = createHandCamera();
+  const faceCam = createFaceCamera({
+    onSeen: followModel,
+    onChange(next) {
+      if (next === 'ready') changeTracker('ready');
+      if (next === 'failed') changeTracker('fallback');
+    },
+  });
   let trackPose = createPoseTracker();
   const calmPose = Object.fromEntries([...smoothed, 'happyEye', ...picked].map((key) => [key, 0]));
   let camTarget = { ...calmPose };
@@ -1010,11 +1020,12 @@ async function main() {
     offline.restart();
     bodyCam.restart();
     handCam.restart();
+    faceCam.restart();
+    camFaceAt = camFaceMark = null;
     trackPose = createPoseTracker();
     camIdleActive = false;
     camLastFaceSeen = performance.now();
     smoother.reset();
-    showCamHint(null);
   }
   // The normal face, on request. What the offline tracker knows about it is only
   // good for this light and this place. A model that still loads takes it later.
@@ -1045,32 +1056,10 @@ async function main() {
     $('camForget').hidden = !hasProfile(storage);
   }
 
-  async function loadMediaPipe() {
+  function loadFaceModel() {
     if (mpState === 'ready' || mpState === 'loading') return;
     mpState = 'loading';
-    try {
-      const vision = await Promise.race([
-        import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 7000)),
-      ]);
-      const fileset = await vision.FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
-      );
-      mpLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
-        numFaces: 1,
-        outputFaceBlendshapes: true,
-        outputFacialTransformationMatrixes: true,
-      });
-      changeTracker('ready');
-    } catch {
-      changeTracker('fallback');
-    }
+    faceCam.start();
   }
 
   function stopCamera() {
@@ -1121,10 +1110,11 @@ async function main() {
         if (camOpening !== request) return;
       }
       restartTracking();
+      showCamHint(null);
       camTarget = { ...calmPose };
       if ($('camBox')) $('camBox').hidden = false;
       changeMode('camera');
-      loadMediaPipe();
+      loadFaceModel();
       if (camOpts.body) bodyCam.start();
       if (followsHands()) handCam.start();
       if (camOpts.mic) startMic();
@@ -1138,43 +1128,29 @@ async function main() {
     }
   }
 
-  // What the model sees in a picture, or null without a face.
-  function detectFace(video, now) {
-    const closeUp = bodyCam.enlarge(video);
-    let result;
-    try {
-      result = mpLandmarker.detectForVideo(closeUp?.picture ?? video, now);
-    } catch {
-      changeTracker('fallback');
-      return null;
-    }
-    const points = result.faceLandmarks?.[0];
-    if (!points) return null;
-    const scores = result.faceBlendshapes?.[0]?.categories ?? [];
-    const seen = {
-      points,
-      scores: Object.fromEntries(scores.map(({ categoryName, score }) => [categoryName, score])),
-      matrix: result.facialTransformationMatrixes?.[0]?.data,
-    };
-    return closeUp ? closeUp.toWhole(seen) : seen;
-  }
-
   const shapeOf = ({ videoWidth, videoHeight }) => videoHeight / videoWidth || 0.75;
 
-  // These two follow a face with and without the model. They return how to mark
-  // it in the picture, or null without a face.
-  function followModel(video, now, seconds) {
-    const seen = detectFace(video, now);
+  // These two follow a face with and without the model. The model answers whenever it is done with a picture that was
+  // taken at `now`. How to mark a face in the picture is null without one.
+  function followModel(seen, now) {
+    if (!camStream) return;
+    // An answer that took too long comes after a later picture has already counted as one without a face.
+    const before = camFaceAt ?? now - CAMERA_GAP,
+      seconds = Math.min(LONGEST_GAP, Math.max(0, now - before) / 1000),
+      shape = shapeOf($('camVideo'));
+    camFaceAt = Math.max(before, now);
+    camFaceMark = null;
     if (!seen) {
       if (calibration.miss(seconds)) finishCalibration('missed');
-      return null;
+      return;
     }
-    const face = measureFace(seen, shapeOf(video)),
+    const face = measureFace(seen, shape),
       news = calibration.see(face, seconds);
     if (news) finishCalibration(news);
     const options = { ...camOpts, leaning: bodyCam.leaning };
     if (calibration.normal) camTarget = { ...calmPose, ...trackPose(face, calibration.normal, options, seconds) };
-    return (ctx) => drawFace(ctx, seen.points, camTarget, tr, shapeOf(video));
+    const target = camTarget;
+    camFaceMark = (ctx) => drawFace(ctx, seen.points, target, tr, shape);
   }
   function followOffline(video) {
     const seen = offline.look(video);
@@ -1195,7 +1171,8 @@ async function main() {
     const news = camOpts.body && bodyCam.watch(video, now, { ...camOpts, painted: paintedArms() });
     if (followsHands()) handCam.watch(video, now, bodyCam.points);
     if (news && !calibration.isAsking) showCamHint('cam.body.' + news);
-    const mark = mpState === 'ready' ? followModel(video, now, seconds) : followOffline(video);
+    faceCam.watch(video, now, bodyCam.enlarge);
+    const mark = mpState === 'ready' ? camFaceMark : followOffline(video);
     if (mark) {
       camLastFaceSeen = now;
       camIdleActive = false;
@@ -1298,6 +1275,7 @@ async function main() {
     offline.restart();
     bodyCam.restart();
     handCam.restart();
+    faceCam.restart();
   };
   if ($('camClose')) $('camClose').onclick = () => changeMode('manual');
   function syncCamPrivacy() {
@@ -1383,7 +1361,7 @@ async function main() {
       btn = $('micToggle');
     if (btn) {
       btn.classList.toggle('on', isOn);
-      btn.textContent = '🎙️';
+      btn.textContent = '🎤';
       btn.title = tr(isOn ? 'cam.micOn' : 'cam.micOff');
       if (!isOn) btn.style?.setProperty('--mic-lvl', '0%');
     }
