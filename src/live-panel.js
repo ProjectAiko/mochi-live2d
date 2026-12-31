@@ -2,7 +2,7 @@ import { createFaceBar } from './face-bar.js';
 import { hotkeyScript } from './hotkey-script.js';
 import { createKeyList } from './key-list.js';
 import { hasKeys } from './keyframes.js';
-import { BACKGROUNDS, VIEWS, outputUrl, pageRequest } from './live-protocol.js';
+import { BACKGROUNDS, VIEWS, outputUrl, pageAddress, pageRequest } from './live-protocol.js';
 import { createLiveSession } from './live-session.js';
 
 const PREFS_KEY = 'mochi-live-v1';
@@ -116,7 +116,7 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
     mark('liveViews', 'view', view);
     mark('liveBackdrops', 'background', background);
     $('liveLow').checked = !!low;
-    $('liveUrl').value = outputUrl(window.location.href);
+    $('liveUrl').value = outputUrl(pageAddress(window));
     $('liveGuide').href = GUIDE + GUIDE_FOLDERS[editor.lang()] + 'OBS.md';
     $('liveAiko').hidden = !editor.isBuiltIn();
   }

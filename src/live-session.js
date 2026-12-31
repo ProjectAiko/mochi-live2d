@@ -5,6 +5,7 @@ import {
   characterDocument,
   documentId,
   isOutputUrl,
+  pageAddress,
   readMessage,
   settingsDocument,
 } from './live-protocol.js';
@@ -57,7 +58,7 @@ export function createLiveSession({
 
   const client = createClient({ onState: changeObs, onEvent: (type, data) => events[type]?.(data) });
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
-  const obs = createObsOutput({ request: client.request, page: window.location.href, isBlank, wait });
+  const obs = createObsOutput({ request: client.request, page: pageAddress(window), isBlank, wait });
   const voice = createLiveVoice({ obs, isThere: () => isTold, now: () => window.performance.now() });
   const popup = createOutputWindow({
     window,

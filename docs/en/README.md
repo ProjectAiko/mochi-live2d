@@ -368,6 +368,7 @@ npm test           # run the tests
 | `prompts/` | Layer separation prompts |
 | `tools/` | Scripts for building, previews and controlling OBS |
 | `test/` | Tests |
+| `desktop/` | Turns the editor into a [Mac program](../../desktop/README.md) |
 
 To deploy your own version, set **Settings → Pages → Source** to **GitHub Actions** in your repository. Every push to `main` then runs the tests and deploys through `.github/workflows/pages.yml`. The built files contain Aiko's artwork, so read the [license](#license) before you publish one.
 
@@ -381,7 +382,7 @@ The code and the character artwork have different licenses. See [LICENSE](../../
 
 | What | License |
 | --- | --- |
-| Code and layer separation prompts (`src/`, `tools/`, `test/`, `.github/`, `prompts/`) | [GNU GPL v3.0](../../LICENSE-CODE) |
+| Code and layer separation prompts (`src/`, `tools/`, `test/`, `.github/`, `prompts/`, `desktop/`) | [GNU GPL v3.0](../../LICENSE-CODE) |
 | Other programs in the built files (ag-psd, base64-js, pako, chibi-runtime, @anthropic-ai/sdk, @opentelemetry/api) | Their own licenses (MIT, Zlib, Apache-2.0), included in the built page |
 | 伏見アイコ(Aiko)'s artwork and media (`assets/mochi/`, `docs/media/`, and built files containing them) | [All Rights Reserved](../../LICENSE-ASSETS) |
 | Models and exports you make with your own artwork | Yours |

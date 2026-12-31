@@ -9,7 +9,7 @@ const PAGE = 'https://example.com/mochi/';
 
 // The editor, connected to that OBS. Frames and ticks only come when a test
 // asks for them, and so does the time.
-async function openLive() {
+async function openLive({ createDesktop } = {}) {
   const obs = createObs(),
     page = {},
     saved = {};
@@ -27,6 +27,7 @@ async function openLive() {
     location: new URL(PAGE),
     localStorage: { getItem: (key) => saved[key] ?? null, setItem: (key, text) => (saved[key] = text) },
   };
+  if (createDesktop) window.mochiDesktop = createDesktop((onTick) => (tick = onTick));
   class Worker {
     constructor() {
       tick = () => this.onmessage({});
@@ -377,6 +378,27 @@ test('A covered window still moves the output and draws nothing', async () => {
   assert.equal(drawn(), pictures);
   await frame();
   assert.equal(drawn(), pictures + 1);
+});
+
+// A web view slows down the workers of a hidden window as well.
+test('In the desktop program its clock moves the output of a hidden window', async () => {
+  const paces = [];
+  const createDesktop = (hand) => ({
+    page: 'file:///mochi/index.html',
+    save: async () => true,
+    createTicker(onTick) {
+      hand(onTick);
+      return { run: (interval) => paces.push(interval) };
+    },
+  });
+  const { elements: e, obs, frame, cover } = await openLive({ createDesktop });
+  assert.deepEqual(paces, [33]);
+  await frame();
+  const poses = obs.of('pose').length;
+  for (let i = 0; i < 30; i++) await cover(110);
+  assert.equal(obs.of('pose').length, poses + 30);
+  e.obsLeave.onclick();
+  assert.deepEqual(paces, [33, 0]);
 });
 
 // A browser that keeps no data for websites refuses even to hand out its storage.

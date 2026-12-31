@@ -526,6 +526,7 @@ export const DICT = {
     'status.loadedLimited': '設定を読み込みました（旧四隅値を ±250 px に制限）',
     'status.loaded': '設定を読み込みました',
     'status.loadFail': '読込失敗 ・ ',
+    'status.saveFail': '保存失敗 ・ ',
 
     'aria.canvas': 'キャラクタープレビュー',
     'aria.time': '再生位置',
@@ -1055,6 +1056,7 @@ export const DICT = {
     'status.loadedLimited': 'Settings loaded (legacy corners clamped to ±250 px)',
     'status.loaded': 'Settings loaded',
     'status.loadFail': 'Load failed · ',
+    'status.saveFail': 'Save failed · ',
 
     'aria.canvas': 'Character preview',
     'aria.time': 'Playback position',
@@ -1584,6 +1586,7 @@ export const DICT = {
     'status.loadedLimited': '設定已載入，舊版四角位移已限制在 ±250 px',
     'status.loaded': '設定已載入',
     'status.loadFail': '讀取失敗 ・ ',
+    'status.saveFail': '儲存失敗 ・ ',
 
     'aria.canvas': '角色預覽',
     'aria.time': '播放時間',
@@ -2113,6 +2116,7 @@ export const DICT = {
     'status.loadedLimited': '设置已加载，旧版四角位移已限制在 ±250 px',
     'status.loaded': '设置已加载',
     'status.loadFail': '读取失败 ・ ',
+    'status.saveFail': '保存失败 ・ ',
 
     'aria.canvas': '角色预览',
     'aria.time': '播放时间',

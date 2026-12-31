@@ -1,0 +1,13 @@
+{
+  "name": "mochi-live2d-desktop",
+  "private": true,
+  "type": "module",
+  "description": "Mochi Live2D in a window of its own",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node check.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

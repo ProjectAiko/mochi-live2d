@@ -1,0 +1,188 @@
+//! Only for check.js: the page tries out what the program adds, and tells here what came of it. The windows lie outside the screen, and files are chosen without a window, as nobody is there to press.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::{env, fs};
+
+use tauri::ipc::Response;
+use tauri::plugin::{Builder, TauriPlugin};
+use tauri::{AppHandle, Manager, PhysicalPosition, Url, WebviewWindow, WebviewWindowBuilder, Window, Wry};
+
+use crate::output::mac::look_for_covers;
+
+mod mac;
+
+/// The folder that check.js gives, and which part of all is to be tried.
+const FOLDER: &str = "MOCHI_CHECK";
+const PART: &str = "MOCHI_PART";
+/// The window that covers the others.
+const LID: &str = "lid";
+/// Dots each way that are left of a window on the screen.
+const LEFT: i32 = 24;
+/// What the user does at the next window for a file: `refuse` closes it without a choice, `break` takes a folder where nothing can be written.
+static NEXT: Mutex<String> = Mutex::new(String::new());
+/// The pages that would have opened in the browser.
+static SHOWN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn text(error: impl ToString) -> String {
+    error.to_string()
+}
+fn folder() -> Result<PathBuf, String> {
+    env::var_os(FOLDER).map(PathBuf::from).ok_or_else(|| format!("{FOLDER} is not set"))
+}
+
+/// Puts `window` behind the lower right corner of the screen, where only a little of it is left. Without that it would belong to no screen, which the web view does not expect.
+fn put_away(window: &Window) -> tauri::Result<()> {
+    window.set_decorations(false)?;
+    let Some(screen) = window.primary_monitor()? else {
+        return Ok(());
+    };
+    let (corner, size) = (screen.position(), screen.size().cast::<i32>());
+    window.set_position(PhysicalPosition::new(corner.x + size.width - LEFT, corner.y + size.height - LEFT))
+}
+
+/// Puts every window outside the screen, has the editor count as seen there, and runs the check in the page.
+pub fn plugin() -> TauriPlugin<Wry> {
+    let part = serde_json::Value::from(env::var(PART).unwrap_or_default());
+    let script = format!("window.mochiPart = {part};\n{}", include_str!("selftest.js"));
+    Builder::new("selftest")
+        .js_init_script(script)
+        .setup(|app, _| {
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory)?;
+            Ok(())
+        })
+        .on_window_ready(|window| {
+            if let Err(error) = put_away(&window) {
+                eprintln!("the window stays on the screen: {error}");
+            }
+        })
+        .on_webview_ready(|webview| {
+            if webview.label() != crate::WINDOW {
+                return; // the program itself sees to the others
+            }
+            let has_mock = env::var(PART).is_ok_and(|part| part == "mock");
+            let prepare = move |view: tauri::webview::PlatformWebview| {
+                look_for_covers(view.inner(), false);
+                if has_mock {
+                    mac::mock_devices(view.inner());
+                }
+            };
+            if let Err(error) = webview.with_webview(prepare) {
+                eprintln!("the page may be asleep: {error}");
+            }
+        })
+        .build()
+}
+
+pub fn show_in_browser(url: &Url) {
+    if let Ok(mut shown) = SHOWN.lock() {
+        shown.push(url.to_string());
+    }
+}
+
+pub fn to_save(_: &AppHandle, name: &str) -> Result<Option<PathBuf>, String> {
+    let next = NEXT.lock().map_err(text)?;
+    Ok(match next.as_str() {
+        "refuse" => None,
+        "break" => Some(folder()?.join("nowhere").join(name)),
+        _ => Some(folder()?.join(name)),
+    })
+}
+
+#[tauri::command]
+pub fn next_file(next: String) -> Result<(), String> {
+    *NEXT.lock().map_err(text)? = next;
+    Ok(())
+}
+
+/// A file that check.js has put into the folder.
+#[tauri::command]
+pub fn read_file(name: String) -> Result<Response, String> {
+    fs::read(folder()?.join(name)).map(Response::new).map_err(text)
+}
+
+fn cover(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|view| look_for_covers(view.inner(), true))?;
+    let blank = tauri::WebviewUrl::External(Url::parse("about:blank").map_err(tauri::Error::InvalidUrl)?);
+    WebviewWindowBuilder::new(app, LID, blank).always_on_top(true).focused(false).build()?;
+    // The web view looks for covers only when something changes, and the output window has been over this one before
+    window.hide()?;
+    window.show()
+}
+fn show(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|view| look_for_covers(view.inner(), false))?;
+    if let Some(lid) = app.get_webview_window(LID) {
+        lid.close()?;
+    }
+    app.show()?;
+    window.unminimize()?;
+    put_away(&window.as_ref().window())
+}
+
+/// Hides the window the way a user does, or shows it again.
+#[tauri::command]
+pub async fn hide(app: AppHandle, window: WebviewWindow, how: String) -> Result<(), String> {
+    match how.as_str() {
+        "minimize" => window.set_decorations(true).and_then(|()| window.minimize()), // without its frame it cannot
+        "program" => app.hide(),
+        "cover" => cover(&app, &window),
+        _ => show(&app, &window),
+    }
+    .map_err(text)
+}
+
+/// Presses the command key with `key`, or chooses what the menu has for it, and tells whether anything took it.
+#[tauri::command]
+pub async fn press_key(window: WebviewWindow, key: String, in_menu: bool) -> Result<bool, String> {
+    let (tell, hear) = std::sync::mpsc::channel();
+    window
+        .with_webview(move |view| {
+            let _ = tell.send(if in_menu { mac::choose(view.inner(), &key) } else { mac::press_key(view.inner(), &key) });
+        })
+        .map_err(text)?;
+    hear.recv().map_err(text)
+}
+
+/// What stands in the menus.
+#[tauri::command]
+pub async fn menu_words(app: AppHandle) -> Result<Vec<String>, String> {
+    let (tell, hear) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tell.send(mac::menu_words());
+    })
+    .map_err(text)?;
+    hear.recv().map_err(text)
+}
+
+/// The titles of the windows that are open, and the pages that went to the browser.
+#[tauri::command]
+pub async fn windows(app: AppHandle) -> Result<(Vec<String>, Vec<String>), String> {
+    let titles = app.webview_windows().values().map(WebviewWindow::title).collect::<Result<_, _>>().map_err(text)?;
+    Ok((titles, SHOWN.lock().map_err(text)?.clone()))
+}
+
+fn output(app: &AppHandle) -> Result<WebviewWindow, String> {
+    app.webview_windows().into_values().find(|window| window.label().starts_with("output")).ok_or_else(|| "there is no output window".into())
+}
+#[tauri::command]
+pub async fn close_output(app: AppHandle) -> Result<(), String> {
+    output(&app)?.close().map_err(text)
+}
+
+/// Takes a picture of the editor or of the output window.
+#[tauri::command]
+pub async fn picture(app: AppHandle, window: WebviewWindow, name: String, of_output: bool) -> Result<(), String> {
+    let file = folder()?.join(name);
+    let window = if of_output { output(&app)? } else { window };
+    window.with_webview(move |view| mac::picture(view.inner(), file)).map_err(text)
+}
+
+/// Writes down `text` and closes the program, by the red button or the way that the menu does.
+#[tauri::command]
+pub fn report(window: WebviewWindow, text: String, by_menu: bool) -> Result<(), String> {
+    fs::write(folder()?.join("report.json"), text).map_err(|error| error.to_string())?;
+    if by_menu {
+        return window.run_on_main_thread(mac::quit).map_err(|error| error.to_string());
+    }
+    window.close().map_err(|error| error.to_string())
+}
