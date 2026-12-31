@@ -26,6 +26,8 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
 
 Nothing to install and no account needed. Version v0.10.1 was released on 2026-12-28. See the [changelog](../../CHANGELOG.md).
 
+**There is a Mac program as well**, for Apple silicon and macOS 14 or later. Download it from the [releases](https://github.com/ProjectAiko/mochi-live2d/releases/latest). The first time, you have to allow the Mac to open it. See [Use the editor as a Mac program](./DESKTOP.md#download).
+
 **To build it yourself**, you need Node.js 22 or newer:
 
 ```sh
@@ -374,7 +376,7 @@ To deploy your own version, set **Settings → Pages → Source** to **GitHub Ac
 
 ## Roadmap
 
-Next is v1.0, which is planned to make arm tracking steadier, and to track wrists and fingers. See the [full roadmap](./ROADMAP.md).
+Next is v1.0, which is planned to make arm tracking steadier, and to track single fingers. See the [full roadmap](./ROADMAP.md).
 
 ## License
 

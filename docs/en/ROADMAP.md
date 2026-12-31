@@ -48,6 +48,14 @@ Latest release [v0.10.1](./README.md) · 2026-12-28
 - [x] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
 - [x] Shaping parts with points and triangles
 
+## v0.11 Moving Hands, Shape Sliders & Mac Program (Implemented, pending release)
+
+- [x] Wrists, palms and backs of the hands, and hand signs that follow the camera (experimental)
+- [x] Repainted hands, and six new hand signs
+- [x] New proportions, skin color and resting hands for Aiko
+- [x] Shapes for both ends of every slider
+- [x] A Mac program to download
+
 ## v1.0 Arm, Wrist & Finger Tracking
 
-- [ ] Steadier arm tracking, and tracking for wrists and fingers
+- [ ] Steadier arm tracking, and tracking for single fingers

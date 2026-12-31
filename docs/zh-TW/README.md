@@ -26,6 +26,8 @@ Mochi Live2D Studio 是在瀏覽器裡執行的 2D 角色編輯器。內建角�
 
 不用安裝，也不用註冊。v0.10.1 已於 2026-12-28 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
 
+**也有 Mac 程式**（Apple 晶片、macOS 14 以上），可以到[發布頁面](https://github.com/ProjectAiko/mochi-live2d/releases/latest)下載。第一次打開要多一個步驟，見 [Mac 程式](./DESKTOP.md#下載)。
+
 **在自己的電腦建置**，需要 Node.js 22 以上：
 
 ```sh
@@ -374,7 +376,7 @@ npm test           # 執行測試
 
 ## 開發路線圖
 
-下一版 v1.0 預計讓手臂追蹤更穩定，並加入手腕和手指的追蹤。完整規劃見[開發路線圖](./ROADMAP.md)。
+下一版 v1.0 預計讓手臂追蹤更穩定，並加入每根手指的追蹤。完整規劃見[開發路線圖](./ROADMAP.md)。
 
 ## 授權
 
