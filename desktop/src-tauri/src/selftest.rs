@@ -54,11 +54,16 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .js_init_script(script)
         .setup(|app, _| Ok(system::stay_behind(app)?))
         .on_window_ready(|window| {
+            eprintln!("DEBUG window ready {}", window.label());
+            if window.label() != crate::WINDOW && env::var("MOCHI_TRY").is_ok_and(|how| how == "stay") {
+                return;
+            }
             if let Err(error) = put_away(&window) {
                 eprintln!("the window stays on the screen: {error}");
             }
         })
         .on_webview_ready(|webview| {
+            eprintln!("DEBUG webview ready {}", webview.label());
             if webview.label() != crate::WINDOW {
                 return; // the program itself sees to the others
             }

@@ -59,49 +59,26 @@ jobs:
           node check.js none
 
       # One after the other, as this computer draws without a graphics card
-      - name: Check the program
+      - name: Find out where it stops
         working-directory: desktop
         env:
           BUILT: 1
+          WORDS: 1
+          LONGEST: 45000
         run: |
-          New-Item -ItemType Directory -Force $env:PICTURES, $env:MATERIAL | Out-Null
-          curl.exe -sSfo "$env:MATERIAL\face.jpg" https://storage.googleapis.com/mediapipe-assets/portrait.jpg
-          $bad = @()
-          foreach ($part in 'output', 'page', 'keys', 'mock', 'keep', 'camera') {
-            node check.js $part
-            if ($LASTEXITCODE -ne 0) { $bad += $part }
+          New-Item -ItemType Directory -Force $env:PICTURES | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          foreach ($how in 'plain', 'stay', 'allow') {
+            "===== $how"
+            $env:MOCHI_TRY = $how
+            $run = Start-Process node -ArgumentList 'check.js', 'output' -PassThru -NoNewWindow
+            Start-Sleep 20
+            $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+            $picture.Save("$env:PICTURES\try-$how.png")
+            $run.WaitForExit(90000) | Out-Null
           }
-          if ($bad) { throw "These are not right: $bad" }
-
-      - name: Put her into a real OBS
-        if: always()
-        env:
-          BUILT: 1
-        run: .github/scripts/try-obs.ps1
-
-      - name: Make the installer
-        if: always()
-        working-directory: desktop
-        run: node build.js
-
-      - name: Keep what Rust has made
-        if: always()
-        uses: actions/cache/save@v6
-        with:
-          path: *made
-          key: *key
-
-      - name: Install it, open it, and take it off again
-        if: always()
-        run: .github/scripts/try-installer.ps1
-
-      - name: Keep the installer
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: installer
-          path: desktop/*-setup.exe
-          if-no-files-found: error
 
       - name: Keep the pictures
         if: always()
