@@ -1,10 +1,12 @@
-# Mochi Live2D for the Mac
+# Use the editor as a Mac program
 
-[繁體中文](README.zh-TW.md)
+[日本語](../DESKTOP.md) · **English** · [Chinese (Traditional)](../zh-TW/DESKTOP.md) · [Chinese (Simplified)](../zh-CN/DESKTOP.md)
 
-This turns the editor into a Mac program with [Tauri](https://tauri.app), which is written in Rust. Double-click `Mochi Live2D.app` and it opens, without a browser.
+You can build the editor as a Mac program. Double-click `Mochi Live2D.app` and it opens, without a browser. It is made with [Tauri](https://tauri.app), which is written in Rust.
 
-It shows the same `dist/index.html` as the website. There is no second version of the editor, so making the program again is all it takes after a change.
+It shows the same `dist/index.html` as the browser. There is no second version of the editor, so building the program again is all it takes after a change.
+
+> The built-in Aiko cannot be used on streams or passed on without written permission. The icon shows her as well. See the [artwork license](../../LICENSE-ASSETS).
 
 ## What differs from a browser
 
@@ -15,31 +17,34 @@ It shows the same `dist/index.html` as the website. There is no second version o
 | The address for OBS | The program puts a copy of the page into `~/Library/Application Support/io.github.projectaiko.mochi-live2d/obs/`, and OBS opens that one. The character goes on in OBS after the program is closed |
 | A window that is covered, minimized or hidden | Rust keeps the time, so what goes to OBS and to the output window does not slow down |
 | Links to other sites | Open in your browser |
-| Characters and settings | Kept apart from those in your browser. To move them, press “Back up project” in the browser and “Restore as new” in the program |
+| Characters and settings | Kept apart from those in your browser. To move them, press **Back up project** in the browser and **Restore as new** in the program |
 
 The tracking by the camera still loads its models from the internet, and does not work without it.
 
-## Make the program
+## Build the program
 
-You need Rust (in `~/.cargo`) and Node.js 22 or later. Build the page in the folder above first:
-
-```sh
-npm install
-npm run build
-```
-
-Then do the same in this folder:
+You need Rust (in `~/.cargo`) and Node.js 22 or later. Build the page in the folder of the repository first:
 
 ```sh
 npm install
 npm run build
 ```
 
-The first time takes a few minutes, later ones about one. `Mochi Live2D.app` ends up in this folder. Compiling uses four cores. Set `CARGO_BUILD_JOBS` for another number.
+Then build the program in `desktop/`:
 
-The program is not ready to be handed out. It is signed for your own computer only and not notarized by Apple, and it does not yet contain the licenses of the Rust libraries in it. The Mac may ask for the camera and the microphone again each time you make it.
+```sh
+cd desktop
+npm install
+npm run build
+```
+
+The first time takes a few minutes, later ones about one. `Mochi Live2D.app` ends up in `desktop/`. Compiling uses four cores. Set `CARGO_BUILD_JOBS` for another number.
+
+The program is not ready to be handed out. It is signed for your own computer only and not notarized by Apple, and it does not yet contain the licenses of the Rust libraries in it. The Mac may ask for the camera and the microphone again each time you build it.
 
 ## Check it
+
+Run these in `desktop/`:
 
 ```sh
 npm run check                 # everything, with the unit tests in Rust
@@ -62,15 +67,13 @@ The check opens real windows, of which only a corner shows at the lower right of
 
 | File | What it does |
 | --- | --- |
-| [src-tauri/src/main.rs](src-tauri/src/main.rs) | Opens the window and remembers its place |
-| [src-tauri/src/bridge.js](src-tauri/src/bridge.js) | Gives the page what a browser has and a program lacks: saving, questions, a clock |
-| [src-tauri/src/files.rs](src-tauri/src/files.rs) | Writes files, large ones piece by piece |
-| [src-tauri/src/output.rs](src-tauri/src/output.rs) | The copy for OBS, the output window, and links |
-| [src-tauri/src/pace.rs](src-tauri/src/pace.rs) | The clock for windows that nobody sees |
-| [src-tauri/src/menu.rs](src-tauri/src/menu.rs) | The menus, in the language of the page |
-| [src-tauri/words/](src-tauri/words/) | What the Mac shows when it asks for the camera and the microphone |
-| [icon/icon.js](icon/icon.js) | Paints the icon |
+| [main.rs](../../desktop/src-tauri/src/main.rs) | Opens the window and remembers its place |
+| [bridge.js](../../desktop/src-tauri/src/bridge.js) | Gives the page what a browser has and a program lacks: saving, questions, a clock |
+| [files.rs](../../desktop/src-tauri/src/files.rs) | Writes files, large ones piece by piece |
+| [output.rs](../../desktop/src-tauri/src/output.rs) | The copy for OBS, the output window, and links |
+| [pace.rs](../../desktop/src-tauri/src/pace.rs) | The clock for windows that nobody sees |
+| [menu.rs](../../desktop/src-tauri/src/menu.rs) | The menus, in the language of the page |
+| [words/](../../desktop/src-tauri/words/) | What the Mac shows when it asks for the camera and the microphone |
+| [icon.js](../../desktop/icon/icon.js) | Paints the icon |
 
 There is only a version for the Mac so far (macOS 14 or later). Parts of the code allow for Windows, but nobody has compiled or tried it there.
-
-The icon shows 伏見アイコ(Aiko) and has the same [license](../LICENSE-ASSETS) as her other artwork.

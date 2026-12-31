@@ -368,7 +368,7 @@ npm test           # 執行測試
 | `prompts/` | 拆圖提示詞 |
 | `tools/` | 建置、預覽和控制 OBS 的工具 |
 | `test/` | 測試 |
-| `desktop/` | 把編輯器做成 [Mac 程式](../../desktop/README.zh-TW.md) |
+| `desktop/` | 把編輯器做成 [Mac 程式](./DESKTOP.md) |
 
 要部署自己的版本，在儲存庫的 **Settings → Pages → Source** 選擇 **GitHub Actions**。之後每次推送到 `main`，`.github/workflows/pages.yml` 都會測試並發佈。建置檔案含有 Aiko 的圖像，公開自己的版本前請先看[授權](#授權)。
 
@@ -384,7 +384,7 @@ npm test           # 執行測試
 | --- | --- |
 | 程式碼和拆圖提示詞（`src/`、`tools/`、`test/`、`.github/`、`prompts/`、`desktop/`） | [GNU GPL v3.0](../../LICENSE-CODE) |
 | 建置檔案裡的其他程式（ag-psd、base64-js、pako、chibi-runtime、@anthropic-ai/sdk、@opentelemetry/api） | 各自的授權（MIT、Zlib、Apache-2.0），全文附在建置出來的網頁裡 |
-| 伏見アイコ(Aiko) 的立繪和素材（`assets/mochi/`、`docs/media/`，以及含有這些圖像的建置檔案） | [保留所有權利](../../LICENSE-ASSETS) |
+| 伏見アイコ(Aiko) 的立繪和素材（`assets/mochi/`、`docs/media/`、`desktop/` 的程式圖示，以及含有這些圖像的建置檔案） | [保留所有權利](../../LICENSE-ASSETS) |
 | 你用自己的圖製作的模型和匯出檔案 | 屬於你 |
 
 Aiko 的素材只能用來建置、測試和試用本專案。未經書面許可，不得用於其他專案或直播、重新散佈、商業使用或訓練 AI。

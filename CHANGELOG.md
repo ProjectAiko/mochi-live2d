@@ -17,7 +17,7 @@
 - 「変形」タブの「形を変えるとき」で、ポーズタブのほとんどのスライダーを選べるようになりました。左端と右端に別々の形を付けると、途中の形は自動でなめらかにつながります。どのパーツでも使えます。
 - 形を変えてあるスライダーや顔の向きは一覧に並び、押すとその姿勢に戻れます。
 - 新しく選べるようになったスライダーの形は、v0.10 以前では使えません。v0.10 以前で開いて保存し直すと、その形は失われます。
-- エディターを Mac アプリとしてビルドできるようになりました。ブラウザなしで開き、ウインドウが隠れていても OBS への動きは遅くなりません。作り方は [`desktop/`](./desktop/README.md)（英語）をご覧ください。ダウンロードできるアプリはまだありません。
+- エディターを Mac アプリとしてビルドできるようになりました。ブラウザなしで開き、ウインドウが隠れていても OBS への動きは遅くなりません。作り方は [Mac アプリとして使う](docs/DESKTOP.md)をご覧ください。ダウンロードできるアプリはまだありません。
 - このバージョンで書き出したバックアップは、v0.10 以前では読み込めません。新しいサインや手の甲側のサインを使ったモーションと設定、レイヤーの順番を変えた設定も同じです。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
 
 ### English
@@ -33,7 +33,7 @@
 - In the Shape tab, When to Use This Shape now offers nearly all sliders of the Pose tab. Give each end of a slider a shape of its own, and everything in between follows smoothly. This works for every part.
 - A list shows the sliders and the directions of the head that have a shape already. Click one to go back to that pose.
 - v0.10 and earlier do not know the shapes of the sliders that are new here. Opening and saving them there loses these shapes.
-- You can build the editor as a Mac program. It opens without a browser, and what it sends to OBS does not slow down while its window is hidden. See [`desktop/`](./desktop/README.md). There is no program to download yet.
+- You can build the editor as a Mac program. It opens without a browser, and what it sends to OBS does not slow down while its window is hidden. See [Use the editor as a Mac program](docs/en/DESKTOP.md). There is no program to download yet.
 - Backups made with this version cannot be opened in v0.10 or earlier. Neither can motions and settings that use the new signs or the back of a hand, or settings with a changed layer order. After you update, press Reload in the Live tab so that OBS uses the new version too.
 
 ### 繁體中文
@@ -49,7 +49,7 @@
 - 「變形」分頁的「套用時機」現在可以選姿勢分頁的幾乎每個滑桿。最左和最右各調一個形狀，中間會自動平順地過渡，每個部位都能用。
 - 已經調過形狀的滑桿和轉頭方向會列出來，按一下就能回到那個姿勢。
 - 這次新增的滑桿形狀，v0.10 和更早的版本用不了；用那些版本開啟再存檔，這些形狀會消失。
-- 可以把編輯器做成 Mac 程式，不用瀏覽器就能開。視窗被蓋住或隱藏時，送到 OBS 的動作也不會變慢。做法見 [`desktop/`](./desktop/README.zh-TW.md)。目前還沒有提供下載。
+- 可以把編輯器做成 Mac 程式，不用瀏覽器就能開。視窗被蓋住或隱藏時，送到 OBS 的動作也不會變慢。做法見[做成 Mac 程式](docs/zh-TW/DESKTOP.md)。目前還沒有提供下載。
 - 這一版存的備份檔，v0.10 和更早的版本讀不到。用到新手勢或手背的動作和設定檔、改過圖層順序的設定檔也一樣。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
 
 ### 简体中文
@@ -65,7 +65,7 @@
 - “变形”标签页的“应用时机”现在可以选姿势标签页的几乎每个滑块。最左和最右各调一个形状，中间会自动平滑过渡，每个部位都能用。
 - 已经调过形状的滑块和转头方向会列出来，点一下就能回到那个姿势。
 - 这次新增的滑块形状，v0.10 和更早的版本用不了；用那些版本打开再保存，这些形状会消失。
-- 可以把编辑器做成 Mac 程序，不用浏览器就能打开。窗口被遮住或隐藏时，发送到 OBS 的动作也不会变慢。做法见 [`desktop/`](./desktop/README.md)（英文）。目前还没有提供下载。
+- 可以把编辑器做成 Mac 程序，不用浏览器就能打开。窗口被遮住或隐藏时，发送到 OBS 的动作也不会变慢。做法见[做成 Mac 程序](docs/zh-CN/DESKTOP.md)。目前还没有提供下载。
 - 这一版保存的备份文件，v0.10 和更早的版本读不到。用到新手势或手背的动作和设置文件、改过图层顺序的设置文件也一样。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
 
 ## [0.10.1] - 2026-12-28
