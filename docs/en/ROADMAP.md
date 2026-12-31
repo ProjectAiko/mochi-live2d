@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.10.1](./README.md) · 2026-12-28
+Latest release [v0.11.0](./README.md) · 2026-12-31
 
 ## v0.4 Character Editor (Completed)
 
@@ -48,7 +48,7 @@ Latest release [v0.10.1](./README.md) · 2026-12-28
 - [x] Auto-fitted rigs, warp meshes, and physics presets for diverse character proportions
 - [x] Shaping parts with points and triangles
 
-## v0.11 Moving Hands, Shape Sliders & Mac Program (Implemented, pending release)
+## v0.11 Moving Hands, Shape Sliders & Mac Program (Completed)
 
 - [x] Wrists, palms and backs of the hands, and hand signs that follow the camera (experimental)
 - [x] Repainted hands, and six new hand signs

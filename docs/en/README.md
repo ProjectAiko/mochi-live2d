@@ -24,7 +24,7 @@ Mochi Live2D Studio is a 2D character editor that runs in your browser. The buil
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/Try%20it%20online-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="Try Mochi Live2D Studio online"></a>
 </p>
 
-Nothing to install and no account needed. Version v0.10.1 was released on 2026-12-28. See the [changelog](../../CHANGELOG.md).
+Nothing to install and no account needed. Version v0.11.0 was released on 2026-12-31. See the [changelog](../../CHANGELOG.md).
 
 **There is a Mac program as well**, for Apple silicon and macOS 14 or later. Download it from the [releases](https://github.com/ProjectAiko/mochi-live2d/releases/latest). The first time, you have to allow the Mac to open it. See [Use the editor as a Mac program](./DESKTOP.md#download).
 
