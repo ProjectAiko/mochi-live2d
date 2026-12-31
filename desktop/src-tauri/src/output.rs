@@ -47,17 +47,11 @@ fn open_output(app: &AppHandle, features: NewWindowFeatures) -> tauri::Result<We
         .window_features(features)
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .browser_accelerator_keys(false)
-        .on_navigation(|url| {
-            eprintln!("DEBUG output goes to {url}");
-            may_go(url)
-        })
-        .on_page_load(|_, load| eprintln!("DEBUG output {:?} {}", load.event(), load.url()))
+        .on_navigation(may_go)
         .on_document_title_changed(|window, title| {
             let _ = window.set_title(&title); // capture programs find the window by it
         });
-    eprintln!("DEBUG builds");
     let window = builder.build()?;
-    eprintln!("DEBUG built");
     draw_always(&window)?;
     let output = window.clone();
     window.on_window_event(move |event| {
@@ -159,23 +153,10 @@ pub fn may_go(url: &Url) -> bool {
 
 /// Gives the output page its window when the page asks for one.
 pub fn open(app: &AppHandle, url: &Url, features: NewWindowFeatures) -> NewWindowResponse<Wry> {
-    let how = std::env::var("MOCHI_TRY").unwrap_or_default();
-    eprintln!("DEBUG asked for {url} try {how}");
-    let beat = app.clone();
-    std::thread::spawn(move || for at in 0..12 {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        let _ = beat.run_on_main_thread(move || eprintln!("DEBUG main thread alive {at}"));
-    });
-    if how == "allow" {
-        return NewWindowResponse::Allow;
-    }
     let is_own = if cfg!(target_os = "macos") { crate::is_own(url) } else { may_go(url) }; // on Windows nobody has asked yet
     if is_own {
         match open_output(app, features) {
-            Ok(window) => {
-                eprintln!("DEBUG hands it over");
-                return NewWindowResponse::Create { window };
-            }
+            Ok(window) => return NewWindowResponse::Create { window },
             Err(error) => eprintln!("the output window did not open: {error}"),
         }
     }

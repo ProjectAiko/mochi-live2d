@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { APP, HERE, ON_WINDOWS, cargo, tauri } from './cargo.js';
 import { PAGE, gather } from './web.js';
 
-const LONGEST = +(process.env.LONGEST ?? 100000); // milliseconds that one part may take
+const LONGEST = 100000; // milliseconds that one part may take
 const NAME = 'Mochi Check';
 const PROGRAM = join(APP, 'target/release', ON_WINDOWS ? 'mochi-live2d.exe' : `bundle/macos/${NAME}.app/Contents/MacOS/mochi-live2d`);
 const MATERIAL = process.env.MATERIAL; // a folder with face.jpg, a picture of somebody
