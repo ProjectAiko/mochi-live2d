@@ -13,7 +13,7 @@
 <p align="center"><b>在瀏覽器裡，把分層立繪調成會動的角色。</b></p>
 
 <p align="center">
-  <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio 操作示範：在編輯器裡調整伏見アイコ的圖層並播放動作" width="840">
+  <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio 操作示範：切換伏見アイコ的表情、轉頭、比手勢，再用滑桿帶動手臂和袖子" width="840">
 </p>
 
 Mochi Live2D Studio 是在瀏覽器裡執行的 2D 角色編輯器。內建角色**伏見アイコ(Aiko)** 有 74 個圖層，打開就能轉頭、換表情、看頭髮擺動，也可以匯入自己的 PSD 做成新角色。編輯和存檔都在你的瀏覽器裡完成。

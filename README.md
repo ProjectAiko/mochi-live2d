@@ -13,7 +13,7 @@
 <p align="center"><b>レイヤー分けしたイラストを、ブラウザで動くキャラクターに。</b></p>
 
 <p align="center">
-  <img src="./docs/media/mochi-studio-demo.gif" alt="Mochi Live2D Studio の操作デモ。伏見アイコのレイヤーを調整し、動きを再生している様子" width="840">
+  <img src="./docs/media/mochi-studio-demo.gif" alt="Mochi Live2D Studio の操作デモ。伏見アイコの表情、顔の向き、手のサインを変え、スライダーで腕と袖を動かしている様子" width="840">
 </p>
 
 Mochi Live2D Studio は、ブラウザで動く 2D キャラクターエディターです。内蔵キャラクターの**伏見アイコ(Aiko)** は 74 枚のレイヤーでできていて、開いてすぐに顔の向きや表情、髪の揺れを試せます。自分の PSD を読み込んで、新しいキャラクターを作ることもできます。編集と保存はブラウザ内で完結します。

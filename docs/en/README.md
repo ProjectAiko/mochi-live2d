@@ -13,7 +13,7 @@
 <p align="center"><b>Turn layered artwork into a moving character, right in your browser.</b></p>
 
 <p align="center">
-  <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio in use: adjusting the layers of 伏見アイコ in the editor and playing her motions" width="840">
+  <img src="../media/mochi-studio-demo.gif" alt="Mochi Live2D Studio in use: changing the expression, head direction and hand signs of 伏見アイコ, then moving her arm and sleeve with a slider" width="840">
 </p>
 
 Mochi Live2D Studio is a 2D character editor that runs in your browser. The built-in character, **伏見アイコ(Aiko)**, has 74 layers, so you can try head turns, expressions and hair physics as soon as the page opens. You can also import your own PSD as a new character. Editing and saving happen in your browser.
