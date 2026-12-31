@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shotsOf, stageCamera } from '../src/camera.js';
 import { neutral } from '../src/motion.js';
-import { createWindow, openEditor, poseRows, TextUrl } from './open-editor.js';
+import { createWindow, openEditor, poseRows, TextUrl, whenever } from './open-editor.js';
 import { doc } from './arm-stage.js';
 
 const near = (actual, expected, far = 1.5) =>
@@ -45,7 +45,6 @@ async function openShapes(part, view, isLive = false) {
   const choose = (tool) => e.pointTools.children.find(({ dataset }) => dataset.tool === tool).onclick();
   return { e, at, closest, saved, drag, choose, show, click: (place) => drag(place, place) };
 }
-const whenever = (e, key) => e.pointKeys.children.find(({ dataset }) => dataset.when === key).onclick();
 const CORNERS = [[800, 960], [950, 960], [800, 1080], [950, 1080]];
 
 test('Points are added with a click, and change the shape of a part when somebody drags them', async () => {
@@ -104,7 +103,8 @@ test('A shape for a pose is made in that pose, and the character goes back to it
   drag([875, 1020], [905, 1020]);
   const { keys } = (await saved()).shapes.skirt;
   assert.deepEqual(Object.keys(keys), ['leanRight']);
-  assert.ok(e.pointKeys.children.find(({ dataset }) => dataset.when === 'leanRight').classList.contains('edited'));
+  assert.ok(e.pointHigh.classList.contains('edited'));
+  assert.ok(!e.pointLow.classList.contains('edited'));
 
   lean.children[1].value = 4;
   lean.children[1].oninput();
@@ -118,6 +118,49 @@ test('A shape for a pose is made in that pose, and the character goes back to it
   whenever(e, 'leanRight');
   whenever(e, 'always');
   assert.equal(leaning(), 0);
+});
+
+test('A slider shows the shape between its two ends, which are where somebody changes it', async () => {
+  const { e, saved, show } = await openShapes('foreR', 1), { elbowR } = poseRows(e), bend = () => +elbowR.children[1].value,
+    press = (key) => e.screen.onkeydown({ key, shiftKey: true, preventDefault() {} }),
+    slide = (value) => {
+      e.pointAmount.value = String(value);
+      e.pointAmount.oninput();
+      show();
+    };
+  e.pointsAuto.onclick();
+  show();
+  assert.equal(e.pointSlider.hidden, true);
+  whenever(e, 'elbowR-');
+  show();
+  assert.deepEqual([e.pointSlider.hidden, bend(), e.pointAmount.min, e.pointAmount.max], [false, -140, -140, 130]);
+  press('PageDown');
+  press('ArrowRight');
+  slide(65);
+  assert.equal(bend(), 65);
+  assert.match(e.pointHint.textContent, /左端か右端/);
+  press('PageDown');
+  press('ArrowRight');
+  assert.equal(bend(), 130, 'It goes to the closer end first');
+  press('ArrowRight');
+  assert.deepEqual(Object.keys((await saved()).shapes.foreR.keys), ['elbowR-', 'elbowR+']);
+  assert.ok(e.pointLow.classList.contains('edited') && e.pointHigh.classList.contains('edited'));
+  e.pointMiddle.onclick();
+  assert.equal(bend(), 0);
+
+  // The slider of the pose tab moves the one next to the points as well.
+  elbowR.children[1].value = 20;
+  elbowR.children[1].oninput();
+  assert.equal(+e.pointAmount.value, 20);
+
+  const [low, high] = e.pointUsed.children;
+  assert.match(low.textContent, /-140°/);
+  low.onclick();
+  assert.equal(bend(), -140);
+  assert.equal(e.pointUsed.children.length, 2);
+  assert.match(high.textContent, /130°/);
+  whenever(e, 'breath+');
+  assert.equal(e.pointLow.hidden, true, 'There is nothing below the start of this one');
 });
 
 test('Nobody changes the shape of a direction while a face covers it', async () => {

@@ -9,7 +9,7 @@ import { characterDocument, documentId, settingsDocument, splitDocument } from '
 import { neutral } from '../src/motion.js';
 import { createOutput } from '../src/output.js';
 import { createCharacterStore } from '../src/storage.js';
-import { openEditor } from './open-editor.js';
+import { openEditor, whenever } from './open-editor.js';
 import { aiko, doc, resized } from './other-character.js';
 
 initializeCanvas(createCanvas);
@@ -149,7 +149,7 @@ test('The view stays with the mouth and the eyes of a character that has only so
     e.pointTarget.value = part;
     e.pointTarget.onchange();
     tick(20);
-    e.pointKeys.children.find(({ dataset }) => dataset.when === when).onclick();
+    whenever(e, when);
     tick(40);
     await null;
     tick(60);

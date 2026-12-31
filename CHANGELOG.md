@@ -14,6 +14,9 @@
 - Aiko の上腕を内側に広げ、体に隠れて細く見えないようにしました。
 - Aiko の腕をまっすぐ上げると、袖が下に垂れるようになりました。この形は「変形」タブの点で作ってあるので、直したり消したりできます。
 - カメラで動かすとき、「右腕 上げ」「左腕 上げ」は 45 度までになりました。それより高く上げた分は、ひじを曲げて表します。
+- 「変形」タブの「形を変えるとき」で、ポーズタブのほとんどのスライダーを選べるようになりました。左端と右端に別々の形を付けると、途中の形は自動でなめらかにつながります。どのパーツでも使えます。
+- 形を変えてあるスライダーや顔の向きは一覧に並び、押すとその姿勢に戻れます。
+- 新しく選べるようになったスライダーの形は、v0.10 以前では使えません。v0.10 以前で開いて保存し直すと、その形は失われます。
 - このバージョンで書き出したバックアップは、v0.10 以前では読み込めません。新しいサインや手の甲側のサインを使ったモーションと設定、レイヤーの順番を変えた設定も同じです。更新したあとは、「配信」タブの「再読み込み」で OBS も新しくしてください。
 
 ### English
@@ -26,6 +29,9 @@
 - Aiko's upper arms reach further inwards, so they no longer look thin where the body covers them.
 - Aiko's sleeves hang down when she raises a straight arm. They do so with points in the Shape tab, which you can change or delete.
 - With the camera, R-Arm Up and L-Arm Up now stop at 45 degrees. The elbow bends for whatever is above that.
+- In the Shape tab, When to Use This Shape now offers nearly all sliders of the Pose tab. Give each end of a slider a shape of its own, and everything in between follows smoothly. This works for every part.
+- A list shows the sliders and the directions of the head that have a shape already. Click one to go back to that pose.
+- v0.10 and earlier do not know the shapes of the sliders that are new here. Opening and saving them there loses these shapes.
 - Backups made with this version cannot be opened in v0.10 or earlier. Neither can motions and settings that use the new signs or the back of a hand, or settings with a changed layer order. After you update, press Reload in the Live tab so that OBS uses the new version too.
 
 ### 繁體中文
@@ -38,6 +44,9 @@
 - Aiko 的上臂往內側加寬，被身體遮住後不會再顯得太細。
 - Aiko 把手臂伸直舉起時，袖子會往下垂。這個形狀是用「變形」分頁的點做的，可以自己調整或刪掉。
 - 用鏡頭帶動時，「右手抬高」「左手抬高」最多到 45 度，再高的部分改用彎手肘來表現。
+- 「變形」分頁的「套用時機」現在可以選姿勢分頁的幾乎每個滑桿。最左和最右各調一個形狀，中間會自動平順地過渡，每個部位都能用。
+- 已經調過形狀的滑桿和轉頭方向會列出來，按一下就能回到那個姿勢。
+- 這次新增的滑桿形狀，v0.10 和更早的版本用不了；用那些版本開啟再存檔，這些形狀會消失。
 - 這一版存的備份檔，v0.10 和更早的版本讀不到。用到新手勢或手背的動作和設定檔、改過圖層順序的設定檔也一樣。更新後，請在「直播」分頁按「重新載入」，讓 OBS 也換成新版。
 
 ### 简体中文
@@ -50,6 +59,9 @@
 - Aiko 的上臂往内侧加宽，被身体遮住后不会再显得太细。
 - Aiko 把手臂伸直举起时，袖子会往下垂。这个形状是用“变形”标签页的点做的，可以自己调整或删掉。
 - 用镜头带动时，“右手抬高”“左手抬高”最多到 45 度，再高的部分改用弯手肘来表现。
+- “变形”标签页的“应用时机”现在可以选姿势标签页的几乎每个滑块。最左和最右各调一个形状，中间会自动平滑过渡，每个部位都能用。
+- 已经调过形状的滑块和转头方向会列出来，点一下就能回到那个姿势。
+- 这次新增的滑块形状，v0.10 和更早的版本用不了；用那些版本打开再保存，这些形状会消失。
 - 这一版保存的备份文件，v0.10 和更早的版本读不到。用到新手势或手背的动作和设置文件、改过图层顺序的设置文件也一样。更新后，请在“直播”标签页点击“重新加载”，让 OBS 也换成新版。
 
 ## [0.10.1] - 2026-12-28

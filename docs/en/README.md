@@ -138,7 +138,13 @@ In the **Shape** tab, you can put points on the hair, the eyes, the mouth, the c
 
 The new shape follows the physics and the movements of the body.
 
-Under **When to Use This Shape**, you can limit a shape to a certain movement: the current direction of the head, closed eyes, an open mouth, a leaning body or a raised arm. The character takes that pose, and you drag the points in it. On the way to the pose, the shape changes little by little. Several shapes can add up.
+**When to Use This Shape** works like the parameters of Live2D:
+
+- Choose a slider, such as **R-Elbow Bend**, move it all the way to one end, and drag the points. Each end can have a shape of its own, and everything in between follows smoothly. Nearly all sliders of the Pose tab are there, for every part.
+- Choose **Head Turn (9 Directions)** for a shape in each of the nine directions.
+- Choose **Always** for a shape that never goes away.
+
+The shapes of several sliders add up. Below the slider is a list of those that have a shape already. Click one to go back to it.
 
 > A raised arm shows the palm, which is another picture. To change its shape, choose **Open Palm** under **Part**. The fist, the peace sign and the other hand signs work the same way. Both hands share these pictures, so the shape changes on both.
 

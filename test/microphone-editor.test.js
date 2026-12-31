@@ -4,7 +4,7 @@ import { vowelOf } from '../src/vowels.js';
 import { attachVideo, createCamera, settle } from './fake-camera.js';
 import { createMicrophones } from './fake-microphone.js';
 import { speak } from './fake-voice.js';
-import { listeners, openEditor, sliderValues } from './open-editor.js';
+import { listeners, openEditor, sliderValues, whenever } from './open-editor.js';
 
 const FRAME = 1 / 60;
 
@@ -207,7 +207,7 @@ test('A microphone that does not open says why', async () => {
 
 test('The mouth stays open for its shape while the microphone is on', async () => {
   const { elements: e, wait } = await openWithVoice([['rest', 5]]),
-    choose = (key) => e.pointKeys.children.find(({ dataset }) => dataset.when === key).onclick();
+    choose = (key) => whenever(e, key);
   e.tabs.children.find(({ dataset }) => dataset.tab === 'warp').onclick();
   e.micToggle.onclick();
   await settle();

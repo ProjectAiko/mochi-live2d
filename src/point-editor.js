@@ -1,9 +1,10 @@
 // Lets somebody put points on a part, connect them, and drag them to change its shape.
 import { closeUp } from './camera.js';
 import { isSign } from './hands.js';
+import { upperBody } from './keyframes.js';
 import { clamp } from './motion.js';
 import { boxOf, pointsFor, shapedParts } from './part-points.js';
-import { ALWAYS, POSES, weigher } from './shape-keys.js';
+import { ALWAYS, POSES, SLIDERS, weigher } from './shape-keys.js';
 import { onPicture, onStage, stretched, unstretched } from './shaper.js';
 import {
   addPoint, dragPoint, EMPTY, GROUPS, movesAt, MOST_POINTS, netOf, placePoint, removePoint, resetKey, spreadAnew,
@@ -16,6 +17,9 @@ const GRIP = 13;
 // The keys that move the selected point.
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const TURN = 'turn';
+const isBody = ({ control }) => upperBody.includes(control) || control === 'breath';
+// Most sliders of the body are in degrees, and the others go to 1.
+const amountOf = ({ max }, value) => (max > 2 ? `${Math.round(value)}°` : `${Math.round(value * 100)}%`);
 const TEAL = '#0f766e';
 const isSignKey = (name) => /^sign[RL]$/.test(name);
 // How much of the stage a part takes up when somebody chooses it, and how close they can get.
@@ -84,8 +88,9 @@ export function createPointEditor(host) {
   let tool = 'move', selected = -1, drag = null, last = null;
   // Without a `zoom`, it is found out for the part when it is drawn.
   let zoom = null, spot = null, middle = null, isMoving = false, zoomBefore = null;
-  // What a change of the shape is for: the key of a pose, `TURN` for the direction that the head has now, or always.
+  // What a change of the shape is for: one end of a slider, `TURN` for the direction that the head has now, or always.
   let when = ALWAYS;
+  const sliderNow = () => SLIDERS.find(({ control }) => control === POSES[when]?.control);
   // The pose that the character has taken so that somebody can see the chosen part.
   let held = null;
 
@@ -115,6 +120,18 @@ export function createPointEditor(host) {
     sync();
     redraw();
   }
+  // Goes anywhere between the ends of the slider, where the shape is somewhere in between as well. The view stays where it is
+  // for as long as somebody drags, or the change of the shape would be hard to see.
+  function slide(value, isDone = true) {
+    release();
+    const { control, low, high } = sliderNow(), end = value < 0 ? low : value > 0 ? high : POSES[when];
+    when = end.key;
+    host.takePose({ ...held, ...end.pose, [control]: value });
+    isMoving = isDone;
+    host.say();
+    sync();
+    redraw();
+  }
   function change(shape) {
     const { [target.value]: _, ...others } = getState().shapes;
     host.setShapes(shape.points.length ? { ...others, [target.value]: shape } : others);
@@ -131,17 +148,62 @@ export function createPointEditor(host) {
     const { points, keys } = shapeOf();
     if (selected >= points.length) selected = -1;
     for (const button of $('pointTools').children) button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
-    for (const button of $('pointKeys').children) {
-      const { when: key } = button.dataset;
-      button.setAttribute('aria-pressed', String(key === when));
-      button.classList.toggle('edited', key === TURN ? TURN_IDS.some((id) => keys[id]) : !!keys[key]);
-    }
+    $('pointKeys').value = POSES[when]?.control ?? when;
+    syncUsed(keys);
+    syncSlider();
     $('pointCount').textContent = tr('shape.count', { n: points.length });
     $('pointRemove').disabled = selected < 0;
     $('pointsClear').disabled = !points.length;
     $('pointsReset').disabled = !keys[keyNow() ?? ''];
     $('pointReachValue').textContent = `${$('pointReach').value} px`;
-    $('pointHint').textContent = tr(points.length || tool === 'add' ? `shape.hint.${tool}` : 'shape.hint.empty');
+  }
+  // The ends of the slider, and which of them have a shape.
+  function syncSlider() {
+    const slider = sliderNow(), { points, keys } = shapeOf();
+    $('pointSlider').hidden = !slider;
+    if (slider) {
+      const { control, min, max, low, high } = slider, value = host.getPose()[control] ?? 0;
+      Object.assign($('pointAmount'), { min, max, step: max > 2 ? 1 : 0.01 });
+      $('pointAmount').value = String(value);
+      $('pointAmountValue').textContent = amountOf(slider, value);
+      $('pointLow').hidden = !low;
+      for (const [id, end] of [['pointLow', low], ['pointHigh', high]]) {
+        if (!end) continue;
+        $(id).textContent = tr(id === 'pointLow' ? 'shape.low' : 'shape.high', { n: amountOf(slider, end.value) });
+        $(id).setAttribute('aria-pressed', String(value === end.value));
+        $(id).classList.toggle('edited', !!keys[end.key]);
+      }
+      $('pointMiddle').setAttribute('aria-pressed', String(value === 0));
+    }
+    const isBetween = tool === 'move' && slider && !isThere();
+    $('pointHint').textContent =
+      tr(!points.length && tool !== 'add' ? 'shape.hint.empty' : isBetween ? 'shape.hint.between' : `shape.hint.${tool}`);
+  }
+  const nameOf = (key) => {
+    const end = POSES[key], slider = end && SLIDERS.find(({ control }) => control === end.control);
+    return end ? `${tr('ctrl.' + end.control)} ${amountOf(slider, end.value)}` : tr('shape.when.' + key);
+  };
+  // Whatever has a shape already is one click away.
+  function syncUsed(keys) {
+    const used = [ALWAYS, TURN, ...Object.keys(POSES)].filter((key) => (key === TURN ? TURN_IDS.some((id) => keys[id]) : keys[key]));
+    $('pointUsed').hidden = !used.length;
+    $('pointUsed').replaceChildren(...used.map((key) => {
+      const button = document.createElement('button');
+      Object.assign(button, { type: 'button', textContent: nameOf(key), onclick: () => chooseWhen(key) });
+      button.dataset.when = key;
+      button.setAttribute('aria-pressed', String(key === when));
+      return button;
+    }));
+  }
+  function syncKeys() {
+    const groupOf = (name, sliders) => {
+      const group = document.createElement('optgroup');
+      group.label = tr(name);
+      group.append(...sliders.map(({ control }) => new Option(tr('ctrl.' + control), control)));
+      return group;
+    };
+    $('pointKeys').replaceChildren(new Option(tr('shape.when.always'), ALWAYS), new Option(tr('shape.when.turn'), TURN),
+      groupOf('shape.when.body', SLIDERS.filter(isBody)), groupOf('shape.when.face', SLIDERS.filter((slider) => !isBody(slider))));
   }
 
   function syncTargets() {
@@ -150,6 +212,7 @@ export function createPointEditor(host) {
     target.value = ids.includes(before) ? before : ids[0] ?? '';
     selected = -1;
     zoom = spot = zoomBefore = null;
+    syncKeys();
     sync();
   }
 
@@ -305,7 +368,15 @@ export function createPointEditor(host) {
     sync();
     redraw();
   };
-  for (const button of $('pointKeys').children) button.onclick = () => chooseWhen(button.dataset.when);
+  $('pointKeys').onchange = () => {
+    const { value } = $('pointKeys');
+    chooseWhen(SLIDERS.find(({ control }) => control === value)?.high.key ?? value);
+  };
+  $('pointAmount').oninput = () => slide(Number($('pointAmount').value), false);
+  $('pointAmount').onchange = () => slide(Number($('pointAmount').value));
+  $('pointLow').onclick = () => slide(sliderNow().min);
+  $('pointMiddle').onclick = () => slide(0);
+  $('pointHigh').onclick = () => slide(sliderNow().max);
   $('pointReach').oninput = sync;
   $('pointZoom').oninput = () => {
     setZoom(Number($('pointZoom').value));
@@ -329,7 +400,7 @@ export function createPointEditor(host) {
   };
 
   return {
-    sync, syncTargets,
+    sync, syncTargets, syncSlider,
     showPart: lookAtPart,
     /** Shows all that a view of the stage has. */
     showView: () => setZoom(1),

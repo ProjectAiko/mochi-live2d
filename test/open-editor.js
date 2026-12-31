@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createCanvas, Image } from '@napi-rs/canvas';
 import { controls, picked } from '../src/keyframes.js';
+import { POSES } from '../src/shape-keys.js';
 
 const BARS = {
   views: 'view',
@@ -11,7 +12,6 @@ const BARS = {
   exprBar: 'expr',
   recordSources: 'source',
   warpModes: 'warp',
-  pointKeys: 'when',
   pointTools: 'tool',
   liveExpressions: 'name',
   liveActions: 'name',
@@ -173,6 +173,14 @@ export const poseRows = ({ poses }) =>
 /** Where the sliders of the pose tab are. */
 export const sliderValues = (elements) =>
   Object.fromEntries(Object.entries(poseRows(elements)).map(([name, row]) => [name, +row.children[1].value]));
+
+/** Chooses what a shape is for. */
+export function whenever({ pointKeys, pointLow, pointHigh }, key) {
+  const end = POSES[key];
+  pointKeys.value = end?.control ?? key;
+  pointKeys.onchange();
+  if (end) (end.value < 0 ? pointLow : pointHigh).onclick();
+}
 
 // Collects event handlers, so that a test can call root.mouseleave() or similar.
 export function listeners(events) {

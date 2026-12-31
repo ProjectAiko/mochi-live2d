@@ -1377,6 +1377,34 @@ aside#rightPanel h2 {
   font-size: 11px;
   color: var(--mochi-muted);
 }
+#pointSlider {
+  display: grid;
+  gap: 6px;
+}
+#pointSlider[hidden],
+#pointUsed[hidden],
+#pointSlider button[hidden] {
+  display: none;
+}
+#pointSlider .control {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+#pointHigh {
+  grid-column: 3;
+}
+#pointMiddle {
+  grid-column: 2;
+}
+#pointUsed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#pointUsed button {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-color: var(--mochi-teal);
+}
 #warp .pill-group button {
   font-size: 11px;
 }

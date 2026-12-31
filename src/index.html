@@ -531,17 +531,20 @@
               <option value="fine" data-i18n="shape.fine">細かい</option>
             </select>
           </div>
-          <p id="pointWhen" class="point-label" data-i18n="shape.when">形を変えるとき</p>
-          <div id="pointKeys" class="presets" role="group" aria-labelledby="pointWhen">
-            <button type="button" data-when="always" aria-pressed="true" data-i18n="shape.when.always">いつも</button>
-            <button type="button" data-when="turn" aria-pressed="false" data-i18n="shape.when.turn">今の顔の向き</button>
-            <button type="button" data-when="blink" aria-pressed="false" data-i18n="shape.when.blink">目を閉じる</button>
-            <button type="button" data-when="open" aria-pressed="false" data-i18n="shape.when.open">口を開ける</button>
-            <button type="button" data-when="leanLeft" aria-pressed="false" data-i18n="shape.when.leanLeft">体を左へ</button>
-            <button type="button" data-when="leanRight" aria-pressed="false" data-i18n="shape.when.leanRight">体を右へ</button>
-            <button type="button" data-when="raiseR" aria-pressed="false" data-i18n="shape.when.raiseR">右腕を上げる</button>
-            <button type="button" data-when="raiseL" aria-pressed="false" data-i18n="shape.when.raiseL">左腕を上げる</button>
+          <label class="point-label" for="pointKeys" data-i18n="shape.when">形を変えるとき</label>
+          <select id="pointKeys"></select>
+          <div id="pointSlider" hidden>
+            <div class="control">
+              <input id="pointAmount" type="range" data-i18n-aria="shape.amount" aria-label="スライダーの位置">
+              <output id="pointAmountValue"></output>
+            </div>
+            <div class="presets">
+              <button id="pointLow" type="button"></button>
+              <button id="pointMiddle" type="button" data-i18n="shape.middle">元の形</button>
+              <button id="pointHigh" type="button"></button>
+            </div>
           </div>
+          <div id="pointUsed" role="group" data-i18n-aria="shape.used" aria-label="形を変えてあるところ" hidden></div>
           <div id="pointTools" class="presets" role="group" data-i18n-aria="shape.tools" aria-label="ツール">
             <button type="button" data-tool="move" aria-pressed="true" data-i18n="shape.move">変形</button>
             <button type="button" data-tool="add" aria-pressed="false" data-i18n="shape.add">点を追加</button>

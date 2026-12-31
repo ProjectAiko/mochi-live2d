@@ -540,6 +540,7 @@ async function main() {
     for (const [key, set] of sliders)
       set(key === 'wind' && state.wind ? state.wind.strength : pose[key]);
     if (mode === 'manual') faces.follow();
+    if (activeTab === 'warp') pointEditor.syncSlider();
     syncXYUI();
     const duration = preview.duration;
     $('seek').max = duration;
