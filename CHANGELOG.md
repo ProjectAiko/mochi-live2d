@@ -2,6 +2,40 @@
 
 すべての主要な変更をこのファイルに記録します。 / All notable changes to Mochi Live2D Studio are documented in this file.
 
+## [Unreleased]
+
+### 日本語
+- 画面の上に「操作」「編集」「アニメ」「配信」の 4 つのモードを追加しました。右側に 8 つ並んでいたタブを分けたので、そのとき使うものだけが表示されます。モードを切り替えても、カメラの追跡と OBS への出力は続きます。
+- 表情のスライダーとカスタム表情は、「操作」の「表情」タブに移りました。タイムラインは「アニメ」で画面の下に広く表示されます。「配信」では、表情と動作のボタンが画面の下に大きく並び、ホットキーとその他の出力は別のタブになりました。
+- 「AI」を追加しました。変えたいことを文で伝えると、AI が設定を調整したり、表情を作ったり、レイヤーを描き直したりします。会話しながら何度でも頼め、「適用」を押すまでキャラクターは変わりません。
+- 描き直したレイヤーは、「最初の絵に戻す」で元の絵に戻せます。内蔵の Aiko は変わらず、描き直すと新しいキャラクターとして保存されます。
+- Mac アプリでは、パソコンに入っている Claude Code、Codex、Antigravity、OpenCode を API キーなしで使えます。レイヤーの描き直しには Codex が必要です。→ [パソコンの AI を使う](docs/DESKTOP.md#パソコンの-ai-を使う)
+- ブラウザと Windows アプリでは、自分の API キーを使います。設定の調整は Claude、OpenAI、Gemini、レイヤーの描き直しは OpenAI か Gemini でできます。キーは自分のパソコンにだけ残り、そのサービス以外には送りません。
+
+### English
+- There are four modes at the top: Control, Edit, Animate and Live. They share out the eight tabs that used to be on the right, so you only see what you need for the work at hand. The camera and OBS go on when you change the mode.
+- The expression sliders and custom expressions are now in the Expression tab under Control. The timeline has the whole width below the stage under Animate. Live has large buttons for expressions and motions below the stage, and tabs of their own for hotkeys and other outputs.
+- AI is new. Say in a sentence what should be different, and an AI adjusts settings, makes expressions or redraws layers. You can go on talking until it fits, and the character stays as it is until you press Apply.
+- Back to the first picture undoes what was drawn on a layer. The built-in Aiko never changes: redrawing her layers saves a new character.
+- The Mac program uses Claude Code, Codex, Antigravity or OpenCode on your computer, without an API key. Redrawing layers needs Codex. See [Use the AI programs on your Mac](docs/en/DESKTOP.md#use-the-ai-programs-on-your-mac).
+- Browsers and the Windows program use your own API key: Claude, OpenAI or Gemini for settings, and OpenAI or Gemini for redrawing layers. Keys stay on your computer and only go to the service that they belong to.
+
+### 繁體中文
+- 畫面上方新增「操控」「編輯」「動畫」「直播」四種模式。原本擠在右側的八個分頁分到各個模式裡，只會看到當下用得到的。換模式時，鏡頭追蹤和 OBS 都會繼續。
+- 表情的滑桿和自訂表情移到「操控」的「表情」分頁。時間軸移到「動畫」，在畫面下方用整排的寬度顯示。「直播」的表情和動作按鈕放大並移到畫面下方，快捷鍵和其他輸出有自己的分頁。
+- 新增「AI」。用一句話說想改什麼，AI 就會調整設定、做表情或重畫圖層。可以一直接著說，按「套用」之前角色都不會變。
+- 重畫過的圖層可以用「換回最初的圖」恢復。內建的 Aiko 不會被改動，重畫時會另存成新角色。
+- Mac 程式可以使用電腦上的 Claude Code、Codex、Antigravity 和 OpenCode，不需要 API 金鑰。重畫圖層要有 Codex。見[使用電腦上的 AI](docs/zh-TW/DESKTOP.md#使用電腦上的-ai)。
+- 瀏覽器和 Windows 程式使用你自己的 API 金鑰。Claude、OpenAI 和 Gemini 都能調整設定，重畫圖層要用 OpenAI 或 Gemini。金鑰只會留在你的電腦，也只會傳給那個服務。
+
+### 简体中文
+- 画面上方新增“操控”“编辑”“动画”“直播”四种模式。原本挤在右侧的八个标签页分到各个模式里，只会看到当下用得到的。换模式时，镜头追踪和 OBS 都会继续。
+- 表情的滑块和自定义表情移到“操控”的“表情”标签页。时间轴移到“动画”，在画面下方用整排的宽度显示。“直播”的表情和动作按钮放大并移到画面下方，快捷键和其他输出有自己的标签页。
+- 新增“AI”。用一句话说想改什么，AI 就会调整设置、做表情或重画图层。可以一直接着说，点“应用”之前角色都不会变。
+- 重画过的图层可以用“换回最初的图”恢复。内置的 Aiko 不会被改动，重画时会另存为新角色。
+- Mac 程序可以使用电脑上的 Claude Code、Codex、Antigravity 和 OpenCode，不需要 API 密钥。重画图层要有 Codex。见[使用电脑上的 AI](docs/zh-CN/DESKTOP.md#使用电脑上的-ai)。
+- 浏览器和 Windows 程序使用你自己的 API 密钥。Claude、OpenAI 和 Gemini 都能调整设置，重画图层要用 OpenAI 或 Gemini。密钥只会留在你的电脑，也只会发送给那个服务。
+
 ## [0.11.1] - 2026-12-31
 
 ### 日本語

@@ -40,6 +40,25 @@
 
 要更新時，用新的檔案取代解壓縮出來的舊檔就好，角色和設定都會留著。各個函式庫的授權文字在一起附上的 `licenses` 資料夾。
 
+## 使用電腦上的 AI
+
+在 Mac 程式按右上角的「AI」，就能請電腦上的 AI 程式調整角色的設定，或重新畫圖層。不需要 API 金鑰，用的是你在那個 AI 的訂閱額度。操作方式見[請 AI 修改角色](./README.md#請-ai-修改角色)。
+
+| AI 程式 | 調整設定 | 看角色的圖 | 重畫圖層 |
+| --- | --- | --- | --- |
+| Claude Code | 可以 | 可以 | 不行 |
+| Codex | 可以 | 可以 | 可以 |
+| Antigravity | 可以 | 不行 | 不行 |
+| OpenCode | 可以 | 不行 | 不行 |
+
+重畫圖層一定要有 Codex，一張大約一分鐘。回答和畫圖可以分開選，例如由 Claude Code 回答、由 Codex 畫圖。
+
+打開「使用的 AI」，會看到電腦上有哪些 AI 程式。還沒安裝的會顯示安裝方式。需要登入時按「登入」，會打開「終端機」，再照它的說明登入。編輯器不會看到你的密碼。
+
+AI 程式只負責回答。每次都從一個空的暫存資料夾開始，用完就刪掉，讀取檔案、執行指令和上網的功能都會關掉。它收到的是你寫的文字、最近的對話、角色的設定和圖片，再傳給它的公司處理。
+
+[和角色聊天](./README.md#和角色聊天)不會用到這些程式，仍然需要 API 金鑰或 Ollama。Windows 程式目前不能使用電腦上的 AI 程式，請用自己的 API 金鑰。
+
 ## 和瀏覽器不同的地方
 
 | 項目 | 程式裡的做法 |
@@ -50,6 +69,7 @@
 | OBS 的網址 | 程式打開時，把網頁複製一份到 `~/Library/Application Support/io.github.projectaiko.mochi-live2d/obs/`（Mac）或 `%APPDATA%\io.github.projectaiko.mochi-live2d\obs\`（Windows），OBS 讀那一份。程式關掉後，OBS 裡的角色仍會動 |
 | 視窗被蓋住、縮小或隱藏 | 改由 Rust 計時，送到 OBS 和輸出視窗的動作不會變慢 |
 | 外部連結 | 用平常的瀏覽器開 |
+| 請 AI 修改角色 | Mac 用[電腦上的 AI 程式](#使用電腦上的-ai)，不需要 API 金鑰。Windows 和瀏覽器一樣，用你自己的金鑰 |
 | 角色和設定 | 和瀏覽器裡的分開存。要搬過來，請在瀏覽器按「備份角色專案」，再到程式裡按「還原為新角色」 |
 
 鏡頭追蹤的模型仍然從網路載入，沒有網路時不能用鏡頭追蹤。
@@ -96,6 +116,7 @@ node check.js page output     # 只檢查其中幾項
 | `output` | 輸出視窗的開關，以及編輯器被蓋住、縮小、隱藏時的速度 |
 | `camera` | 用一張臉的照片跑真正的追蹤模型（要用 `MATERIAL` 指定放 `face.jpg` 的資料夾） |
 | `mock` | 鏡頭和麥克風的權限流程，用 WebKit 和 WebView2 自己的假裝置 |
+| `ai` | 請 AI 修改角色：調整、重畫、套用和停止，用假的 AI 程式，不會用掉你的額度（只有 Mac） |
 | `keep` | 改完馬上關掉，下次打開還在 |
 | `speed`、`long`、`obs` | 要指定名稱才會跑：畫面更新速度、隱藏一分鐘、連到真的 OBS |
 
@@ -111,6 +132,7 @@ node check.js page output     # 只檢查其中幾項
 | [files.rs](../../desktop/src-tauri/src/files.rs) | 寫檔案，大檔分段寫 |
 | [output.rs](../../desktop/src-tauri/src/output.rs) | 給 OBS 的那一份、輸出視窗、外部連結 |
 | [pace.rs](../../desktop/src-tauri/src/pace.rs) | 視窗看不見時的計時 |
+| [ai/](../../desktop/src-tauri/src/ai/) | 找出電腦上的 AI 程式，把問題交給它們，再收回答案和圖片（只有 Mac） |
 | [menu.rs](../../desktop/src-tauri/src/menu.rs) | Mac 螢幕上方的選單，跟著頁面的語言換 |
 | [words/](../../desktop/src-tauri/words/) | Mac 詢問權限時顯示的說明，四種語言 |
 | [icon.js](../../desktop/icon/icon.js) | 用 Aiko 畫程式圖示 |

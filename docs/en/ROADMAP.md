@@ -56,6 +56,12 @@ Latest release [v0.11.1](./README.md) · 2026-12-31
 - [x] Shapes for both ends of every slider
 - [x] A Mac program and a test version for Windows to download
 
+## v0.12 Modes & Changes by an AI (Ready for Release)
+
+- [x] Four modes: Control, Edit, Animate and Live
+- [x] A conversation with an AI that adjusts settings, makes expressions and redraws layers
+- [x] AI programs on the computer in the Mac program, and your own API key in browsers and on Windows
+
 ## v1.0 Arm, Wrist & Finger Tracking
 
 - [ ] Steadier arm tracking, and tracking for single fingers

@@ -40,6 +40,25 @@
 
 要更新时，用新的文件替换解压出来的旧文件就好，角色和设置都会留着。各个库的许可文本在一起附上的 `licenses` 文件夹。
 
+## 使用电脑上的 AI
+
+在 Mac 程序点击右上角的“AI”，就能请电脑上的 AI 程序调整角色的设置，或重新画图层。不需要 API 密钥，用的是你在那个 AI 的订阅额度。操作方式见[请 AI 修改角色](./README.md#请-ai-修改角色)。
+
+| AI 程序 | 调整设置 | 看角色的图 | 重画图层 |
+| --- | --- | --- | --- |
+| Claude Code | 可以 | 可以 | 不行 |
+| Codex | 可以 | 可以 | 可以 |
+| Antigravity | 可以 | 不行 | 不行 |
+| OpenCode | 可以 | 不行 | 不行 |
+
+重画图层一定要有 Codex，一张大约一分钟。回答和画图可以分开选，例如由 Claude Code 回答、由 Codex 画图。
+
+打开“使用的 AI”，会看到电脑上有哪些 AI 程序。还没安装的会显示安装方式。需要登录时点“登录”，会打开“终端”，再按它的说明登录。编辑器不会看到你的密码。
+
+AI 程序只负责回答。每次都从一个空的临时文件夹开始，用完就删掉，读取文件、运行命令和上网的功能都会关掉。它收到的是你写的文字、最近的对话、角色的设置和图片，再发送给它的公司处理。
+
+[和角色聊天](./README.md#和角色聊天)不会用到这些程序，仍然需要 API 密钥或 Ollama。Windows 程序目前不能使用电脑上的 AI 程序，请用自己的 API 密钥。
+
 ## 和浏览器不同的地方
 
 | 项目 | 程序里的做法 |
@@ -50,6 +69,7 @@
 | OBS 的网址 | 程序打开时，把网页复制一份到 `~/Library/Application Support/io.github.projectaiko.mochi-live2d/obs/`（Mac）或 `%APPDATA%\io.github.projectaiko.mochi-live2d\obs\`（Windows），OBS 读那一份。程序关掉后，OBS 里的角色仍会动 |
 | 窗口被遮住、最小化或隐藏 | 改由 Rust 计时，发送到 OBS 和输出窗口的动作不会变慢 |
 | 外部链接 | 用平常的浏览器打开 |
+| 请 AI 修改角色 | Mac 用[电脑上的 AI 程序](#使用电脑上的-ai)，不需要 API 密钥。Windows 和浏览器一样，用你自己的密钥 |
 | 角色和设置 | 和浏览器里的分开保存。要搬过来，请在浏览器点击“备份角色项目”，再到程序里点击“恢复为新角色” |
 
 镜头追踪的模型仍然从网络加载，没有网络时不能用镜头追踪。
@@ -96,6 +116,7 @@ node check.js page output     # 只检查其中几项
 | `output` | 输出窗口的开关，以及编辑器被遮住、最小化、隐藏时的速度 |
 | `camera` | 用一张脸的照片跑真正的追踪模型（要用 `MATERIAL` 指定放 `face.jpg` 的文件夹） |
 | `mock` | 摄像头和麦克风的权限流程，用 WebKit 和 WebView2 自己的假设备 |
+| `ai` | 请 AI 修改角色：调整、重画、应用和停止，用假的 AI 程序，不会用掉你的额度（只有 Mac） |
 | `keep` | 改完马上关掉，下次打开还在 |
 | `speed`、`long`、`obs` | 要指定名称才会跑：画面更新速度、隐藏一分钟、连到真的 OBS |
 
@@ -111,6 +132,7 @@ node check.js page output     # 只检查其中几项
 | [files.rs](../../desktop/src-tauri/src/files.rs) | 写文件，大文件分段写 |
 | [output.rs](../../desktop/src-tauri/src/output.rs) | 给 OBS 的那一份、输出窗口、外部链接 |
 | [pace.rs](../../desktop/src-tauri/src/pace.rs) | 窗口看不见时的计时 |
+| [ai/](../../desktop/src-tauri/src/ai/) | 找出电脑上的 AI 程序，把问题交给它们，再收回答案和图片（只有 Mac） |
 | [menu.rs](../../desktop/src-tauri/src/menu.rs) | Mac 屏幕上方的菜单，跟着页面的语言换 |
 | [words/](../../desktop/src-tauri/words/) | Mac 询问权限时显示的说明，四种语言 |
 | [icon.js](../../desktop/icon/icon.js) | 用 Aiko 画程序图标 |

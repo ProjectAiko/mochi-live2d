@@ -40,6 +40,25 @@ The program draws its window with Microsoft Edge WebView2, which is a part of Wi
 
 To update, replace the extracted files with the new ones. Your characters and settings stay. The licenses of the libraries are in the `licenses` folder that comes with it.
 
+## Use the AI programs on your Mac
+
+Press **AI** at the top right of the Mac program, and an AI program on your computer adjusts the settings of the character or redraws its layers. This needs no API key and uses the plan that you have for that AI. See [Let an AI change the character](./README.md#let-an-ai-change-the-character) for how it works.
+
+| AI program | Adjusts settings | Sees the character | Redraws layers |
+| --- | --- | --- | --- |
+| Claude Code | Yes | Yes | No |
+| Codex | Yes | Yes | Yes |
+| Antigravity | Yes | No | No |
+| OpenCode | Yes | No | No |
+
+Redrawing layers needs Codex and takes about a minute for each drawing. You choose separately who answers and who draws, for example Claude Code for the answers and Codex for the drawings.
+
+Open **AI in use** to see which AI programs there are on your computer, and how to install the others. If you have to sign in, the button opens Terminal, where the AI program tells you what to do. The editor never sees your password.
+
+An AI program can only answer. Each time it starts in an empty folder that is deleted afterwards, with its tools for reading files, running commands and going online turned off. It gets what you write, the recent conversation, and the settings and pictures of the character, and sends them to its maker.
+
+[Chatting with the character](./README.md#chat-with-the-character) does not use these programs and still needs an API key or Ollama. The Windows program cannot use the AI programs on a computer yet, so it needs your own API key.
+
 ## What differs from a browser
 
 | What | In the program |
@@ -50,6 +69,7 @@ To update, replace the extracted files with the new ones. Your characters and se
 | The address for OBS | The program puts a copy of the page into `~/Library/Application Support/io.github.projectaiko.mochi-live2d/obs/` on a Mac, or `%APPDATA%\io.github.projectaiko.mochi-live2d\obs\` on Windows, and OBS opens that one. The character goes on in OBS after the program is closed |
 | A window that is covered, minimized or hidden | Rust keeps the time, so what goes to OBS and to the output window does not slow down |
 | Links to other sites | Open in your browser |
+| Changes by an AI | On a Mac, by the [AI programs on your computer](#use-the-ai-programs-on-your-mac), without an API key. On Windows, with your own key, as in a browser |
 | Characters and settings | Kept apart from those in your browser. To move them, press **Back up project** in the browser and **Restore as new** in the program |
 
 The tracking by the camera still loads its models from the internet, and does not work without it.
@@ -96,6 +116,7 @@ node check.js page output     # only some of it
 | `output` | The output window, and its speed while the editor is covered, minimized or hidden |
 | `camera` | The real tracking with a picture of a face. `MATERIAL` names a folder with `face.jpg` |
 | `mock` | The way to the camera and the microphone, with those that WebKit and WebView2 have for tests |
+| `ai` | Changes by an AI: adjusting, redrawing, applying and stopping. It uses made-up AI programs and nothing of your plan (Mac only) |
 | `keep` | That a change made just before the end is there again |
 | `speed`, `long`, `obs` | Only when you name them: the speed of the preview, a minute in the background, and a real OBS |
 
@@ -111,6 +132,7 @@ The check opens real windows, of which only a corner shows at the lower right of
 | [files.rs](../../desktop/src-tauri/src/files.rs) | Writes files, large ones piece by piece |
 | [output.rs](../../desktop/src-tauri/src/output.rs) | The copy for OBS, the output window, and links |
 | [pace.rs](../../desktop/src-tauri/src/pace.rs) | The clock for windows that nobody sees |
+| [ai/](../../desktop/src-tauri/src/ai/) | Finds the AI programs on the computer, asks them, and brings back answers and pictures (Mac only) |
 | [menu.rs](../../desktop/src-tauri/src/menu.rs) | The menus of the Mac, in the language of the page |
 | [words/](../../desktop/src-tauri/words/) | What the Mac shows when it asks for the camera and the microphone |
 | [icon.js](../../desktop/icon/icon.js) | Paints the icon |

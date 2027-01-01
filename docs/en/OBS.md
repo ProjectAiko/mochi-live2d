@@ -11,7 +11,7 @@ You need OBS 28 or newer. Open the editor in Chrome or Firefox.
 ## First setup
 
 1. In OBS, open **Tools → WebSocket Server Settings** and turn on **Enable WebSocket server**. Press **Show Connect Info** and copy the password.
-2. In the editor, open the **Live** tab, paste the password and press **Connect to OBS**. If your browser asks whether the page may “access other apps and services on this device”, choose Allow.
+2. In the editor, press **Live** at the top. In the **Connect** tab, paste the password and press **Connect to OBS**. If your browser asks whether the page may “access other apps and services on this device”, choose Allow.
 3. Press **Add to current scene**. OBS gets a browser source named “Mochi Live2D”, with the character at the bottom center. Move and resize it in OBS as you like. On a Mac, if OBS had no browser source before, quit OBS and open it again to see the character.
 4. Set **Motion** to **Cam** and face forward to calibrate.
 
@@ -24,17 +24,17 @@ You are done when you see the small picture and “The character is showing in O
 ## While you are live
 
 - **Leave the editor in the background.** The character keeps following you when other windows cover the editor or you switch to another tab. If you close the editor, the character goes on with the idle motion you chose. After OBS restarts, it shows the last character again.
-- **Add expressions and motions.** In the **Live** tab they go on top of the idle motion, the camera or the mouse. **Clear** removes them all. You can also [make your own expressions](./README.md#make-your-own-expressions).
-- **Change the view.** Choose Full, Bust or Face under **Output picture**.
+- **Add expressions and motions.** The buttons are below the stage in the **Live** mode. They go on top of the idle motion, the camera or the mouse. **Clear** removes them all. You can also [make your own expressions](./README.md#make-your-own-expressions).
+- **Change the view.** Choose Full, Bust or Face under **Output picture** in the **Connect** tab.
 - **Raise your arms.** Turn on [**Body** and **Arms**](./README.md#move-the-body-and-arms-too) in the camera options, and the character in OBS raises its arms too. Arm tracking is experimental. A source that was added with v0.7 is square and cuts them off. Open its **Properties** in OBS and make it wider, for example 1920 for a height of 1080. On a portrait canvas, choose Full under **Output picture** to keep the hands in the picture.
-- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. Moving a pose slider or a point in the **Shape** tab, or using the timeline in the **Keys** tab, turns the camera off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
+- **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. The camera goes on when you only change the mode. Moving a pose or expression slider or a point in the **Shape** tab, or using the timeline under **Animate**, turns it off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
 - **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.
 
 ## Let viewers hear the character
 
 The voices of Mio and Yamato go straight into OBS, where they also fit the mouth best. Set their volume in the **Audio Mixer** of OBS. You hear them through its audio monitoring. Choose the device for that in **Settings → Audio**, at **Monitoring Device** under **Advanced**. Wear headphones, or your microphone may pick up the voice again.
 
-- **Sources from v0.8 or earlier.** Turn on **Play the voice through OBS** in the **Live** tab.
+- **Sources from v0.8 or earlier.** Turn on **Play the voice through OBS** in the **Connect** tab.
 - **The character is not in the scene on air.** The voice plays in the editor instead.
 - **Two Mochi sources in one scene.** Both of them speak. Mute one in the mixer.
 - **OBS 31 or earlier that also captures the sound of the computer.** Viewers hear the voice that way already, so it plays in the editor instead of coming twice. To have it go straight into OBS, update OBS to version 32 or later.
@@ -48,7 +48,7 @@ The other voices belong to your system or browser and only play on this computer
 
 OBS handles the hotkeys, so they work while you use other programs.
 
-1. In the **Live** tab, open **Hotkeys** and press **Save script for OBS**. Keep `mochi-hotkeys.lua` in a folder where it can stay.
+1. Under **Live**, open the **Hotkeys** tab and press **Save script for OBS**. Keep `mochi-hotkeys.lua` in a folder where it can stay.
 2. In OBS, open **Tools → Scripts**, press **+** and add the file.
 3. Open **Settings → Hotkeys**, search for “Mochi” and assign your keys. There are 12 expressions, your custom expressions, 8 motions, 3 views and Clear.
 
@@ -76,7 +76,7 @@ https://projectaiko.github.io/mochi-live2d/?mochi-output&view=face
 
 If your program has no browser source, capture a separate window:
 
-1. In the **Live** tab, open **Separate output window**, choose a background color that your character does not use, and press **Open window**.
+1. Under **Live**, open the **Other outputs** tab. At **Separate output window**, choose a background color that your character does not use, and press **Open window**.
 2. Capture the window “Mochi Live2D Output” in your streaming program.
 3. Add a chroma key filter to remove the background color.
 
@@ -179,7 +179,7 @@ Set `OBS_ADDRESS` as well if OBS is not at `127.0.0.1:4455`.
 | The character in OBS only shows its idle motion and does not follow you | Keep the editor open and connected. The light on **Live** at the top right is green when it is |
 | Viewers hear the character, but you do not | Check that the **Monitoring Device** of OBS is the headphones that you wear. Then open **Advanced Audio Properties** and set **Audio Monitoring** of “Mochi Live2D” to **Monitor and Output**, which newer versions call **Monitoring Enabled** |
 | The voice echoes or comes twice | With speakers, your microphone picks up the voice again. Use headphones instead. If a scene has two Mochi sources, mute one of them |
-| OBS still shows the old version after an update | Press **Reload** in the **Live** tab |
+| OBS still shows the old version after an update | Press **Reload** in the **Connect** tab under **Live** |
 
 ## What is sent to OBS
 
