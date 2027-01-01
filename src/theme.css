@@ -124,10 +124,14 @@ header#topBar {
   gap: 8px;
   flex-shrink: 0;
   z-index: 30;
+  overflow-x: auto;
+}
+header#topBar :is(button, h1) {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .bar-left,
-.bar-center,
 .bar-right {
   display: flex;
   align-items: center;
@@ -641,7 +645,8 @@ canvas#screen {
   display: block;
 }
 
-#stageBgBar {
+#stageBgBar,
+#stageShow {
   position: absolute;
   top: 12px;
   right: 12px;
@@ -1542,6 +1547,7 @@ body.zen aside#leftPanel,
 body.zen aside#rightPanel,
 body.zen #bottomDock,
 body.zen #stageBgBar,
+body.zen #stageShow,
 body.zen #camBox,
 body.zen .status-chip {
   display: none !important;
@@ -2098,8 +2104,7 @@ section.files-page {
     width: 250px;
     border-right-width: 1px;
   }
-  .pro-badge,
-  .bar-center {
+  .pro-badge {
     display: none;
   }
 }
@@ -2127,14 +2132,8 @@ section.files-page {
   }
 }
 
-@media (max-width: 1030px) {
-  header#topBar { overflow-x: auto; }
-  header#topBar button, header#topBar h1 { white-space: nowrap; flex-shrink: 0; }
-  header#topBar .bar-center {display:none}
-}
 @media (max-width: 680px) {
   .brand { display: none; }
-
 }
 
 /* Layer placement */
@@ -2181,14 +2180,7 @@ section.files-page {
 #alignmentOptions .check-row { flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 #screen:focus-visible { outline: 1px solid var(--mochi-teal); outline-offset: -1px; }
 
-#recorder {
-  margin-bottom: 12px;
-  padding: 8px;
-  border: 1px solid var(--mochi-border);
-  border-radius: 8px;
-  background: var(--mochi-card);
-}
-#recordStart { flex: 1; padding: 6px 10px; font-weight: 600; background: var(--mochi-panel); }
+#recordStart { padding: 5px 12px; font-weight: 600; background: var(--mochi-panel); }
 #recordStart:hover { border-color: var(--mochi-record); }
 #recordStart.on {
   border-color: var(--mochi-record);
@@ -2204,7 +2196,7 @@ section.files-page {
 }
 /* The usual sign for stopping. */
 #recordStart.on .record-dot { border-radius: 2px; }
-#keyBoard[inert] .key-tools :is(button, input, select), #keyBoard[inert] #curvePanel { opacity: .42; }
+#keyMoves[inert] > *, #keyEditor[inert] { opacity: .42; }
 
 #keyEditor { --name-width: 90px; --key-gap: 5px; --lane-end: 10px; }
 .key-tools, .key-ruler, .key-row {
@@ -2220,7 +2212,6 @@ section.files-page {
 #keyClock, #keyNumber { color: var(--mochi-gold-ink); font-size: 12px; margin-left: auto; }
 #keyStatus, .key-ruler { color: var(--mochi-muted); font-size: 10px; }
 #keySet { background: var(--mochi-accent); color: var(--mochi-accent-text); flex: 1; }
-#keyImport { margin-left: auto; }
 /* Share the lane's edges and give the labels no width, so that each one is
    centred on its grid line. */
 .key-ruler { justify-content: space-between; margin: 12px var(--lane-end) 4px calc(var(--name-width) + var(--key-gap)); }

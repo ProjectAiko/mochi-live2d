@@ -23,12 +23,8 @@ export const picked = ['signR', 'signL'];
 export const untracked = ['wristR', 'wristL', ...picked];
 /** The camera only moves these when it is asked for the arms as well. */
 export const limbs = ['armR', 'armL', 'elbowR', 'elbowL'];
-export const controls = [
-  ['yaw', -30, 30],
-  ['pitch', -30, 30],
-  ['roll', -12, 12],
-  ['gaze', -1, 1],
-  ['gazeY', -1, 1],
+// What the eyes, the mouth and the brows do. Where somebody looks belongs to the head.
+const LOOKS = [
   ['blink', 0, 1],
   ['happyEye', 0, 1],
   ['wink', 0, 1],
@@ -44,6 +40,15 @@ export const controls = [
   ['brow', -1, 1],
   ['browR', -1, 1],
   ['browL', -1, 1],
+];
+export const facial = LOOKS.map(([name]) => name);
+export const controls = [
+  ['yaw', -30, 30],
+  ['pitch', -30, 30],
+  ['roll', -12, 12],
+  ['gaze', -1, 1],
+  ['gazeY', -1, 1],
+  ...LOOKS,
   ...TORSO,
   ['breath', 0, 1],
   ['wind', 0, 2],

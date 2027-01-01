@@ -3,7 +3,6 @@ import { createConnection } from './chat-connection.js';
 import { createChatLog } from './chat-log.js';
 import { promptFor } from './chat-prompt.js';
 import { SERVICES, readAddress } from './chat-services.js';
-import { createChatSettings } from './chat-settings.js';
 import { createTagReader } from './speech-tags.js';
 
 // Ollama takes such pages without being told to.
@@ -16,7 +15,7 @@ const NEARBY = ['localhost', '127.0.0.1'];
  * @param {{
  *   $: (id: string) => HTMLElement,
  *   tr: (key: string, values?: object) => string,
- *   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+ *   settings: ReturnType<typeof import('./chat-settings.js').createChatSettings>,
  *   browser: typeof globalThis,
  *   speech: ReturnType<typeof import('./speech-panel.js').createSpeechPanel>,
  *   editor: {
@@ -28,10 +27,9 @@ const NEARBY = ['localhost', '127.0.0.1'];
  *   onChange: () => void,
  * }} page `editor` is what this needs from the rest of the page, and `onChange` tells that the line below the stage has changed
  */
-export function createChatPanel({ $, tr, storage, browser, speech, editor, onChange }) {
-  const settings = createChatSettings(storage),
-    // The settings keep the last address that was right, with its key. Nobody is asked there while the field says something else.
-    connection = createConnection({
+export function createChatPanel({ $, tr, settings, browser, speech, editor, onChange }) {
+  // The settings keep the last address that was right, with its key. Nobody is asked there while the field says something else.
+  const connection = createConnection({
       settings, browser, onChange: sync, address: () => (hasAddress ? settings.now.address : null),
     }),
     talk = createChat({ ask, browser, onChange: sync }),
@@ -242,6 +240,11 @@ export function createChatPanel({ $, tr, storage, browser, speech, editor, onCha
     stop,
     /** Shows the settings. */
     open,
+    /** Somebody has changed a key elsewhere on the page. */
+    syncKeys() {
+      fill();
+      renew();
+    },
     /** The character is another one, or has changed. Another one knows nothing of the conversation. */
     syncCharacter() {
       const { id } = editor.character();

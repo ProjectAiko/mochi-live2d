@@ -345,10 +345,35 @@ test('The character on air keeps following while layers are aligned', async () =
   assert.ok(obs.of('pose').length > before + 1);
   assert.equal(camera.stopped, false);
 
-  // Without an output the front view needs no camera.
+  // Without an output the front view needs no camera. Opening the tab alone does not take it away.
   e.obsLeave.onclick();
   layers.onclick();
+  assert.equal(camera.stopped, false);
+  e.alignMode.onclick();
   assert.equal(camera.stopped, true);
+});
+
+test('On air the character goes on while somebody looks at the timeline, until they use it', async () => {
+  const { elements: e, air } = await openLive(),
+    go = (name) => e.workspaces.children.find(({ dataset }) => dataset.workspace === name).onclick(),
+    moves = async () => new Set((await air(2)).map(({ yaw, breath }) => `${yaw.toFixed(3)} ${breath.toFixed(3)}`)).size > 1;
+  assert.equal(await moves(), true);
+  go('animate');
+  assert.equal(e.modeIdle.classList.contains('on'), true);
+  assert.equal(await moves(), true);
+  e.keySeek.oninput({ target: { value: 300 } });
+  await air(2);
+  assert.equal(await moves(), false);
+  go('live');
+  assert.equal(await moves(), true);
+  // A pose that somebody has chosen by hand stays as well.
+  e.modeManual.onclick();
+  const yaw = e.poses.children[0].children[1];
+  yaw.value = 17;
+  yaw.oninput();
+  go('animate');
+  await air(1);
+  assert.equal((await air(1)).at(-1).yaw, 17);
 });
 
 test('Low load rests the preview but not the output', async () => {

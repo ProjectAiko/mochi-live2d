@@ -33,6 +33,6 @@ export function modelFor(doc, parts, usual, joints) {
   return joints ? { ...model, groups: fitGroups(doc, usual, model) } : model;
 }
 
-/** The parts that a stored character has, as `modelFor` needs them. */
-export const storedParts = (usual, overrides = {}) =>
-  usual.map((part) => (overrides[part.id] ? { ...part, ...overrides[part.id] } : { ...part, missing: true }));
+/** The parts that a stored character has, as `modelFor` needs them. A copy of the built-in one has all of hers. */
+export const storedParts = (usual, overrides = {}, isAiko = false) =>
+  usual.map((part) => (overrides[part.id] ? { ...part, ...overrides[part.id] } : { ...part, ...(!isAiko && { missing: true }) }));

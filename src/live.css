@@ -22,7 +22,7 @@ html.is-output,
   height: 100%;
 }
 
-/* Live tab */
+/* The tabs of the live workspace */
 .live-dot {
   flex: none;
   width: 7px;
@@ -66,14 +66,14 @@ html.is-output,
   align-items: center;
   gap: 10px;
 }
-#live .live-view p {
+:is(#live, #hotkeys, #outputs) .live-view p {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--mochi-text);
 }
-#live .live-view.is-error p,
-#live .live-warning {
+:is(#live, #hotkeys, #outputs) .live-view.is-error p,
+:is(#live, #hotkeys, #outputs) .live-warning {
   color: var(--mochi-gold-ink);
 }
 #obsPicture {
@@ -85,7 +85,7 @@ html.is-output,
   border-radius: 8px;
   background: repeating-conic-gradient(var(--mochi-thumb-check) 0 25%, var(--mochi-thumb-bg) 0 50%) 0 0 / 14px 14px;
 }
-#live .live-note {
+:is(#live, #hotkeys, #outputs) .live-note {
   padding-top: 8px;
   border-top: 1px solid var(--mochi-border);
 }
@@ -100,9 +100,6 @@ html.is-output,
   white-space: normal;
   line-height: 1.2;
 }
-.live-chips .is-wide {
-  grid-column: span 2;
-}
 .live-chips button:disabled {
   opacity: 0.42;
   cursor: default;
@@ -114,10 +111,10 @@ html.is-output,
   font-size: 11px;
   color: var(--mochi-muted);
 }
-#live details .live-label {
+:is(#live, #hotkeys, #outputs) details .live-label {
   margin-bottom: 0;
 }
-#live .live-label + .pill-group {
+:is(#live, #hotkeys, #outputs) .live-label + .pill-group {
   margin-top: 4px;
 }
 #liveBackdrops button {
@@ -142,21 +139,21 @@ html.is-output,
   justify-self: start;
 }
 
-#live details,
+:is(#live, #hotkeys, #outputs) details,
 #speech details {
   display: block;
   font-size: 11px;
 }
-#live summary,
+:is(#live, #hotkeys, #outputs) summary,
 #speech summary {
   cursor: pointer;
   font-weight: 600;
 }
-#live details.card-box > * + *,
+:is(#live, #hotkeys, #outputs) details.card-box > * + *,
 #speech details.card-box > * + * {
   margin-top: 8px;
 }
-#live details.card-box > button {
+:is(#live, #hotkeys, #outputs) details.card-box > button {
   width: 100%;
 }
 #obsWhere p {
@@ -174,7 +171,7 @@ html.is-output,
   user-select: text;
   -webkit-user-select: text;
 }
-#live a,
+:is(#live, #hotkeys, #outputs) a,
 #speech a {
   color: var(--mochi-accent-hover);
 }

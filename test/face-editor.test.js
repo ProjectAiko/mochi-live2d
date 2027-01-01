@@ -99,7 +99,7 @@ test('What the sliders show becomes a face with buttons in every bar', async () 
   assert.deepEqual(names(e.faceList), ['新しい表情']);
   assert.deepEqual([e.faceEmpty.hidden, e.faceList.hidden, e.faceEditor.hidden], [true, false, false]);
   // It is named next, wherever the user came from.
-  assert.equal(tabOf(e), 'pose');
+  assert.equal(tabOf(e), 'face');
   assert.equal(document.activeElement, e.faceName);
   assert.equal(e.faceName.value, '新しい表情');
   assert.deepEqual([lit(e.exprBar, 'expr'), lit(e.faceList, 'face')], [[face.id], [face.id]]);
@@ -143,7 +143,7 @@ test('Without an expression there is nothing to save, and the sliders come up in
     e.faceNew.onclick();
     assert.deepEqual(await faces(), []);
     assert.equal(e.modeManual.classList.contains('on'), true);
-    assert.equal(tabOf(e), 'pose');
+    assert.equal(tabOf(e), 'face');
     assert.match(e.status.textContent, /スライダー/);
     e.modeIdle.onclick();
     run(1);

@@ -1,4 +1,4 @@
-import { controls, sampleTracks, duration, hasKeys, picked, untracked } from './keyframes.js';
+import { controls, facial, sampleTracks, duration, hasKeys, picked, untracked } from './keyframes.js';
 import { isSign, poseOfSign, readSign, sideOfSign } from './hands.js';
 import { createSignPicker } from './sign-picker.js';
 import { createTimelineEditor } from './timeline-editor.js';
@@ -51,8 +51,13 @@ import { startOutput } from './output.js';
 import { createLivePanel } from './live-panel.js';
 import { Performer } from './performer.js';
 import { readPersona } from './persona.js';
+import { createAiPanel } from './ai-panel.js';
+import { earlierWithout, withEarlier, withPictures } from './ai-records.js';
+import { createTrial, layersWith } from './ai-trial.js';
 import { createChatPanel } from './chat-panel.js';
+import { createChatSettings } from './chat-settings.js';
 import { createSayRow } from './say-row.js';
+import { createWorkspaces } from './workspaces.js';
 import { createSpeechPanel } from './speech-panel.js';
 import { createTicker } from './ticker.js';
 import { createPartPicker } from './part-picker.js';
@@ -99,6 +104,8 @@ const CAMERA_GAP = 33;
 const LONGEST_GAP = 0.2;
 // Seconds that somebody has to read what came of a calibration.
 const HINT_TIME = 5;
+// Behind the character when an AI looks at it: neither white nor black, so that hair of any colour stands out.
+const PAPER = '#b9c0c9';
 
 const $ = (id) => document.getElementById(id);
 // Sliders, checkboxes and menus keep the focus after use but have no undo of
@@ -221,6 +228,11 @@ async function main() {
   // The face that was put on the sliders.
   let handFace = null;
   const stagePose = () => overlaid ?? pose;
+  // What an AI has proposed shows on the stage only. No output and no file has it before the user takes it.
+  const tryOut = createTrial(makeCanvas);
+  let trial = null;
+  const shownState = () => trial?.state ?? state;
+  const shownPose = () => (trial?.face ? poseWith(stagePose(), trial.face) : stagePose());
   let timelinePose = false;
   let looped = false;
   let manualWind = 0;
@@ -240,7 +252,6 @@ async function main() {
     skipped = 0,
     speed = 1,
     idleTime = null,
-    activeTab = 'pose',
     warpHover = -1,
     warpDrag = null,
     lastCamera = null,
@@ -252,6 +263,15 @@ async function main() {
     fpsFrames = 0,
     fpsTimer = 0;
 
+  // A browser that blocks storage throws as soon as somebody touches it, so
+  // nobody does before it is needed.
+  const storage = {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, text) => localStorage.setItem(key, text),
+    removeItem: (key) => localStorage.removeItem(key),
+  };
+  const browser = typeof window === 'undefined' ? globalThis : window,
+    workspaces = createWorkspaces({ $, storage, browser, open: showTab });
   const uiPrefs = { theme: 'auto', accent: 'sakura', lang: 'auto' };
   try {
     const savedUi = JSON.parse(localStorage.getItem('mochi-ui-prefs-v1') || 'null');
@@ -451,13 +471,14 @@ async function main() {
       rewind();
     };
   }
+  const isAnimating = () => workspaces.name === 'animate';
   // Follow keyframes that changed outside the timeline without changing the
   // mode. Undoing a layer move must not stop the camera or the alignment view.
   function syncTimeline(seconds = t) {
     if (preview !== custom && preview !== standIn) return;
     if (auditioning) return seekCustom(seconds);
-    // Play would run an empty clip from the other tabs.
-    const clip = activeTab === 'animation' || hasKeys(state.keyframes) ? custom : standIn;
+    // Play would run an empty clip from the other workspaces.
+    const clip = isAnimating() || hasKeys(state.keyframes) ? custom : standIn;
     if (clip !== preview) seconds = 0;
     preview = clip;
     if (seconds !== t) looped = false;
@@ -500,7 +521,7 @@ async function main() {
     key,
     picked.includes(key)
       ? createSignPicker($('signs'), { nameOf: nameOfSign, pick: (sign) => moveHand(key, sign) })
-      : range('poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v, gesture) => moveSlider(key, v, gesture)),
+      : range(facial.includes(key) ? 'faceSliders' : 'poses', tr('ctrl.' + key), min, max, max > 2 ? 1 : 0.01, (v, gesture) => moveSlider(key, v, gesture)),
   ]);
   // A character may have pictures for all signs, for some or for none.
   function syncSigns() {
@@ -548,15 +569,15 @@ async function main() {
   }
 
   function syncPose() {
-    if (activeTab === 'animation') {
+    if (isAnimating()) {
       $('keyReturn').hidden = preview === custom;
-      $('keyEditor').hidden = preview !== custom;
+      for (const id of ['keyMoves', 'keyScroll', 'keyEditor']) $(id).hidden = preview !== custom;
       if (preview === custom) editor.sync(t, pose);
     }
     for (const [key, set] of sliders)
       set(key === 'wind' && state.wind ? state.wind.strength : pose[key]);
     if (mode === 'manual') faces.follow();
-    if (activeTab === 'warp') pointEditor.syncSlider();
+    if (workspaces.tab === 'warp') pointEditor.syncSlider();
     syncXYUI();
     const duration = preview.duration;
     $('seek').max = duration;
@@ -724,27 +745,40 @@ async function main() {
       pointEditor.showView();
       invalidate();
     };
-  for (const btn of $('tabs').children)
-    btn.onclick = () => {
-      recorder.stop();
-      activeTab = btn.dataset.tab;
-      setAuditioning(false);
-      setAlignment(activeTab === 'layer');
-      for (const b of $('tabs').children) {
-        b.classList.toggle('on', b === btn);
-        $(b.dataset.tab).hidden = b !== btn;
-      }
-      // The tracking goes on until something on the timeline is used. A take can
-      // start right away then, with the calibration that is already there.
-      if (activeTab === 'animation')
-        (TRACKING.includes(mode) ? showTimeline : seekCustom)(preview === custom ? t : 0);
-      else syncTimeline();
-      if (activeTab === 'warp') {
-        if (warpMode === 'points') pointEditor.showPart();
-        else if (view !== 2 && view !== 3) $('views').children[2].onclick();
-      }
-      invalidate();
-    };
+  // Looking at the timeline holds a character still that has moved by itself. It goes on when somebody leaves, unless they
+  // have chosen something else meanwhile.
+  let wasIdle = false;
+  function leaveTimeline() {
+    if (wasIdle && (mode === 'paused' || auditioning)) changeMode('idle');
+    wasIdle = false;
+  }
+  // Moving to another workspace only changes the view: the tracking and the outputs go on.
+  function showTab(name) {
+    recorder.stop();
+    const wasAnimating = isAnimating();
+    workspaces.show(name);
+    if (wasAnimating && !isAnimating()) leaveTimeline();
+    if (!wasAnimating && isAnimating()) wasIdle = mode === 'idle';
+    setFilesPageOpen(false);
+    const wasTrying = auditioning;
+    setAuditioning(false);
+    // Lining up layers takes the camera away, unless somebody watches what it does. Nobody has asked for that yet.
+    setAlignment(name === 'layer' && (live?.isActive || !(camStream || camOpening)));
+    // The tracking goes on until something on the timeline is used. A take can
+    // start right away then, with the calibration that is already there. On the
+    // air the character does not stop either just because somebody looks at it.
+    const goesOn = TRACKING.includes(mode) || (live?.isActive && ['idle', 'manual'].includes(mode));
+    if (!isAnimating()) syncTimeline();
+    else if (!wasAnimating) (goesOn ? showTimeline : seekCustom)(preview === custom ? t : 0);
+    else if (wasTrying) seekCustom(t);
+    if (name === 'ai') ai.open();
+    syncTrial();
+    if (name === 'warp') {
+      if (warpMode === 'points') pointEditor.showPart();
+      else if (view !== 2 && view !== 3) $('views').children[2].onclick();
+    }
+    invalidate();
+  }
 
   function setStageBg(next) {
     bgMode = next;
@@ -825,37 +859,6 @@ async function main() {
       };
     }
   }
-  if ($('toggleLeft')) {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      const narrow = window.matchMedia('(max-width: 900px)');
-      const syncPanel = () => {
-        const lp = $('leftPanel');
-        lp.classList.remove('mobile-open');
-        $('toggleLeft').classList.toggle('on', !narrow.matches && !lp.classList.contains('collapsed'));
-      };
-      narrow.addEventListener?.('change', syncPanel);
-      syncPanel();
-    }
-    $('toggleLeft').onclick = () => {
-      const lp = $('leftPanel');
-      if (!lp) return;
-      const narrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches;
-      const open = narrow
-        ? lp.classList.toggle('mobile-open')
-        : !lp.classList.toggle('collapsed');
-      $('toggleLeft').classList.toggle('on', open);
-      invalidate();
-    };
-  }
-  if ($('toggleRight')) {
-    $('toggleRight').onclick = () => {
-      const rp = $('rightPanel');
-      if (!rp) return;
-      const collapsed = rp.classList.toggle('collapsed');
-      $('toggleRight').classList.toggle('on', !collapsed);
-      invalidate();
-    };
-  }
   function setZen(on) {
     document.body?.classList?.toggle?.('zen', on);
     if ($('exitZen')) $('exitZen').hidden = !on;
@@ -918,13 +921,6 @@ async function main() {
   let camFaceAt = null;
   let camFaceMark = null;
   let mpState = 'idle'; // 'idle' | 'loading' | 'ready' | 'fallback'
-  // A browser that blocks storage throws as soon as somebody touches it, so
-  // nobody does before it is needed.
-  const storage = {
-    getItem: (key) => localStorage.getItem(key),
-    setItem: (key, text) => localStorage.setItem(key, text),
-    removeItem: (key) => localStorage.removeItem(key),
-  };
   const calibration = createCalibration(readProfile(storage));
   const offline = createOfflineTracker(makeCanvas);
   const bodyCam = createBodyCamera(makeCanvas);
@@ -1501,7 +1497,7 @@ async function main() {
     if (isTracked) values = trackedFace();
     else if (OVERLAID.includes(mode)) changeMode('manual', { isFresh: true });
     else values = faceByHand();
-    openTab('pose');
+    openTab('face');
     return { values, hint: isTracked ? 'face.toCamera' : 'face.toSliders' };
   }
   const keys = createShortcuts({
@@ -1555,14 +1551,14 @@ async function main() {
           editor: {
             read: {
               character: () =>
-                isBuiltInCharacter(activeCharId) ? null : projectFile(model, 'character', initialEdits(doc)),
+                isBuiltInCharacter(activeCharId) ? null : projectFile(model, 'character', initialEdits(doc), isAiko()),
               // What an AI is told about the character is nothing for viewers.
               settings: () => settingsFile(doc, { ...state, persona: undefined }),
               tracks: () => state.keyframes,
               faces: ownFaces,
             },
             lang: resolveLang,
-            isBuiltIn: () => isBuiltInCharacter(activeCharId),
+            isBuiltIn: isAiko,
             calibrate,
             download,
             onExpression: showFace,
@@ -1573,13 +1569,10 @@ async function main() {
       : null;
   // Shows a tab wherever the user is.
   function openTab(name) {
-    setFilesPageOpen(false);
-    if ($('rightPanel').classList.contains('collapsed')) $('toggleRight').onclick();
-    [...$('tabs').children].find(({ dataset }) => dataset.tab === name).onclick();
+    workspaces.openPanel();
+    showTab(name);
   }
-  if ($('liveBtn')) $('liveBtn').onclick = () => openTab('live');
-  const browser = typeof window === 'undefined' ? globalThis : window,
-    syncSayRow = () => sayRow?.sync();
+  const syncSayRow = () => sayRow?.sync();
   speech = createSpeechPanel({
     $, tr, storage, browser,
     slider: range,
@@ -1590,8 +1583,10 @@ async function main() {
       live?.syncVoice();
     },
   });
+  // Whoever has entered a key uses it for both, the talk with the character and the one about it.
+  const chatSettings = createChatSettings(storage);
   const chat = createChatPanel({
-    $, tr, storage, browser, speech,
+    $, tr, settings: chatSettings, browser, speech,
     editor: {
       openTab,
       faces: ownFaces,
@@ -1604,6 +1599,45 @@ async function main() {
     onChange: syncSayRow,
   });
   sayRow = createSayRow({ $, tr, speech, chat, openTab });
+  const isHeld = () => !!(layerDrag || warpDrag || pointEditor.isDragging || recorder.isBusy);
+  const ai = createAiPanel({
+    $, tr, storage, settings: chatSettings, browser, makeCanvas,
+    desktop: globalThis.window?.mochiDesktop?.ai,
+    onKey: () => chat.syncKeys(),
+    editor: {
+      lang: resolveLang,
+      labelFor,
+      character: () => activeCharId,
+      look: lookAt,
+      portrait,
+      isHeld,
+      take(next) {
+        if (isHeld()) return false;
+        state = next;
+        recordState();
+        syncEdits();
+        return true;
+      },
+      hasEarlier,
+      savePictures: (pictures, onCopy) => changePictures((record) => withPictures(record, pictures), onCopy),
+      restorePictures: (ids) => changePictures((record) => withEarlier(record, ids)),
+    },
+    onChange: syncTrial,
+  });
+  /** The character, with what an AI has proposed if there is something. */
+  function lookAt(proposal = null) {
+    const now = { model, state, textures, render };
+    return { ...now, ...tryOut(proposal, now) };
+  }
+  /** Whether the pictures from before an AI has drawn some layers are still there. */
+  function hasEarlier(ids) {
+    const { earlier } = customChars.find(({ id }) => id === activeCharId) ?? {};
+    return ids.some((id) => Object.hasOwn(earlier ?? {}, id));
+  }
+  function syncTrial() {
+    trial = workspaces.tab === 'ai' ? tryOut(ai.proposal, { model, state, textures, render }) : null;
+    invalidate();
+  }
 
   for (const style of IDLE_STYLES) $('idleStyle').add(new Option(tr('idle.' + style), style));
   $('idleStyle').onchange = () => {
@@ -1833,12 +1867,7 @@ async function main() {
           (selR || selL ? ' selected' : '') +
           (anyVis ? '' : ' dim') +
           (anyLocked ? ' locked' : '');
-        row.onclick = () => {
-          if (!selR && !selL) {
-            part.value = pR.id;
-            syncLayer();
-          }
-        };
+        row.onclick = () => choosePart(selL ? pL.id : pR.id, [pR.id, pL.id]);
 
         const thumbs = document.createElement('div');
         thumbs.className = 'part-thumbs';
@@ -1854,8 +1883,7 @@ async function main() {
           thumb.title = labelFor(sp.id);
           thumb.onclick = (e) => {
             e.stopPropagation();
-            part.value = sp.id;
-            syncLayer();
+            choosePart(sp.id);
           };
           const img = document.createElement('img');
           img.src = sp.url;
@@ -1935,10 +1963,7 @@ async function main() {
           (part.value === p.id ? ' selected' : '') +
           (shown ? '' : ' dim') +
           (l.locked ? ' locked' : '');
-        row.onclick = () => {
-          part.value = p.id;
-          syncLayer();
-        };
+        row.onclick = () => choosePart(p.id);
 
         const thumb = document.createElement('div');
         thumb.className = 'part-thumb';
@@ -2083,7 +2108,30 @@ async function main() {
     renderPartsList();
     syncSigns();
   }
-  part.onchange = syncLayer;
+  part.onchange = () => {
+    syncLayer();
+    syncLayerArt();
+  };
+  // Somebody has chosen a layer in the list. While they talk with an AI, the next wish is about it.
+  function choosePart(id, ids = [id]) {
+    part.value = id;
+    syncLayer();
+    syncLayerArt();
+    if (workspaces.tab === 'ai') ai.pick(ids);
+  }
+  function syncLayerArt() {
+    $('layerArt').hidden = !!partById.get(part.value).missing;
+    $('layerRestore').hidden = !hasEarlier([part.value]);
+  }
+  $('layerDraw').onclick = () => {
+    openTab('ai');
+    ai.pick([part.value]);
+  };
+  $('layerRestore').onclick = async () => {
+    const { isRestored, problem } = await ai.restore([part.value]);
+    if (problem) say('ai.error.saving', { detail: problem.cause.cause?.message ?? '' });
+    else say(isRestored ? 'ai.restored' : 'ai.busy');
+  };
   $('resetLayer').onclick = () => {
     delete state.layers[part.value];
     commitEdit();
@@ -2192,7 +2240,7 @@ async function main() {
     say: (text) => (text ? $('status').textContent = text : updateModeStatus()),
     redraw: () => invalidate(),
   });
-  const showsPoints = () => activeTab === 'warp' && warpMode === 'points' && !aligning;
+  const showsPoints = () => workspaces.tab === 'warp' && warpMode === 'points' && !aligning;
   for (const button of $('warpModes').children)
     button.onclick = () => {
       pointEditor.release();
@@ -2286,6 +2334,12 @@ async function main() {
     saved = edits.save(activeCharId, state, persistentStorage || isBuiltInCharacter(activeCharId));
     live?.changed('settings');
     syncHistory();
+    syncAi();
+  }
+  function syncAi() {
+    syncLayerArt();
+    ai.follow(workspaces.tab === 'ai');
+    syncTrial();
   }
 
   function commitEdit(gesture) {
@@ -2322,6 +2376,7 @@ async function main() {
     idler.cut();
     updateModeStatus();
     chat.syncCharacter();
+    syncAi();
   }
 
   function moveHistory(direction) {
@@ -2421,7 +2476,7 @@ async function main() {
   }
   const headToModel = (place) => point(lastHead, ...(model.frame?.head.from(...place) ?? place));
   function pickWarpHandle(mx, my) {
-    if (activeTab !== 'warp' || warpMode !== 'grid' || !$('showWarp').checked || !lastCamera)
+    if (workspaces.tab !== 'warp' || warpMode !== 'grid' || !$('showWarp').checked || !lastCamera)
       return -1;
     const info = deformerHandles(
       state.warps,
@@ -2488,7 +2543,7 @@ async function main() {
       if (screen.style) screen.style.cursor = 'grabbing';
       return;
     }
-    if (activeTab !== 'warp' || !$('showWarp').checked) return;
+    if (workspaces.tab !== 'warp' || !$('showWarp').checked) return;
     const m = screenToModel(e.clientX, e.clientY);
     if (!m) return;
     if (showsPoints()) {
@@ -2633,6 +2688,12 @@ async function main() {
     );
   }
 
+  // Aiko herself, or a copy of her with some new pictures
+  function isAiko() {
+    return isBuiltInCharacter(activeCharId) || !!customChars.find(({ id }) => id === activeCharId)?.isAiko;
+  }
+  const assetsOf = (custom) => buildCharacterAssets(custom ? custom.partOverrides ?? {} : null, custom?.isAiko);
+
   function showFilesFeedback(message, isError = false) {
     $('status').textContent = message;
     const el = $('filesFeedback');
@@ -2689,9 +2750,7 @@ async function main() {
       ? null
       : customChars.find((item) => item.id === charId) || null;
     const resolvedId = targetCustom ? targetCustom.id : BUILTIN_CHARACTER_ID;
-    const { parts: nextParts, textures: nextTextures } = await buildCharacterAssets(
-      targetCustom ? targetCustom.partOverrides ?? {} : null,
-    );
+    const { parts: nextParts, textures: nextTextures } = await assetsOf(targetCustom);
     if (sequence !== switchSequence) return;
     if (layerDrag) endLayerDrag(true);
     warpDrag = null;
@@ -2725,6 +2784,7 @@ async function main() {
     model = { ...fitted, parts: doc.parts };
     shots = shotsOf(model);
     render = createRenderer(model, textures, makeCanvas);
+    ai.renew();
     live?.changed('character');
     syncActiveCharLabels();
     pointEditor.syncTargets();
@@ -2745,7 +2805,7 @@ async function main() {
           ? null
           : customChars.find((item) => item.id === charId);
         fileName = targetCustom ? targetCustom.name : BUILTIN_CHARACTER_NAME;
-        const built = await buildCharacterAssets(targetCustom ? targetCustom.partOverrides ?? {} : null);
+        const built = await assetsOf(targetCustom);
         exportDoc = { ...doc, parts: built.parts };
         exportTex = built.textures;
         const saved = edits.load(charId);
@@ -2947,7 +3007,7 @@ async function main() {
 
   $('backupProject').onclick = () => {
     const name = getActiveCharName();
-    const project = projectFile(model, name, state);
+    const project = projectFile(model, name, state, isAiko() && !isBuiltInCharacter(activeCharId));
     download(new Blob([JSON.stringify(project)], { type: 'application/json' }),
       name.replace(/[\\/:*?"<>|]+/g, '_') + '.mochi.json');
   };
@@ -2998,7 +3058,7 @@ async function main() {
         tr(stored ? 'files.saved' : 'files.temporary'),
         mismatch && tr('files.canvasShape', { ...mismatch, w: doc.w, h: doc.h }),
       ].filter(Boolean).join(' · ');
-      if (!updates.length) {
+      if (!updates.length && !payload.isAiko) {
         showFilesFeedback(
           tr('files.unmatched'),
           true,
@@ -3009,7 +3069,7 @@ async function main() {
 
       if (targetCharId) {
         const plan = planUpdate(existing, payload);
-        const built = await buildCharacterAssets(plan.partOverrides);
+        const built = await buildCharacterAssets(plan.partOverrides, existing.isAiko);
         // A character that has its own joints keeps having some.
         const joints = measureCharacter(built, payload.isKnown && !existing.joints, makeCanvas);
         const thumbnail = thumbnailOf(built, joints, { ...initialEdits(doc), layerOrder: plan.layerOrder });
@@ -3017,6 +3077,7 @@ async function main() {
         const updated = await charStore.update(targetCharId, {
           partOverrides: plan.changed,
           removed: plan.removed,
+          earlier: earlierWithout(existing, [...Object.keys(plan.changed), ...plan.removed]),
           borrowed: plan.borrowed,
           layerParts: plan.layerParts,
           layerOrder: plan.layerOrder,
@@ -3029,11 +3090,11 @@ async function main() {
         // The PSD now contains the adjusted coordinates. Keep unrelated
         // offsets and all rig settings, but don't apply imported offsets twice.
         // A part supplied for the first time may have been hidden by the import.
-        const before = modelFor(doc, storedParts(builtInParts, existing.partOverrides), builtInParts, existing.joints),
+        const before = modelFor(doc, storedParts(builtInParts, existing.partOverrides, existing.isAiko), builtInParts, existing.joints),
           after = modelFor(doc, built.parts, builtInParts, joints), stored = edits.load(targetCharId, before);
         const loadedState = { ...stored, groups: refitGroups(stored.groups, before.groups, after.groups) };
         const added = Object.keys(plan.changed).filter(
-          (id) => !existing?.partOverrides?.[id] && loadedState.layers[id]?.visible === false,
+          (id) => !existing.isAiko && !existing?.partOverrides?.[id] && loadedState.layers[id]?.visible === false,
         );
         const updatedState = withVisibility(loadedState, added, true);
         // An order that somebody has made stays.
@@ -3058,9 +3119,9 @@ async function main() {
         const inputName = ($('newCharName')?.value || '').trim();
         const fallbackName = file.name.replace(/\.psd$/i, '').trim() || tr('files.new');
         const charName = payload.name || inputName || fallbackName;
-        const { missing, expected, required } = missingParts(doc, Object.keys(partOverrides));
+        const { missing, expected, required } = missingParts(doc, payload.isAiko ? doc.parts.map(({ id }) => id) : Object.keys(partOverrides));
         const hideMissing = missing.length > 0;
-        const built = await buildCharacterAssets(partOverrides);
+        const built = await buildCharacterAssets(partOverrides, payload.isAiko);
         // A backup knows the joints of its character. An older one was made for those of the template.
         const joints = restore ? payload.joints : measureCharacter(built, payload.isKnown, makeCanvas),
           { groups } = modelFor(doc, built.parts, builtInParts, joints), initial = { ...initialEdits(doc), groups };
@@ -3074,6 +3135,9 @@ async function main() {
           updatedCount: updates.length,
           thumbnail,
           partOverrides,
+          isAiko: payload.isAiko,
+          // She has her own pictures wherever those of the copy are taken away.
+          earlier: payload.isAiko ? Object.fromEntries(Object.keys(partOverrides).map((id) => [id, null])) : null,
           hideMissing,
           borrowed: payload.borrowed,
           layerParts: recordFor(payload),
@@ -3114,10 +3178,57 @@ async function main() {
     }
   }
 
-  function sampleTimelineMotion() {
+  // The whole character at rest, as a PNG file in Base64. Programs that look at a picture do not all know what is behind a
+  // transparent one, so it can have paper there.
+  function portrait(height, { isPaper = false, proposal = null } = {}) {
+    const shown = lookAt(proposal), { layers, rig, warps, layerOrder, shapes } = shown.state;
+    const scale = height / doc.h, canvas = makeCanvas(Math.round(doc.w * scale), height), context = canvas.getContext('2d');
+    if (isPaper) {
+      context.fillStyle = PAPER;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    context.scale(scale, scale);
+    shown.render(context, { ...neutral }, still, layers, rig, {}, warps, layerOrder, shapes);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }
+
+  /**
+   * Gives the character on the stage other pictures. The one that is built in stays as it is, so there is a copy of her then.
+   * @param {(record: object) => object} changeOf see ai-records.js
+   * @param {(id: string) => void} onCopy is called before the copy takes her place
+   * @returns {Promise<{ name: string, isCopy: boolean, isStored: boolean } | null>} nothing if somebody has chosen another character meanwhile
+   */
+  async function changePictures(changeOf, onCopy = () => {}) {
+    if (isImporting) return null;
+    isImporting = true;
+    try {
+      const id = activeCharId, isCopy = isBuiltInCharacter(id), record = isCopy ? { isAiko: true } : await charStore.get(id),
+        patch = changeOf(record), removed = patch.removed ?? [],
+        all = Object.fromEntries(Object.entries({ ...record.partOverrides, ...patch.partOverrides }).filter(([part]) => !removed.includes(part))),
+        built = await buildCharacterAssets(all, record.isAiko),
+        now = { ...state, layers: layersWith(state.layers, model.parts, Object.fromEntries(built.parts.map((part) => [part.id, part]))) },
+        thumbnail = thumbnailOf(built, record.joints, now);
+      if (id !== activeCharId) return null;
+      const saved = isCopy
+        ? await charStore.save({ ...record, ...patch, name: tr('ai.copyName', { name: getActiveCharName() }), thumbnail })
+        : await charStore.update(id, { ...patch, thumbnail });
+      const isStored = edits.save(saved.id, now, persistentStorage) && persistentStorage;
+      customChars = await charStore.list();
+      if (id !== activeCharId) return null;
+      if (isCopy) onCopy(saved.id);
+      await applyCharacter(saved.id);
+      return activeCharId === saved.id ? { name: saved.name, isCopy, isStored } : null;
+    } catch (err) {
+      throw Error(explain(err));
+    } finally {
+      isImporting = false;
+    }
+  }
+
+  function sampleTimelineMotion({ groups, wind } = state) {
     if (timelinePose) {
       motion = $('enabled').checked
-        ? timeline.at(preview, state.groups, t, state.wind, looped)
+        ? timeline.at(preview, groups, t, wind, looped)
         : still;
     }
   }
@@ -3131,7 +3242,8 @@ async function main() {
       layerStage.draw(context, original ? {} : state.layers, original ? null : part.value,
         0, false, original ? null : state.layerOrder);
     } else {
-      render(context, stagePose(), motion, state.layers, state.rig, {}, state.warps, state.layerOrder, state.shapes);
+      // The springs follow what an AI has proposed, and a file has nothing of that.
+      render(context, stagePose(), trial ? still : motion, state.layers, state.rig, {}, state.warps, state.layerOrder, state.shapes);
     }
     canvas.toBlob((blob) => download(blob, fileName));
   }
@@ -3212,7 +3324,7 @@ async function main() {
       screen.height = h;
     }
     const top = screen.clientWidth < 640 ? 50 * ratio : 12 * ratio;
-    const camera = stageCamera(view, w, h, aligning ? neutral : stagePose(), top, shots);
+    const camera = stageCamera(view, w, h, aligning ? neutral : shownPose(), top, shots);
     lastCamera = { ratio, ...(showsPoints() ? pointEditor.camera(camera, w, h) : camera) };
     const { scale, tx, ty, originX, originY } = lastCamera;
     c.clearRect(0, 0, w, h);
@@ -3229,23 +3341,26 @@ async function main() {
       c.restore();
       return;
     }
-    const result = render(
+    const look = shownState(),
+      // The buttons for these are only there.
+      isEditing = workspaces.name === 'edit';
+    const result = (trial?.render ?? render)(
       c,
-      stagePose(),
+      shownPose(),
       motion,
-      state.layers,
-      state.rig,
+      look.layers,
+      look.rig,
       {
-        bones: $('bones').checked,
+        bones: isEditing && $('bones').checked,
         pixelRatio: ratio,
-        physicsGroup: activeTab === 'physics' && $('physicsBones').checked ? group.value : null,
-        contacts: activeTab === 'physics' && $('physicsContacts').checked,
+        physicsGroup: workspaces.tab === 'physics' && $('physicsBones').checked ? group.value : null,
+        contacts: workspaces.tab === 'physics' && $('physicsContacts').checked,
         mesh:
-          $('mesh').checked &&
+          isEditing && $('mesh').checked &&
           ($('surface').value === 'all' || $('surface').value),
         shape: showsPoints() && $('showWarp').checked ? pointEditor.target : null,
         warp:
-          activeTab === 'warp' && warpMode === 'grid' && $('showWarp').checked
+          workspaces.tab === 'warp' && warpMode === 'grid' && $('showWarp').checked
             ? {
                 id: warpTarget.value,
                 hover: warpHover,
@@ -3253,9 +3368,9 @@ async function main() {
               }
             : null,
       },
-      state.warps,
-      state.layerOrder,
-      state.shapes,
+      look.warps,
+      look.layerOrder,
+      look.shapes,
     );
     lastHead = result.matrices.head;
     if (showsPoints() && $('showWarp').checked) pointEditor.draw(c, result, ratio / scale);
@@ -3358,14 +3473,14 @@ async function main() {
         // A suspended tab must reset springs even during slow playback.
         const physicsDt = passed > 0.25 ? passed : passed * speed;
         motion = $('enabled').checked
-          ? dyn.step(stagePose(), state.groups, physicsDt, true, state.wind)
+          ? dyn.step(shownPose(), shownState().groups, physicsDt, true, shownState().wind)
           : still;
       }
       invalidate();
     }
     if (overlaid) invalidate();
     if (!dirty) return;
-    sampleTimelineMotion();
+    sampleTimelineMotion(shownState());
     draw();
     dirty = false;
   }
@@ -3457,6 +3572,7 @@ async function main() {
     speech.translate();
     chat.translate();
     live?.translate();
+    ai.translate();
   }
   if ($('langSelect')) {
     $('langSelect').onchange = () => {
@@ -3480,6 +3596,7 @@ async function main() {
   syncGroup();
   applyLanguage();
   new ResizeObserver(invalidate).observe(screen);
+  workspaces.resume();
   requestAnimationFrame(frame);
 }
 

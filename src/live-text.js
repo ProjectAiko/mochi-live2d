@@ -4,7 +4,7 @@ export const LIVE_TEXT = {
   ja: {
     'top.live': '配信',
     'top.liveTitle': 'OBS への出力と配信用の設定を開く',
-    'tab.live': '配信',
+    'tab.live': '接続',
     'live.obs': 'OBS に表示',
     'live.address': 'アドレス',
     'live.password': 'パスワード',
@@ -88,7 +88,7 @@ export const LIVE_TEXT = {
   en: {
     'top.live': 'Live',
     'top.liveTitle': 'Open OBS output and streaming options',
-    'tab.live': 'Live',
+    'tab.live': 'Connect',
     'live.obs': 'Show in OBS',
     'live.address': 'Address',
     'live.password': 'Password',
@@ -175,7 +175,7 @@ export const LIVE_TEXT = {
   'zh-TW': {
     'top.live': '直播',
     'top.liveTitle': '開啟 OBS 輸出與直播設定',
-    'tab.live': '直播',
+    'tab.live': '連線',
     'live.obs': '顯示到 OBS',
     'live.address': '位址',
     'live.password': '密碼',
@@ -252,7 +252,7 @@ export const LIVE_TEXT = {
   'zh-CN': {
     'top.live': '直播',
     'top.liveTitle': '打开 OBS 输出与直播设置',
-    'tab.live': '直播',
+    'tab.live': '连接',
     'live.obs': '显示到 OBS',
     'live.address': '地址',
     'live.password': '密码',

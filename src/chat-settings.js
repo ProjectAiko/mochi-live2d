@@ -59,8 +59,12 @@ export function createChatSettings(storage) {
   // A window that did not know of this may have kept one after all.
   if (!now.keeps) saveKeys({});
 
+  // Whoever does not want keys to be kept means every window of the page, also those that were open before.
+  const keepsStill = () => now.keeps && load(KEY)?.keeps !== false;
+
   // Another window of the page may have kept or removed keys in the meantime, so nothing else is written.
   function putKey(site, key) {
+    now = { ...now, keeps: keepsStill() };
     keys = withKey(keys, site, key);
     if (now.keeps) saveKeys(withKey(loadKeys(), site, key));
   }
@@ -73,7 +77,7 @@ export function createChatSettings(storage) {
     /** @param {Partial<typeof USUAL>} changes */
     change(changes) {
       const before = now;
-      now = { ...now, ...changes };
+      now = { ...now, keeps: keepsStill(), ...changes };
       save(KEY, now);
       if (now.keeps !== before.keeps) saveKeys(now.keeps ? { ...loadKeys(), ...keys } : {});
       // Nobody needs the key of the last address any more.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { apart, doc, partOf, render, showing, withArms } from './arm-stage.js';
-import { TextUrl, createWindow, openEditor } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, openTab } from './open-editor.js';
 import { DICT } from '../src/i18n.js';
 import { layerMatrix, point } from '../src/skeleton.js';
 
@@ -15,7 +15,7 @@ async function openLayers() {
     { localStorage } = window,
     { elements: e, tick, downloads } = await openEditor({ devicePixelRatio: 2, window, localStorage, URL: TextUrl });
   e.filesPage.hidden = e.settingsModal.hidden = true;
-  e.tabs.children[2].onclick();
+  openTab(e, 'layer');
   e.layerSnap.checked = false;
   tick(0);
   const { screen } = e;

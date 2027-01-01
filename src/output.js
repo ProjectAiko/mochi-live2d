@@ -115,8 +115,8 @@ export function createOutput({ doc, textures, makeCanvas, canvas, store, view, v
     const turn = ++loading,
       id = documentId(text);
     if (id !== artwork.id) {
-      const { updates, joints } = readProject(doc, project);
-      building = buildAssets(Object.fromEntries(updates.map((p) => [p.id, p])));
+      const { updates, joints, isAiko } = readProject(doc, project);
+      building = buildAssets(Object.fromEntries(updates.map((p) => [p.id, p])), isAiko);
       const assets = await building;
       if (turn !== loading) return;
       artwork = { id, text, joints, ...assets };

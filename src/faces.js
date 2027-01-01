@@ -11,7 +11,7 @@ const LONGEST_TEXT = 1000;
 const ID = /^my-[\da-z]{1,16}$/;
 
 // Breath and wind go on under a face, so they are no part of it.
-const FACE = controls.filter(([key]) => !['breath', 'wind'].includes(key));
+export const FACE = controls.filter(([key]) => !['breath', 'wind'].includes(key));
 const HEAD = { yaw: 0, pitch: 0, roll: 0 };
 // Where somebody looks while pressing a button, and with which hand, says nothing
 // about the face.
@@ -70,6 +70,9 @@ function freeId(faces) {
 export function addFace(faces, name, values) {
   return [...faces, { id: freeId(faces), name: freeName(cleanName(name), faces), values }];
 }
+
+/** Whatever is bound to the face stays, because it is the same one. */
+export const changeFace = (faces, id, values) => faces.map((face) => (face.id === id ? { ...face, values } : face));
 
 export function renameFace(faces, id, text) {
   const name = cleanName(text);

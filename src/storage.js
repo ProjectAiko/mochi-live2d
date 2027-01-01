@@ -18,6 +18,7 @@ export function estimateCharacterBytes(record) {
       bytes += (part?.url?.length || 0) + 64;
     }
   }
+  for (const part of Object.values(record.earlier ?? {})) bytes += part?.url?.length || 0;
   return bytes;
 }
 
@@ -110,6 +111,8 @@ export function createCharacterStore(options = {}) {
       ...(record.borrowed && { borrowed: { ...record.borrowed } }),
       ...(record.layerOrder && { layerOrder: [...record.layerOrder] }),
       ...(record.joints && { joints: structuredClone(record.joints) }),
+      ...(record.isAiko && { isAiko: true }),
+      ...(record.earlier && { earlier: structuredClone(record.earlier) }),
       createdAt: record.createdAt || now,
       updatedAt: now,
     };

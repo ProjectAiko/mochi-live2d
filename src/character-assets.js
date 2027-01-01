@@ -11,9 +11,9 @@ async function decodeImage(url) {
 // without artwork become transparent tiles, so no control, backup or export can
 // bring the built-in artwork into a custom character.
 export function createAssetBuilder(builtInParts, builtInTextures, makeCanvas) {
-  async function replace(parts, textures, overrides) {
+  async function replace(parts, textures, overrides, isAiko) {
     const byId = new Map(parts.map((p) => [p.id, p]));
-    const isFallback = fallbackDetector(builtInParts,
+    const isFallback = isAiko ? () => false : fallbackDetector(builtInParts,
       Object.entries(overrides).map(([id, data]) => ({ id, url: data?.url })));
     await Promise.all(
       Object.entries(overrides).map(async ([id, data]) => {
@@ -28,11 +28,12 @@ export function createAssetBuilder(builtInParts, builtInTextures, makeCanvas) {
     );
   }
 
-  return async function buildAssets(overrides) {
+  /** `isAiko` tells that the artwork belongs to a copy of the built-in character, which has her pictures wherever it has none. */
+  return async function buildAssets(overrides, isAiko = false) {
     const parts = builtInParts.map((p) => ({ ...p }));
     if (!overrides || typeof overrides !== 'object') return { parts, textures: { ...builtInTextures } };
-    const textures = {};
-    await replace(parts, textures, overrides);
+    const textures = isAiko ? { ...builtInTextures } : {};
+    await replace(parts, textures, overrides, isAiko);
     for (const p of parts) {
       if (textures[p.id]) continue;
       const blank = makeCanvas(p.width, p.height);

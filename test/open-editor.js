@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createCanvas, Image } from '@napi-rs/canvas';
-import { controls, picked } from '../src/keyframes.js';
+import { controls, facial, picked } from '../src/keyframes.js';
 import { POSES } from '../src/shape-keys.js';
 
 const BARS = {
   views: 'view',
   clips: 'start',
   tabs: 'tab',
+  workspaces: 'workspace',
   exprBar: 'expr',
   recordSources: 'source',
   warpModes: 'warp',
@@ -87,8 +88,10 @@ export async function openEditor(globals = {}) {
   // The buttons of a bar, with the choice that each of them stands for.
   for (const [id, key] of Object.entries(BARS)) {
     const bar = html.slice(html.indexOf(`id="${id}"`)).split(/<\/(?:div|nav)>/, 1)[0];
-    for (const [, value] of bar.matchAll(new RegExp('data-' + key + '="([^"]+)"', 'g')))
-      elements[id].append(Object.assign(new Element(), { dataset: { [key]: value } }));
+    for (const [button] of bar.matchAll(/<button[^>]*>/g)) {
+      const [, value] = button.match(new RegExp(` data-${key}="([^"]+)"`)) ?? [], [, own] = button.match(/ id="([^"]+)"/) ?? [];
+      if (value) elements[id].append(Object.assign(elements[own] ?? new Element(), { dataset: { [key]: value } }));
+    }
   }
   for (const id of ['model', 'voiceProgram'])
     elements[id].textContent = html.match(new RegExp(`id="${id}">([^]+?)</script>`))[1];
@@ -162,12 +165,17 @@ export function createWindow(page, saved = {}) {
 }
 export const TextUrl = Object.assign(class extends URL {}, { createObjectURL: (blob) => blob });
 
-/** The rows of the pose tab by the names of their controls. The signs have buttons in a place of their own. */
-export const poseRows = ({ poses }) =>
-  Object.fromEntries(controls.filter(([name]) => !picked.includes(name)).map(([name], i) => [name, poses.children[i]]));
-/** Where the sliders of the pose tab are. */
+/** The rows of the pose tab and of that for expressions by the names of their controls. The signs have buttons in a place of their own. */
+export const poseRows = ({ poses, faceSliders }) => {
+  const rows = [poses, faceSliders].map(({ children }) => [...children]);
+  return Object.fromEntries(controls.filter(([name]) => !picked.includes(name)).map(([name]) => [name, rows[+facial.includes(name)].shift()]));
+};
+/** Where these sliders are. */
 export const sliderValues = (elements) =>
   Object.fromEntries(Object.entries(poseRows(elements)).map(([name, row]) => [name, +row.children[1].value]));
+
+/** Opens a tab with its button, and with it the workspace that it is in. */
+export const openTab = ({ tabs }, name) => tabs.children.find(({ dataset }) => dataset.tab === name).onclick();
 
 /** Chooses what a shape is for. */
 export function whenever({ pointKeys, pointLow, pointHigh }, key) {

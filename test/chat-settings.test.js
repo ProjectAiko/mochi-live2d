@@ -52,6 +52,21 @@ test('A key is forgotten on the disk at once when it should not be kept any more
   assert.ok(!(KEYS in saved), 'and so is one that was deleted');
 });
 
+test('Not keeping keys counts in every window, also in one that was open before', () => {
+  const { settings: first, saved } = open();
+  first.change({ keeps: true });
+  const { settings: second } = (() => ({ settings: createChatSettings({ getItem: (key) => saved[key] ?? null, setItem: (key, text) => void (saved[key] = text), removeItem: (key) => void delete saved[key] }) }))();
+  assert.equal(second.now.keeps, true);
+  first.change({ keeps: false });
+  second.setKey('claude', 'sk-secret');
+  assert.ok(!(KEYS in saved));
+  assert.equal(second.now.keeps, false);
+  second.change({ service: 'openai' });
+  assert.equal(JSON.parse(saved[KEY]).keeps, false);
+  second.change({ keeps: true });
+  assert.match(saved[KEYS], /sk-secret/);
+});
+
 test('Each service has its own key', () => {
   const { settings } = open();
   settings.setKey('claude', 'one');

@@ -49,7 +49,7 @@ export function createRecorder({ tr, read, save, prepare, seesBody, seesArms, tu
       item.classList.toggle('on', item.dataset.source === source);
       item.disabled = isBusy;
     }
-    $('keyBoard').inert = isBusy;
+    for (const id of ['keyMoves', 'keyScroll', 'keyEditor']) $(id).inert = isBusy;
     $('stage').classList.toggle('is-recording', isRunning);
     $('recordCount').hidden = !isBusy || isRunning;
     $('recordHint').textContent = tr(

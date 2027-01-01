@@ -218,6 +218,8 @@ export function createTimelineEditor({
       Object.assign(value, { min, max, step: isPicked ? 1 : 0.01 });
       // A sign lasts until the next key, so there is nothing to bend.
       $('curvePanel').hidden = isPicked;
+      // There are more rows than there is room for.
+      rows.get(key).row.scrollIntoView?.({ block: 'nearest' });
     }
     value.value = pose[key];
     showNumber(pose[key]);

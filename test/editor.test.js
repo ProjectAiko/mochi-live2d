@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
 import { initializeCanvas, readPsd, writePsd } from 'ag-psd';
-import { listeners, openEditor } from './open-editor.js';
+import { listeners, openEditor, openTab } from './open-editor.js';
 
 test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores settings', async () => {
   const { elements, downloads, tick } = await openEditor();
@@ -20,7 +20,7 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   tick(64);
   assert.equal(elements.time.textContent, '4.80 / 24s');
   elements.views.children[2].onclick();
-  elements.tabs.children[1].onclick();
+  openTab(elements, 'physics');
   assert.ok(elements.pose.hidden && !elements.physics.hidden);
   elements.group.value = 'tail';
   elements.group.onchange();
@@ -35,7 +35,7 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   assert.match(elements.status.textContent, /手動操作/);
   set(elements.offsets.children[0], 23);
 
-  elements.tabs.children[3].onclick();
+  openTab(elements, 'rig');
   assert.ok(!elements.rig.hidden);
   elements.leftTurn.onclick();
   assert.equal(+elements.poses.children[0].children[1].value, -30);
@@ -141,7 +141,7 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   elements.save.onclick();
   const dragged = JSON.parse(await downloads[2].text());
   assert.deepEqual(dragged.warps.head.center[4], [50, 0]);
-  elements.tabs.children[3].onclick();
+  openTab(elements, 'rig');
   elements.upTurn.onclick();
   tick(228);
   assert.equal(elements.rig.hidden, false);
@@ -309,7 +309,7 @@ function memorySettings() {
 test('A full back-hair drag is one edit, cancels safely, and persists after reopening', async () => {
   const localStorage = memorySettings();
   const { elements: e, tick, downloads } = await openEditor({ localStorage, devicePixelRatio: 2 });
-  e.tabs.children[2].onclick();
+  openTab(e, 'layer');
   e.layerSnap.checked = true;
   e.layerGuides.checked = true;
   tick(0);
@@ -565,7 +565,7 @@ test('Wind controls support presets, undo and settings restore without losing ma
 
 test('Physics inspector highlights groups, edits presets, slows playback and keeps PNG clean', async () => {
   const { elements: e, downloads, tick } = await openEditor();
-  e.tabs.children[1].onclick();
+  openTab(e, 'physics');
   e.group.value = 'back';
   e.group.onchange();
   const params = () => e.params.children.map((row) => +row.children[1].value);
@@ -614,7 +614,7 @@ test('Physics inspector highlights groups, edits presets, slows playback and kee
   tick(480);
   e.png.onclick();
   assert.deepEqual(await downloads[0].arrayBuffer(), await downloads[1].arrayBuffer());
-  e.tabs.children[0].onclick();
+  openTab(e, 'pose');
   tick(500);
   assert.ok(before.equals(screen()));
 });
@@ -725,7 +725,6 @@ test('Curve presets and numeric edits preview, undo, copy and restore in setting
   assert.equal(+e.curveX1.value,0.15);
 });
 
-const openTab = (e, name) => e.tabs.children.find((b) => b.dataset.tab === name).onclick();
 const setKey = (e, time, value) => {
   e.keySeek.oninput({ target: { value: time } });
   e.keyValue.value = value;
@@ -771,8 +770,13 @@ test('Undo, settings and character changes keep the mode after a visit to the ti
   assert.equal(cameras[0].stopped, false);
   assert.equal(e.camBox.hidden, false);
 
-  // Undoing a layer move must not leave the alignment view either.
+  // Nobody has to look at the layers from the front, so the camera stays until somebody wants that.
   openTab(e, 'layer');
+  assert.equal(cameras[0].stopped, false);
+  assert.equal(e.alignmentOptions.hidden, true);
+  e.alignMode.onclick();
+  assert.equal(cameras[0].stopped, true);
+  // Undoing a layer move must not leave the alignment view either.
   const offset = e.offsets.children[0].children[1];
   offset.value = 12;
   offset.oninput();
@@ -1173,8 +1177,7 @@ test('The undo shortcut works from sliders and menus but leaves text fields alon
 test('The mouse does not keep half a blink or the face of a demo', async () => {
   const { elements: e, tick } = await openEditor();
   e.screen.clientWidth = 0;
-  // The first five turn the head and the eyes, and the last one breathes.
-  const face = () => e.poses.children.slice(5, 20).map((row) => +row.children[1].value);
+  const face = () => e.faceSliders.children.map((row) => +row.children[1].value);
   let now = 0;
   tick(now);
   for (const [button, isCaught] of [

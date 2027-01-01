@@ -2,12 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachVideo, settle } from './fake-camera.js';
 import { createTracking } from './fake-watcher.js';
-import { TextUrl, createWindow, openEditor, poseRows } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, openTab, poseRows } from './open-editor.js';
 
 const STEP = 0.05;
 const BY_MOUSE = ['blink', 'breath', 'gaze', 'gazeY', 'pitch', 'roll', 'yaw'];
 
-const openTab = (e, name) => e.tabs.children.find((b) => b.dataset.tab === name).onclick();
 const choose = (e, name) => e.recordSources.children.find((b) => b.dataset.source === name).onclick();
 
 // The editor with its timeline open. Nothing moves until a test lets time pass.
@@ -74,7 +73,7 @@ test('The mouse can be recorded, and the take plays back as it was', async () =>
   run(STEP);
   assert.equal(e.recordCount.hidden, false);
   assert.equal(e.recordNumber.textContent, '3');
-  assert.equal(e.keyBoard.inert, true);
+  assert.deepEqual([e.keyMoves.inert, e.keyScroll.inert, e.keyEditor.inert], [true, true, true]);
   // Whatever happens before the start is not part of the take.
   run(2.5, (s) => point(s < 1 ? -1 : 0));
   assert.equal(e.recordNumber.textContent, '1');
@@ -94,7 +93,7 @@ test('The mouse can be recorded, and the take plays back as it was', async () =>
   // It ends by itself at the end of the timeline.
   run(0.2);
   assert.equal(e.stage.classList.contains('is-recording'), false);
-  assert.equal(e.keyBoard.inert, false);
+  assert.deepEqual([e.keyMoves.inert, e.keyScroll.inert, e.keyEditor.inert], [false, false, false]);
   assert.match(e.status.textContent, /記録しました/);
   assert.equal(+e.seek.value, 0);
   assert.deepEqual(Object.keys(await keyframes()).sort(), BY_MOUSE);
@@ -446,7 +445,7 @@ test('Without a camera nothing is recorded, and the reason stays on the screen',
     await settle();
     run(5);
     assert.equal(e.recordCount.hidden, true);
-    assert.equal(e.keyBoard.inert, false);
+    assert.deepEqual([e.keyMoves.inert, e.keyScroll.inert, e.keyEditor.inert], [false, false, false]);
     assert.equal(e.stage.classList.contains('is-recording'), false);
     assert.match(e.status.textContent, navigator.mediaDevices ? /refused/ : /カメラ非対応/);
     assert.deepEqual(await keyframes(), {});

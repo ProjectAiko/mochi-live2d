@@ -130,11 +130,13 @@ export class EditHistory {
   }
 }
 
-// Store unshifted layer rectangles alongside (never baked into) the offsets.
-export function projectFile(doc, name, state) {
+// Store unshifted layer rectangles alongside (never baked into) the offsets. `isAiko` tells that the character is the built-in
+// one with some new pictures, so that the others stay hers.
+export function projectFile(doc, name, state, isAiko = false) {
   return {
     format: 'mochi-character/1',
     name,
+    ...(isAiko && { isAiko }),
     settings: settingsFile(doc, state),
     ...(doc.joints && { joints: doc.joints }),
     parts: doc.parts.map(({ id, x, y, width, height, url, missing }) => ({
@@ -186,11 +188,13 @@ export function readProject(doc, raw) {
   }
   // A backup may be older than the optional layers.
   if (![...ids].every(isOptional)) throw Error('edit.invalid');
-  const isFallback = fallbackDetector(doc.parts, project.parts);
+  const isAiko = project.isAiko === true, own = new Map(doc.parts.map(({ id, url }) => [id, url]));
+  const isFallback = isAiko ? (id, url) => own.get(id) === url : fallbackDetector(doc.parts, project.parts);
   const updates = project.parts.filter((p) => !p.missing && !isFallback(p.id, p.url));
   return {
     name: project.name.trim(),
     updates,
+    isAiko,
     unmatched: [],
     joints: readJoints(project.joints),
     state: {

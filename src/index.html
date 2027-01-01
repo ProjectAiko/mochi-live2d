@@ -14,7 +14,7 @@
       <h1>Mochi Live2D</h1>
       <span class="pro-badge mono">v0.11.1</span>
     </div>
-    <button id="toggleLeft" class="icon-btn on" data-i18n-title="top.toggleLeft" title="左のレイヤーパネルを開閉" data-i18n-aria="top.toggleLeft" aria-label="左のレイヤーパネルを開閉">
+    <button id="toggleLeft" class="icon-btn" data-i18n-title="top.toggleLeft" title="左のレイヤーパネルを開閉" data-i18n-aria="top.toggleLeft" aria-label="左のレイヤーパネルを開閉">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
     </button>
     <button id="toggleRight" class="icon-btn on" data-i18n-title="top.toggleRight" title="右のパラメーターパネルを開閉" data-i18n-aria="top.toggleRight" aria-label="右のパラメーターパネルを開閉">
@@ -22,18 +22,22 @@
     </button>
   </div>
 
-  <div class="bar-center pill-group">
-    <button id="btnMesh" data-i18n="top.mesh" data-i18n-title="top.meshTitle" title="メッシュの表示 / 非表示">メッシュ</button>
-    <button id="btnDeformer" data-i18n="top.bones" data-i18n-title="top.bonesTitle" title="ボーンの表示 / 非表示">ボーン</button>
-    <button id="btnPhysics" class="on" data-i18n="top.physics" data-i18n-title="top.physicsTitle" title="物理演算のオン / オフ">物理</button>
-  </div>
+  <nav id="workspaces" data-i18n-aria="workspace.title" aria-label="作業モード">
+    <button class="on" data-workspace="play" aria-pressed="true" data-i18n="workspace.play" data-i18n-title="workspace.playTitle" title="ポーズと表情を変える、話させる">操作</button>
+    <button data-workspace="edit" aria-pressed="false" data-i18n="workspace.edit" data-i18n-title="workspace.editTitle" title="レイヤー・変形・骨格・物理を調整する">編集</button>
+    <button data-workspace="animate" aria-pressed="false" data-i18n="workspace.animate" data-i18n-title="workspace.animateTitle" title="タイムラインで動きを作る、記録する">アニメ</button>
+    <button id="liveBtn" data-workspace="live" aria-pressed="false" data-state="off" data-i18n-title="top.liveTitle" title="OBS への出力と配信用の設定を開く"><i class="live-dot"></i><span data-i18n="top.live">配信</span></button>
+  </nav>
 
   <div class="bar-right">
     <button id="filesBtn" data-i18n-title="top.filesTitle" title="キャラクター選択とファイル入出力ページを開く">
       <span data-i18n="top.files">キャラ・ファイル</span>
       <span id="activeCharPill" class="char-pill">伏見アイコ(Aiko)</span>
     </button>
-    <button id="liveBtn" data-state="off" data-i18n-title="top.liveTitle" title="OBS への出力と配信用の設定を開く"><i class="live-dot"></i><span data-i18n="top.live">配信</span></button>
+    <button id="aiBtn" aria-pressed="false" data-i18n-title="ai.openTitle" title="AI に設定の調整やレイヤーの描き直しを頼む">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3l2.2 5.8L19 11l-5.8 2.2L11 19l-2.2-5.8L3 11l5.8-2.2zM19 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>
+      <span data-i18n="tab.ai">AI</span>
+    </button>
     <button id="settingsBtn" data-i18n="top.settings" data-i18n-title="top.settingsTitle" title="配色テーマと言語設定">⚙ 設定</button>
     <button id="rest" data-i18n="top.rest">リセット</button>
     <button id="zenBtn" data-i18n="top.zen" data-i18n-title="top.zen" title="プレビュー">プレビュー</button>
@@ -41,9 +45,9 @@
   </div>
 </header>
 
-<main id="studioView" class="studio-body">
+<main id="studioView" class="studio-body" data-workspace="play">
 
-  <aside id="leftPanel">
+  <aside id="leftPanel" class="collapsed">
     <div class="panel-head">
       <div class="panel-head-row">
         <span class="panel-title" data-i18n="left.title">パーツ一覧</span>
@@ -68,6 +72,12 @@
         <button id="grid" aria-pressed="false" data-bg="checker" data-i18n="bg.checker">透過</button>
         <button id="bgGreen" data-bg="green" data-i18n="bg.green">グリーン</button>
         <button id="bgWhite" data-bg="white" data-i18n="bg.white">白背景</button>
+      </div>
+
+      <div id="stageShow" class="pill-group" data-in="edit">
+        <button id="btnMesh" data-i18n="top.mesh" data-i18n-title="top.meshTitle" title="メッシュの表示 / 非表示">メッシュ</button>
+        <button id="btnDeformer" data-i18n="top.bones" data-i18n-title="top.bonesTitle" title="ボーンの表示 / 非表示">ボーン</button>
+        <button id="btnPhysics" class="on" data-i18n="top.physics" data-i18n-title="top.physicsTitle" title="物理演算のオン / オフ">物理</button>
       </div>
 
       <div class="status-chip">
@@ -163,13 +173,13 @@
     </div>
 
     <div id="bottomDock">
-      <div class="timeline">
-        <div class="line">
+      <div class="timeline" data-in="play animate live">
+        <div class="line" data-in="play">
           <button id="play" class="primary">Ⅱ 一時停止</button>
           <input type="range" id="seek" min="0" max="24" step=".01" value="0" data-i18n-aria="aria.time" aria-label="再生位置">
           <output id="time" class="mono">0.00 / 24s</output>
         </div>
-        <div class="clips-row">
+        <div class="clips-row" data-in="play">
           <span class="dock-label" data-i18n="dock.clips">デモ動作</span>
           <div id="clips">
             <button data-start="0" data-i18n="clip.breath">呼吸</button>
@@ -180,7 +190,7 @@
             <button data-start="20" data-i18n="clip.happy">笑顔</button>
           </div>
         </div>
-        <div class="clips-row expr-row">
+        <div class="clips-row expr-row" data-in="play">
           <span class="dock-label" data-i18n="dock.expr">表情プリセット</span>
           <div id="exprBar" class="expr-strip">
             <button data-expr="smile" data-i18n="expr.smile">微笑</button>
@@ -198,7 +208,58 @@
           </div>
           <button id="faceAdd" data-i18n-title="face.addTitle" data-i18n-aria="face.addTitle" title="今の表情を保存" aria-label="今の表情を保存">＋</button>
         </div>
-        <form id="sayForm" class="clips-row say-row">
+        <div id="keyDock" data-in="animate">
+          <div class="key-tools">
+            <button id="recordStart"><i class="record-dot"></i><span id="recordLabel">記録</span></button>
+            <div id="recordSources" class="pill-group" role="group" data-i18n-aria="rec.source" aria-label="動きの入力">
+              <button data-source="camera" data-i18n="mode.camera">カメラ</button>
+              <button data-source="mouse" data-i18n="mode.mouse">マウス</button>
+            </div>
+            <div id="keyMoves" class="key-tools">
+              <button id="keyPlay"></button>
+              <button id="keyPrev" data-i18n-title="kf.prev">◀</button>
+              <input id="keySeek" type="range" min="0" max="1000" step="1" data-i18n-aria="aria.time">
+              <button id="keyNext" data-i18n-title="kf.next">▶</button>
+              <strong class="mono" id="keyClock"></strong>
+              <button id="keyUndo" data-i18n-title="edit.undo">↶</button>
+              <button id="keyRedo" data-i18n-title="edit.redo">↷</button>
+            </div>
+            <button id="keyReturn" data-i18n="kf.back" hidden>タイムラインに戻る</button>
+          </div>
+          <div id="keyScroll">
+            <div class="key-ruler mono"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10s</span></div>
+            <div id="keyLanes"><div id="keyRows"></div><div id="keyPlayhead"></div></div>
+          </div>
+        </div>
+        <div id="reactions" role="group" data-in="live" data-i18n-aria="live.react" aria-label="表情と動作を重ねる">
+          <span class="dock-label" data-i18n="dock.expr" data-i18n-title="live.reactHint" title="待機・カメラ・マウスの動きに重ねます。表情はもう一度押すと戻ります。">表情プリセット</span>
+          <div id="liveExpressions" class="live-chips">
+            <button data-name="smile" data-i18n="expr.smile">微笑</button>
+            <button data-name="happy" data-i18n="expr.happy">嬉しい</button>
+            <button data-name="closed" data-i18n="expr.closed">閉目</button>
+            <button data-name="wink" data-i18n="expr.wink">ウィンク</button>
+            <button data-name="shy" data-i18n="expr.shy">照れ</button>
+            <button data-name="surprised" data-i18n="expr.surprised">驚き</button>
+            <button data-name="genki" data-i18n="expr.genki">元気</button>
+            <button data-name="laugh" data-i18n="expr.laugh">爆笑</button>
+            <button data-name="angry" data-i18n="expr.angry">怒り</button>
+            <button data-name="sad" data-i18n="expr.sad">しょぼん</button>
+            <button data-name="tsun" data-i18n="expr.tsun">ツン</button>
+            <button data-name="sleepy" data-i18n="expr.sleepy">眠い</button>
+          </div>
+          <span class="dock-label" data-i18n="dock.clips" data-i18n-title="live.reactHint" title="待機・カメラ・マウスの動きに重ねます。表情はもう一度押すと戻ります。">デモ動作</span>
+          <div id="liveActions" class="live-chips">
+            <button data-name="breath" data-i18n="clip.breath">呼吸</button>
+            <button data-name="sway" data-i18n="clip.sway">首振り</button>
+            <button data-name="shy" data-i18n="clip.shy">照れ</button>
+            <button data-name="wind" data-i18n="clip.wind">風</button>
+            <button data-name="talk" data-i18n="clip.talk">会話</button>
+            <button data-name="happy" data-i18n="clip.happy">笑顔</button>
+            <button data-name="timeline" data-i18n="live.timeline">タイムライン</button>
+          </div>
+          <button id="liveClear" data-i18n="live.clear">解除</button>
+        </div>
+        <form id="sayForm" class="clips-row say-row" data-in="play live">
           <div id="sayModes" class="pill-group" role="group" data-i18n-aria="say.modes" aria-label="入力した文の使い方">
             <button id="sayPlain" type="button" data-i18n="dock.say">セリフ</button>
             <button id="sayChat" type="button" data-i18n="dock.chat">会話</button>
@@ -207,7 +268,7 @@
           <button id="sayGo" type="button"></button>
           <button id="sayVoice" type="button"></button>
         </form>
-        <p id="sayMessage" class="say-message" role="status"></p>
+        <p id="sayMessage" class="say-message" role="status" data-in="play live"></p>
       </div>
 
       <div class="bottom-mode-bar">
@@ -240,38 +301,25 @@
   <aside id="rightPanel">
     <nav id="tabs">
       <button class="on" data-tab="pose" data-i18n="tab.pose">姿勢</button>
-      <button data-tab="physics" data-i18n="tab.physics">物理</button>
-      <button data-tab="layer" data-i18n="tab.layer">レイヤー</button>
-      <button data-tab="rig" data-i18n="tab.rig">骨格</button>
-      <button data-tab="warp" data-i18n="tab.warp">変形</button>
-      <button data-tab="animation" data-i18n="kf.tab">動作</button>
+      <button data-tab="face" data-i18n="tab.face">表情</button>
       <button data-tab="speech" data-i18n="tab.speech">ボイス</button>
-      <button data-tab="live" data-i18n="tab.live">配信</button>
+      <button data-tab="layer" data-i18n="tab.layer" hidden>レイヤー</button>
+      <button data-tab="warp" data-i18n="tab.warp" hidden>変形</button>
+      <button data-tab="rig" data-i18n="tab.rig" hidden>骨格</button>
+      <button data-tab="physics" data-i18n="tab.physics" hidden>物理</button>
+      <button data-tab="animation" data-i18n="workspace.animate" hidden>アニメ</button>
+      <button data-tab="live" data-i18n="tab.live" hidden>接続</button>
+      <button data-tab="hotkeys" data-i18n="live.keys" hidden>ホットキー</button>
+      <button data-tab="outputs" data-i18n="tab.outputs" hidden>その他の出力</button>
     </nav>
 
     <div class="right-scroll">
       <section id="animation" hidden>
-        <button id="keyReturn" data-i18n="kf.back" hidden>タイムラインに戻る</button>
         <div id="keyEditor">
-          <div id="recorder">
+          <div class="card-box">
+            <div class="line"><h2 data-i18n="kf.title">キーフレーム</h2><span id="keyStatus"></span></div>
+            <select id="keyTrack" data-i18n-aria="kf.track"></select>
             <div class="key-tools">
-              <button id="recordStart"><i class="record-dot"></i><span id="recordLabel">記録</span></button>
-              <div id="recordSources" class="pill-group" role="group" data-i18n-aria="rec.source" aria-label="動きの入力">
-                <button data-source="camera" data-i18n="mode.camera">カメラ</button>
-                <button data-source="mouse" data-i18n="mode.mouse">マウス</button>
-              </div>
-            </div>
-            <p data-i18n="rec.help">3 秒のカウントダウンのあとに始まり、最長 10 秒間記録します。スペースキーかキャラクターのクリックで停止、Esc で破棄します。</p>
-          </div>
-          <div id="keyBoard">
-            <div class="key-tools"><h2 data-i18n="kf.title">キーフレーム</h2><button id="keyPlay"></button><span id="keyStatus"></span><strong class="mono" id="keyClock"></strong></div>
-            <div class="key-tools">
-              <button id="keyPrev" data-i18n-title="kf.prev">◀</button>
-              <input id="keySeek" type="range" min="0" max="1000" step="1" data-i18n-aria="aria.time">
-              <button id="keyNext" data-i18n-title="kf.next">▶</button>
-            </div>
-            <div class="key-tools">
-              <select id="keyTrack" data-i18n-aria="kf.track"></select>
               <input type="range" id="keyValue" data-i18n-aria="kf.value">
               <output class="mono" id="keyNumber"></output>
             </div>
@@ -282,48 +330,48 @@
               <button id="keyRemove" data-i18n="kf.delete">削除</button>
               <button id="keyClear" data-i18n="kf.clear" data-i18n-title="kf.clearTitle" title="選択中のトラックのキーをすべて削除">全削除</button>
             </div>
-            <div class="key-tools">
-              <button id="keyUndo" data-i18n-title="edit.undo">↶</button>
-              <button id="keyRedo" data-i18n-title="edit.redo">↷</button>
+            <p data-i18n="kf.help">行をクリックし、値を調整してキーを追加。◆ をドラッグして移動。下の再生ボタンで確認できます。</p>
+          </div>
+          <details id="curvePanel" open>
+            <summary><span data-i18n="curve.title">補間カーブ</span> <output id="curveTimes" class="mono"></output></summary>
+            <p id="curveEmpty" data-i18n="curve.empty">同じトラックにキーを2つ追加してください。</p>
+            <div id="curveBody" hidden>
+              <select id="curvePreset" data-i18n-aria="curve.title">
+                <option value="linear" data-i18n="curve.linear">線形</option>
+                <option value="easeIn" data-i18n="curve.easeIn">イーズイン</option>
+                <option value="easeOut" data-i18n="curve.easeOut">イーズアウト</option>
+                <option value="smooth" data-i18n="curve.smooth">イーズイン・アウト</option>
+                <option value="custom" disabled data-i18n="curve.custom">カスタム</option>
+              </select>
+              <svg id="curveGraph" viewBox="0 0 256 136" data-i18n-aria="curve.title">
+                <path class="curve-grid" d="M16 12H240V124H16Z M72 12V124 M128 12V124 M184 12V124 M16 40H240 M16 68H240 M16 96H240"/>
+                <path class="curve-baseline" d="M16 124L240 12"/>
+                <path id="curveArms"/>
+                <path id="curvePath"/>
+                <circle id="curvePlayhead" r="4"/>
+                <circle id="curveFirst" class="curve-handle" r="6"/>
+                <circle id="curveSecond" class="curve-handle" r="6"/>
+              </svg>
+              <div id="curveCoords">
+                <label>X1<input id="curveX1" type="number" min="0" max="1" step="0.01"></label>
+                <label>Y1<input id="curveY1" type="number" min="0" max="1" step="0.01"></label>
+                <label>X2<input id="curveX2" type="number" min="0" max="1" step="0.01"></label>
+                <label>Y2<input id="curveY2" type="number" min="0" max="1" step="0.01"></label>
+              </div>
+              <p data-i18n="curve.hint">点をドラッグして時間と進行度を調整します。</p>
+            </div>
+          </details>
+          <div class="card-box">
+            <div class="loops">
               <button id="keyImport" data-i18n="kf.import">動作を読込</button>
               <button id="keyExport" data-i18n="kf.export">動作を書き出し</button>
-              <input type="file" hidden id="keyFile" accept=".json">
             </div>
-            <p data-i18n="kf.help">行をクリックし、値を調整してキーを追加。◆ をドラッグして移動。下の再生ボタンで確認できます。</p>
-            <details id="curvePanel" open>
-              <summary><span data-i18n="curve.title">補間カーブ</span> <output id="curveTimes" class="mono"></output></summary>
-              <p id="curveEmpty" data-i18n="curve.empty">同じトラックにキーを2つ追加してください。</p>
-              <div id="curveBody" hidden>
-                <select id="curvePreset" data-i18n-aria="curve.title">
-                  <option value="linear" data-i18n="curve.linear">線形</option>
-                  <option value="easeIn" data-i18n="curve.easeIn">イーズイン</option>
-                  <option value="easeOut" data-i18n="curve.easeOut">イーズアウト</option>
-                  <option value="smooth" data-i18n="curve.smooth">イーズイン・アウト</option>
-                  <option value="custom" disabled data-i18n="curve.custom">カスタム</option>
-                </select>
-                <svg id="curveGraph" viewBox="0 0 256 136" data-i18n-aria="curve.title">
-                  <path class="curve-grid" d="M16 12H240V124H16Z M72 12V124 M128 12V124 M184 12V124 M16 40H240 M16 68H240 M16 96H240"/>
-                  <path class="curve-baseline" d="M16 124L240 12"/>
-                  <path id="curveArms"/>
-                  <path id="curvePath"/>
-                  <circle id="curvePlayhead" r="4"/>
-                  <circle id="curveFirst" class="curve-handle" r="6"/>
-                  <circle id="curveSecond" class="curve-handle" r="6"/>
-                </svg>
-                <div id="curveCoords">
-                  <label>X1<input id="curveX1" type="number" min="0" max="1" step="0.01"></label>
-                  <label>Y1<input id="curveY1" type="number" min="0" max="1" step="0.01"></label>
-                  <label>X2<input id="curveX2" type="number" min="0" max="1" step="0.01"></label>
-                  <label>Y2<input id="curveY2" type="number" min="0" max="1" step="0.01"></label>
-                </div>
-                <p data-i18n="curve.hint">点をドラッグして時間と進行度を調整します。</p>
-              </div>
-            </details>
-            <div class="key-ruler mono"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10s</span></div>
-            <div id="keyLanes"><div id="keyRows"></div><div id="keyPlayhead"></div></div>
+            <input type="file" hidden id="keyFile" accept=".json">
           </div>
         </div>
+        <p data-i18n="rec.help">3 秒のカウントダウンのあとに始まり、最長 10 秒間記録します。スペースキーかキャラクターのクリックで停止、Esc で破棄します。</p>
       </section>
+
       <section id="pose">
         <div class="card-box">
           <div class="xy-header">
@@ -345,6 +393,20 @@
         </div>
 
         <div class="card-box">
+          <h2 data-i18n="hand.title">手のサイン</h2>
+          <div id="signs"></div>
+          <p id="signHint"></p>
+        </div>
+
+        <div class="card-box">
+          <div class="line"><h2 data-i18n="pose.paramsTitle">頭と体</h2></div>
+          <div id="poses"></div>
+        </div>
+        <p data-i18n="pose.hint">XYパッドやスライダーを動かすと手動モードになります。「待機」で自動の動きに戻り、「デモ」で一連の動作を再生します。</p>
+      </section>
+
+      <section id="face" hidden>
+        <div class="card-box">
           <div class="line"><h2 data-i18n="face.title">カスタム表情</h2><button id="faceNew" data-i18n="face.add">＋ 追加</button></div>
           <p id="faceEmpty" data-i18n="face.empty">下のスライダーで表情を作り、「＋ 追加」で保存します。カメラモードでは、今している表情を保存します。</p>
           <div id="faceList" class="face-grid" hidden></div>
@@ -356,16 +418,9 @@
         </div>
 
         <div class="card-box">
-          <h2 data-i18n="hand.title">手のサイン</h2>
-          <div id="signs"></div>
-          <p id="signHint"></p>
+          <div class="line"><h2 data-i18n="face.params">表情パラメーター</h2></div>
+          <div id="faceSliders"></div>
         </div>
-
-        <div class="card-box">
-          <div class="line"><h2 data-i18n="pose.paramsTitle">頭部・表情パラメーター</h2></div>
-          <div id="poses"></div>
-        </div>
-        <p data-i18n="pose.hint">XYパッドやスライダーを動かすと手動モードになります。「待機」で自動の動きに戻り、「デモ」で一連の動作を再生します。</p>
       </section>
 
       <section id="physics" hidden>
@@ -421,7 +476,7 @@
           <div id="windControls"></div>
           <small data-i18n="wind.hint">モーションに従うと、ポーズやクリップの風力を使います。ほかの設定はすべてのモードに適用されます。</small>
         </div>
-        <p data-i18n="phys.hint">剛性が高いほど戻りが速く、減衰が高いほど跳ね返りが抑えられます。「風」クリップで確認できます。</p>
+        <p data-i18n="phys.hint">剛性が高いほど戻りが速く、減衰が高いほど跳ね返りが抑えられます。「操作」で「風」クリップを再生すると確認できます。</p>
       </section>
 
       <section id="layer" hidden>
@@ -460,6 +515,10 @@
             <button id="resetLayerOrder" data-i18n="layer.resetOrder">順序を戻す</button>
           </div>
           <button id="resetLayer" data-i18n="layer.reset">このレイヤーを戻す</button>
+          <div id="layerArt" class="loops" hidden>
+            <button id="layerDraw" data-i18n="ai.layer.draw">AI で描き直す</button>
+            <button id="layerRestore" data-i18n="ai.restore" hidden>最初の絵に戻す</button>
+          </div>
         </div>
         <div id="alignmentOptions" class="card-box">
           <div class="check-row">
@@ -624,6 +683,55 @@
         </div>
       </section>
 
+      <section id="ai" hidden>
+        <div class="line"><h2 data-i18n="tab.ai">AI</h2><button id="aiClose" type="button" class="icon-btn" data-i18n-aria="ai.close" aria-label="AI を閉じる">✕</button></div>
+        <details id="aiWho" class="card-box">
+          <summary><span data-i18n="ai.who">使う AI</span><span id="aiState" class="live-state" data-state="off" role="status"><i class="live-dot"></i><span id="aiStateText"></span></span></summary>
+          <div class="live-form">
+            <label class="live-field"><span data-i18n="ai.program">答える AI</span><select id="aiProgram"></select></label>
+            <label id="aiModelRow" class="live-field"><span data-i18n="ai.model">モデル</span><select id="aiModel"></select></label>
+            <label id="aiPainterRow" class="live-field"><span data-i18n="ai.painter">描画</span><select id="aiPainter"></select></label>
+            <div id="aiSetup" class="live-form"></div>
+            <div id="aiKeys" class="live-form" hidden>
+              <div id="aiKeyRow" class="ai-key"><label><span id="aiKeyName"></span><input id="aiKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="1000"></label><a id="aiKeyPage" target="_blank" rel="noopener noreferrer"></a></div>
+              <div id="aiPaintKeyRow" class="ai-key" hidden><label><span id="aiPaintKeyName"></span><input id="aiPaintKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="1000"></label><a id="aiPaintKeyPage" target="_blank" rel="noopener noreferrer"></a></div>
+              <label id="aiKeepsRow" class="live-check"><input id="aiKeeps" type="checkbox"> <span data-i18n="chat.keep">このブラウザにキーを保存する</span></label>
+            </div>
+            <button id="aiLook" type="button" data-i18n="ai.look">確認し直す</button>
+          </div>
+          <details>
+            <summary data-i18n="ai.more">送る内容と利用枠</summary>
+            <p id="aiMoreSent"></p>
+            <p id="aiMoreCost"></p>
+            <div id="aiMoreKeys" hidden>
+              <p id="aiAboutKey"></p>
+              <p data-i18n="chat.more.claude">Claude Opus 5.6 との会話は、Anthropic に 30 日間保存されます。Claude が回答を控えたときは、別の Claude モデルが代わりに答えることがあります。</p>
+              <p data-i18n="ai.more.gemini">Gemini の無料枠では、送った内容を Google が製品の改善に使います。支払いを設定したプロジェクトでは使いません。描画には支払いの設定が必要です。</p>
+            </div>
+          </details>
+        </details>
+
+        <div id="aiThread" role="log" tabindex="0" data-i18n-aria="ai.talk" aria-label="AI との会話">
+          <div>
+            <div id="aiBlank">
+              <h2 data-i18n="ai.blank">どう変えますか？</h2>
+              <p data-i18n="ai.blank.about">設定の調整も、レイヤーの描き直しもできます。「適用」を押すまで、キャラクターは変わりません。</p>
+              <div id="aiIdeas"></div>
+              <p data-i18n="ai.blank.layer">「編集」の左の一覧でレイヤーを押すと、そのレイヤーについて頼めます。</p>
+            </div>
+            <ol id="aiTurns"></ol>
+          </div>
+        </div>
+        <div id="aiComposer">
+          <div id="aiAbout" hidden><span id="aiAboutName" class="ai-tag"></span><button id="aiAboutClear" type="button" data-i18n-aria="ai.about.clear" aria-label="レイヤーの指定を外す">✕</button></div>
+          <textarea id="aiWish" rows="2" maxlength="2000" data-i18n-aria="ai.talk.field" aria-label="AI に頼むこと"></textarea>
+          <div class="ai-bar">
+            <button id="aiClear" type="button" data-i18n="ai.clear" hidden>新しい会話</button>
+            <button id="aiSend" type="button">↑</button>
+          </div>
+        </div>
+      </section>
+
       <section id="live" hidden>
         <div class="card-box">
           <div class="line">
@@ -652,36 +760,6 @@
         </div>
 
         <div class="card-box">
-          <div class="line"><h2 data-i18n="live.react">表情と動作を重ねる</h2><button id="liveClear" data-i18n="live.clear">解除</button></div>
-          <span class="live-label" data-i18n="dock.expr">表情プリセット</span>
-          <div id="liveExpressions" class="live-chips">
-            <button data-name="smile" data-i18n="expr.smile">微笑</button>
-            <button data-name="happy" data-i18n="expr.happy">嬉しい</button>
-            <button data-name="closed" data-i18n="expr.closed">閉目</button>
-            <button data-name="wink" data-i18n="expr.wink">ウィンク</button>
-            <button data-name="shy" data-i18n="expr.shy">照れ</button>
-            <button data-name="surprised" data-i18n="expr.surprised">驚き</button>
-            <button data-name="genki" data-i18n="expr.genki">元気</button>
-            <button data-name="laugh" data-i18n="expr.laugh">爆笑</button>
-            <button data-name="angry" data-i18n="expr.angry">怒り</button>
-            <button data-name="sad" data-i18n="expr.sad">しょぼん</button>
-            <button data-name="tsun" data-i18n="expr.tsun">ツン</button>
-            <button data-name="sleepy" data-i18n="expr.sleepy">眠い</button>
-          </div>
-          <span class="live-label" data-i18n="dock.clips">デモ動作</span>
-          <div id="liveActions" class="live-chips">
-            <button data-name="breath" data-i18n="clip.breath">呼吸</button>
-            <button data-name="sway" data-i18n="clip.sway">首振り</button>
-            <button data-name="shy" data-i18n="clip.shy">照れ</button>
-            <button data-name="wind" data-i18n="clip.wind">風</button>
-            <button data-name="talk" data-i18n="clip.talk">会話</button>
-            <button data-name="happy" data-i18n="clip.happy">笑顔</button>
-            <button data-name="timeline" class="is-wide" data-i18n="live.timeline">タイムライン</button>
-          </div>
-          <p data-i18n="live.reactHint">待機・カメラ・マウスの動きに重ねます。表情はもう一度押すと戻ります。</p>
-        </div>
-
-        <div class="card-box">
           <div class="line">
             <h2 data-i18n="live.output">出力画面</h2>
             <div id="liveViews" class="pill-group">
@@ -694,18 +772,25 @@
           <p data-i18n="live.lowHint">配信中は出力を 30 FPS、この画面のプレビューを約 10 FPS に抑えます。</p>
         </div>
 
-        <details class="card-box">
-          <summary data-i18n="live.keys">ホットキー</summary>
-          <h3 data-i18n="keys.page">このページ</h3>
+        <p><a id="liveGuide" target="_blank" rel="noopener" data-i18n="live.guide">詳しい使い方 (GitHub)</a></p>
+      </section>
+
+      <section id="hotkeys" hidden>
+        <div class="card-box">
+          <h2 data-i18n="keys.page">このページ</h2>
           <p data-i18n="keys.pageHint">枠をクリックして、使う英字か数字のキーを押します。Delete で解除します。このページを操作しているときに使えます。</p>
           <div id="keyList"></div>
-          <h3>OBS</h3>
+        </div>
+        <div class="card-box">
+          <h2>OBS</h2>
           <p data-i18n="live.keysHint">ほかのソフトの操作中も使えます。OBS の「ツール」→「スクリプト」にこのファイルを追加し、「設定」→「ホットキー」で「Mochi」を検索してキーを割り当てます。カスタム表情を追加したら、もう一度保存してください。</p>
           <button id="liveKeys" data-i18n="live.keysDownload">OBS 用スクリプトを保存</button>
-        </details>
+        </div>
+      </section>
 
-        <details class="card-box">
-          <summary data-i18n="live.window">別ウィンドウに出力</summary>
+      <section id="outputs" hidden>
+        <div class="card-box">
+          <h2 data-i18n="live.window">別ウィンドウに出力</h2>
           <p data-i18n="live.windowHint">ブラウザソースを使えないソフト用です。ブラウザのウィンドウは透明にできないため、背景色をクロマキーで抜いてください。</p>
           <span class="live-label" data-i18n="live.backdrop">背景色</span>
           <div id="liveBackdrops" class="pill-group">
@@ -716,22 +801,19 @@
           </div>
           <button id="liveWindow" data-i18n="live.windowOpen">ウィンドウを開く</button>
           <p id="liveBlocked" class="live-warning" role="alert" data-i18n="live.windowBlocked" hidden>ブラウザがウィンドウをブロックしました。このページのポップアップを許可してください。</p>
-        </details>
-
-        <details class="card-box">
-          <summary data-i18n="live.manual">ソースを手動で追加</summary>
+        </div>
+        <div class="card-box">
+          <h2 data-i18n="live.manual">ソースを手動で追加</h2>
           <p data-i18n="live.manualHint">OBS の「ソース」に「ブラウザ」を追加して、この URL を入れます。幅と高さは 1080 が目安です。</p>
           <input id="liveUrl" type="text" readonly data-i18n-aria="live.manual" aria-label="ソースを手動で追加">
           <button id="liveUrlCopy" data-i18n="live.copyUrl">URL をコピー</button>
-        </details>
-
-        <details class="card-box">
-          <summary data-i18n="live.control">外部プログラムから操作</summary>
+        </div>
+        <div class="card-box">
+          <h2 data-i18n="live.control">外部プログラムから操作</h2>
           <p data-i18n="live.controlHint">OBS の WebSocket に CallVendorRequest を送ると、表情・動作・構図を切り替えられます。送るデータの例：</p>
           <pre id="liveExample" class="mono" tabindex="0"></pre>
           <button id="liveExampleCopy" data-i18n="live.copy">例をコピー</button>
-        </details>
-        <p><a id="liveGuide" target="_blank" rel="noopener" data-i18n="live.guide">詳しい使い方 (GitHub)</a></p>
+        </div>
       </section>
     </div>
   </aside>
