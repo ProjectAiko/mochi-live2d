@@ -3,7 +3,7 @@
 // the camera, and every part has a home folder of its own, so that the user's settings stay as they are. Pictures of the windows end up in the folder that PICTURES names.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -35,14 +35,14 @@ async function remove(folder) {
   }
 }
 
-/** Opens the program for one part of the check and gives what it reports. */
-async function open(part, folder) {
+/** Opens the program for one part of the check and gives what it reports. `more` is for its surroundings. */
+async function open(part, folder, more = {}) {
   const home = join(folder, 'home'), report = join(folder, 'report.json');
   mkdirSync(home, { recursive: true });
   rmSync(report, { force: true });
-  const program = spawn(PROGRAM, { env: { ...process.env, ...surroundings(home), MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
+  const program = spawn(PROGRAM, { env: { ...process.env, ...surroundings(home), ...more, MOCHI_CHECK: folder, MOCHI_PART: part }, timeout: LONGEST });
   let words = '';
-  program.stderr.on('data', (more) => (words += more));
+  program.stderr.on('data', (text) => (words += text));
   const [status, signal] = await new Promise((done) => program.on('close', (...how) => done(how)));
   assert.equal(signal ?? status, 0, `${part}: the program did not end by itself. ${words}`);
   if (process.env.WORDS) console.log(part, words);
@@ -83,6 +83,41 @@ function checkCaptions({ buttons, row, reached, widths, states, screenSize, word
   assert.equal(width, again.size[0], 'and it comes back as it was');
   return `the buttons begin at ${left} and the large window is ${large.size.join(' x ')}`;
 }
+
+/** Programs that only pretend to be an AI. They write down how they were called. */
+const PRETENDED = {
+  claude: `
+    if (words[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true, subscriptionType: 'max' })); process.exit(); }
+    const { content } = JSON.parse(fs.readFileSync(0, 'utf8')).message, text = content.find(({ type }) => type === 'text').text;
+    note({ pid: process.pid, words, text, hasPicture: content.some(({ type }) => type === 'image'), names: Object.keys(process.env) });
+    if (text.endsWith('wait')) setInterval(() => {}, 1000);
+    else {
+      const answer = text.endsWith('skirt') ? { reply: 'Drawing.', changes: [], drawings: [{ layer: 'skirt', wish: 'the same' }] } : { reply: 'Lower.', changes: [{ field: 'layer.bangs.y', value: 40 }], drawings: [] };
+      console.log(JSON.stringify({ type: 'result', structured_output: { ...answer, faces: [] } }));
+    }`,
+  codex: `
+    if (words[0] === 'login') { console.log('Logged in using ChatGPT'); process.exit(); }
+    if (words[0] === 'debug') { console.log(JSON.stringify({ models: [{ slug: 'gpt', display_name: 'GPT', visibility: 'list', priority: 1 }] })); process.exit(); }
+    const pictures = words.filter((word, at) => words[at - 1] === '--image'), thread = '01a2cf62-443a-7ae1-aa2c-8194987e934a';
+    note({ words, text: fs.readFileSync(0, 'utf8'), names: Object.keys(process.env) });
+    const folder = process.env.CODEX_HOME + '/generated_images/' + thread;
+    fs.mkdirSync(folder, { recursive: true });
+    fs.copyFileSync(pictures[0], folder + '/drawn.png');
+    console.log(JSON.stringify({ type: 'thread.started', thread_id: thread }));`,
+  agy: 'process.exit(1);',
+  opencode: 'process.exit(1);',
+};
+function pretend(folder) {
+  const place = join(folder, 'programs'), notes = join(folder, 'calls.txt');
+  mkdirSync(place);
+  for (const [name, does] of Object.entries(PRETENDED)) {
+    const begin = `#!${process.execPath}\nconst fs = require('node:fs'), words = process.argv.slice(2), note = (call) => fs.appendFileSync(${JSON.stringify(notes)}, JSON.stringify({ name: '${name}', ...call }) + '\\n');`;
+    writeFileSync(join(place, name), begin + does);
+    chmodSync(join(place, name), 0o755);
+  }
+  return { place, calls: () => readFileSync(notes, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) };
+}
+const isRunning = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
 
 // Milliseconds. A busy computer gets half a second, and models on the graphics card took up to 16 seconds.
 const LONGEST_STILL = 2500;
@@ -129,12 +164,13 @@ const CHECKS = {
   },
   async bar(folder) {
     const found = await open('bar', folder);
-    const { buttons, first, row, brand, title, panel, isFull, grips, isFree, dialog, widths, hidden } = found;
+    const { buttons, first, row, brand, title, panel, isFull, grips, isFree, dialog, widths, hidden, modes } = found;
     assert.deepEqual(grips, [false, true, true, false], 'something moves the window while the row is covered');
     assert(isFree, 'the button that ends the preview lies above what moves the window');
     assert(dialog >= buttons[0][3], 'no window of the page lies under the buttons');
     assert(widths[1] !== widths[0] && widths[2] === widths[0] && widths[3] === widths[0], `two presses change the size of the window and the next two bring it back: ${widths}`);
     assert.deepEqual(hidden, [], 'in a narrower window the last button of the row can still be reached');
+    assert.deepEqual(modes, [], 'and the workspaces are there without scrolling');
     if (ON_WINDOWS) return checkCaptions(found);
     const middle = ([, top, , bottom]) => (top + bottom) / 2;
     for (const button of buttons) assert.equal(middle(button), (row[1] + row[3]) / 2, 'the round buttons lie in the middle of the row');
@@ -168,6 +204,27 @@ const CHECKS = {
     const { video, audio, size } = await open('mock', folder);
     assert.deepEqual([video[0], video[1], audio[0], audio[1]], ['video', 'live', 'audio', 'live']);
     return `${video[2]} ${size.join(' x ')}, ${audio[2]}`;
+  },
+  async ai(folder) {
+    if (ON_WINDOWS) return 'left out, as this is only on a Mac for now';
+    const { place, calls } = pretend(folder), codexHome = join(folder, 'codex');
+    const { who, painter, plan, taken, parts, name, stopped, seconds } = await open('ai', folder, { PATH: `${place}:/usr/bin:/bin`, CODEX_HOME: codexHome, MOCHI_SECRET: 'x' });
+    assert.equal(who, 'Claude Code · Sonnet');
+    assert.equal(painter, 'Codex');
+    assert.match(plan, /0 → 40/);
+    assert.equal(taken, 40);
+    assert.match(name, /Aiko/);
+    for (const [at, [before, after]] of Object.entries(parts)) assert(Math.abs(before - after) <= 2, `the picture is not where it was: ${at} ${before} ${after}`);
+    const [asked, waited, redraw, drawn] = calls();
+    assert.deepEqual([asked.name, asked.hasPicture, redraw.name, drawn.name], ['claude', true, 'claude', 'codex']);
+    assert.match(redraw.text, /User: lower\nYou: Lower\.\n\(The user took this/);
+    assert.equal(asked.words[asked.words.indexOf('--tools') + 1], '', 'it can do nothing but answer');
+    assert(drawn.words.includes('read-only'));
+    for (const { names } of calls()) assert(!names.includes('MOCHI_SECRET') && !names.includes('MOCHI_CHECK'), 'it knows only what it needs');
+    assert.deepEqual(stopped, [false, false, true], 'what the user has stopped is no problem, and can be asked again');
+    assert(!isRunning(waited.pid), 'and it has ended');
+    assert.deepEqual(readdirSync(join(codexHome, 'generated_images')), [], 'the picture is cleared away');
+    return `settings and a picture after ${seconds} seconds`;
   },
   async keep(folder) {
     assert.equal((await open('keep', folder)).language, 'en');

@@ -176,6 +176,8 @@
       const own = () => [...document.querySelectorAll('.window-buttons button')];
       const isOnTop = (part) => { const [left, top, right, bottom] = place(part); return part.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)); };
       const [buttons, first] = isWindows ? [own().map(place)] : await invoke('title_bar', { heights: [4, 24, 47, 60, 400] });
+      document.querySelector('[data-workspace=edit]').click(); // which has the list of layers below the title
+      await until(() => $('leftPanel').offsetWidth > 200 && !$('leftPanel').getAnimations().length, 'the list of layers');
       const found = { buttons, first, row: place($('topBar')), brand: place(title.parentElement), title: place(title), panel: place($('leftPanel')), isFull: document.documentElement.classList.contains('is-fullscreen') };
       const grips = [isThere()], reached = [];
       const reach = () => { if (isWindows) reached.push(own().every(isOnTop)); };
@@ -206,16 +208,19 @@
       widths.push(innerWidth);
       // The language with the longest words, from the smallest window to one with room for everything
       speak('en');
-      const row = $('topBar'), hidden = [];
-      for (const wide of [860, 1000, 1100, 1200, 1270, 1290, 1440]) {
+      const row = $('topBar'), hidden = [], modes = [];
+      for (const wide of [720, 860, 1000, 1100, 1200, 1270, 1290, 1440]) {
         await invoke('resize', { width: wide, height: 900 });
         await wait(300);
+        row.scrollLeft = 0;
+        const border = getComputedStyle(row), bar = place($('workspaces')), side = row.getBoundingClientRect();
+        if (bar[0] < side.left + parseFloat(border.borderLeftWidth) || bar[2] > side.right - parseFloat(border.borderRightWidth)) modes.push(innerWidth);
         row.scrollLeft = row.scrollWidth;
         const end = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).borderRightWidth);
         if (place($('png'))[2] > end) hidden.push(innerWidth);
         row.scrollLeft = 0;
       }
-      const all = { ...found, grips, isFree, dialog, widths, hidden };
+      const all = { ...found, grips, isFree, dialog, widths, hidden, modes };
       return isWindows ? { ...all, reached, ...(await captions(own, isOnTop, place)) } : all;
     },
 
@@ -238,7 +243,7 @@
       }
       for (const key of ['z', 'z', 'Z', 'Z', 'z']) await press(key);
       // In a field they are for its text
-      document.querySelector('[data-tab=live]').click();
+      $('liveBtn').click();
       const field = $('obsAddress');
       field.focus();
       document.execCommand('selectAll');
@@ -289,7 +294,7 @@
       const ground = () => output.getComputedStyle(output.document.body).backgroundColor;
       const grounds = [ground()];
       document.querySelector('[data-background=magenta]').click();
-      await wait(600);
+      await until(() => ground() !== grounds[0], 'another background').catch(() => {});
       grounds.push(ground());
       await picture('picture-output', true);
       await wait(1000);
@@ -379,10 +384,51 @@
       return how;
     },
 
+    /** Talks with the programs that check.js has put there. */
+    async ai() {
+      const from = performance.now();
+      $('aiBtn').click();
+      await until(() => $('aiState').dataset.state === 'ready', 'the AI programs');
+      const who = $('aiStateText').textContent, painter = $('aiPainter').textContent, last = () => document.querySelector('#aiTurns > :last-child');
+      const say = async (text) => {
+        $('aiWish').value = text;
+        $('aiWish').dispatchEvent(new Event('input'));
+        await until(() => !$('aiSend').disabled, 'the button that sends'); // not before the last changes are saved
+        $('aiSend').click();
+      };
+      const proposal = (what) => until(() => last()?.querySelector('.ai-choice .primary'), what).catch((error) => { throw Error(`${error.message}: ${last()?.textContent}`); });
+      await say('lower');
+      const take = await proposal('the answer'), plan = last().querySelector('.ai-changes').textContent;
+      await wait(600);
+      await picture('picture-ai-settings');
+      take.click();
+      const settings = () => JSON.parse(Object.entries(localStorage).filter(([key]) => key.startsWith('mochi-edits-v1:')).map(([, text]) => text).at(-1));
+      const taken = settings().layers.bangs.y;
+      await say('wait');
+      await wait(1500);
+      $('aiSend').click();
+      await wait(500);
+      const stopped = [!!last().querySelector('.ai-proposal'), !!last().querySelector('.is-bad'), !!last().querySelector('.ai-again')];
+      const boxes = async () => {
+        const open = indexedDB.open('mochi-live2d-storage'), db = await new Promise((done) => (open.onsuccess = () => done(open.result)));
+        const all = db.transaction('characters').objectStore('characters').getAll();
+        return new Promise((done) => (all.onsuccess = () => done(all.result)));
+      };
+      await say('the same skirt');
+      const keep = await proposal('the drawing');
+      await wait(600);
+      await picture('picture-ai-drawing');
+      keep.click();
+      await until(() => last().querySelector('.ai-proposal').dataset.outcome === 'taken', 'the copy');
+      const [{ name, partOverrides: { skirt } }] = await boxes(), before = JSON.parse($('model').textContent).parts.find(({ id }) => id === 'skirt');
+      const parts = Object.fromEntries(['x', 'y', 'width', 'height'].map((at) => [at, [before[at], skirt[at]]]));
+      return { who, painter, plan, taken, parts, name, stopped, seconds: Math.round((performance.now() - from) / 1000) };
+    },
+
     /** Changes something and is closed at once. The next time it has to be there. */
     async keep() {
       speak('en');
-      document.querySelector('[data-tab=pose]')?.click();
+      document.querySelector('[data-workspace=edit]').click();
       return { language: document.documentElement.lang, isPageThere: true };
     },
     async quit() {

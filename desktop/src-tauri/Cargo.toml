@@ -14,6 +14,7 @@ selftest = ["dep:block2", "dep:webview2-com", "windows/Win32_System_Com", "windo
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
@@ -21,6 +22,8 @@ tauri-plugin-opener = "2"
 tauri-plugin-window-state = "2.5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+base64 = "0.23"
+libc = "0.2"
 objc2 = "0.6"
 objc2-core-foundation = { version = "0.3", features = ["CFCGTypes", "objc2"] }
 block2 = { version = "0.6", optional = true }

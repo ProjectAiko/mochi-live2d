@@ -1,6 +1,8 @@
 //! Mochi Live2D in a window of its own. The page is the one for browsers. Here is only what a program has to add: windows for files, a copy of the page for OBS, menus and the output window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // without a console beside the window
 
+#[cfg(target_os = "macos")]
+mod ai;
 mod files;
 mod menu;
 mod output;
@@ -137,8 +139,10 @@ fn main() {
             }
         })
         .setup(open_window);
+    #[cfg(target_os = "macos")]
+    let builder = builder.manage(ai::Jobs::default());
     #[cfg(not(feature = "selftest"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![files::begin_file, files::add_piece, files::end_file, menu::set_language, pace::set_pace, #[cfg(windows)] title_bar::system_menu]);
+    let builder = builder.invoke_handler(tauri::generate_handler![files::begin_file, files::add_piece, files::end_file, menu::set_language, pace::set_pace, #[cfg(target_os = "macos")] ai::ai_programs, #[cfg(target_os = "macos")] ai::ai_ask, #[cfg(target_os = "macos")] ai::ai_draw, #[cfg(target_os = "macos")] ai::ai_stop, #[cfg(target_os = "macos")] ai::ai_sign_in, #[cfg(windows)] title_bar::system_menu]);
     #[cfg(feature = "selftest")]
     let builder = builder.plugin(selftest::plugin()).invoke_handler(tauri::generate_handler![
         files::begin_file,
@@ -146,6 +150,16 @@ fn main() {
         files::end_file,
         menu::set_language,
         pace::set_pace,
+        #[cfg(target_os = "macos")]
+        ai::ai_programs,
+        #[cfg(target_os = "macos")]
+        ai::ai_ask,
+        #[cfg(target_os = "macos")]
+        ai::ai_draw,
+        #[cfg(target_os = "macos")]
+        ai::ai_stop,
+        #[cfg(target_os = "macos")]
+        ai::ai_sign_in,
         #[cfg(windows)]
         title_bar::system_menu,
         selftest::note,
@@ -167,6 +181,8 @@ fn main() {
         Ok(app) => app.run(|app, event| {
             if matches!(event, RunEvent::Exit) {
                 app.state::<files::Writings>().give_up(); // however the program ends
+                #[cfg(target_os = "macos")]
+                app.state::<ai::Jobs>().give_up();
             }
         }),
         Err(error) => {

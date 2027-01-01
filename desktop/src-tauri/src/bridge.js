@@ -12,15 +12,8 @@
   `;
   // On a Mac and on Windows the top row is the title bar of the window as well, see title_bar.rs and title_bar/windows.rs
   const IS_MAC = /^Mac/.test(navigator.platform), IS_WINDOWS = /^Win/.test(navigator.platform);
-  /** The row keeps the width of `widths`, a border to each side, free of its own buttons. It cannot be scrolled there either. In a window that is not wider than `narrow` it does without its middle, as the page has it for browsers. */
-  const room = (widths, narrow) => `
-    header#topBar { border: solid transparent; border-width: ${widths}; background: linear-gradient(var(--mochi-border) 0 0) bottom / 100% 1px no-repeat border-box, var(--mochi-panel); }
-    @media (max-width: ${narrow}px) {
-      header#topBar { overflow-x: auto; }
-      header#topBar :is(button, h1) { flex-shrink: 0; white-space: nowrap; }
-      .bar-center { display: none; }
-    }
-  `;
+  /** The row keeps the width of `widths`, a border to each side, free of its own buttons. It cannot be scrolled there either. */
+  const room = (widths) => `header#topBar { border: solid transparent; border-width: ${widths}; background: linear-gradient(var(--mochi-border) 0 0) bottom / 100% 1px no-repeat border-box, var(--mochi-panel); }`;
   const COVERED = `
     .modal-backdrop { padding-top: 48px; }
     .window-grip { display: none; position: fixed; inset: 0 0 auto; height: 28px; z-index: 70; }
@@ -31,13 +24,13 @@
   const MAC_BAR = `
     :root { --window-buttons: 80px; }
     :root.is-fullscreen { --window-buttons: 0px; }
-    ${room('0 0 0 var(--window-buttons)', 1140)}
-    @media (min-width: 901px) { .brand { width: calc(260px - var(--window-buttons)); } }
+    ${room('0 0 0 var(--window-buttons)')}
+    @container toolbar (min-width: 1155.1px) { .brand { width: calc(260px - var(--window-buttons)); } }
   `;
   // The buttons of Windows stay above everything, and lie one dot short of the line under the row. With `app-region` Windows itself takes hold of the window, also for a finger, and has its menu at the right button.
   const WINDOWS_BAR = `
     :root { --window-buttons: 138px; }
-    ${room('0 var(--window-buttons) 0 0', 1280)}
+    ${room('0 var(--window-buttons) 0 0')}
     header#topBar, .window-grip { app-region: drag; }
     header#topBar :is(button, select, input, a, label), .window-buttons { app-region: no-drag; }
     .window-buttons { display: flex; position: fixed; top: 0; right: 0; z-index: 80; height: 47px; background: var(--mochi-panel); color: var(--mochi-text); }
@@ -128,7 +121,15 @@
     const input = Object.assign(document.createElement('input'), { type: 'text', value });
     return ask(message, { input, answer: () => input.value, none: null });
   };
-  window.mochiDesktop = Object.freeze({ page: PAGE_FOR_OBS, save, createTicker, tick: () => onTick() });
+  // The AI programs that are on this Mac, see ai/mod.rs. Each question has a number of its own, by which it can be stopped.
+  const ai = Object.freeze({
+    programs: () => invoke('ai_programs'),
+    ask: (question) => invoke('ai_ask', { question }),
+    draw: (order) => invoke('ai_draw', { order }),
+    stop: (number) => invoke('ai_stop', { number }),
+    signIn: (program) => invoke('ai_sign_in', { program }),
+  });
+  window.mochiDesktop = Object.freeze({ page: PAGE_FOR_OBS, save, createTicker, tick: () => onTick(), ...(IS_MAC && { ai }) });
 
   // There before the page is drawn for the first time, and after its own styles
   const sheet = new CSSStyleSheet();
