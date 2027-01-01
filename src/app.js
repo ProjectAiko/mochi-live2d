@@ -72,6 +72,7 @@ import {
   isBuiltInCharacter,
   createCharacterStore,
   estimateCharacterBytes,
+  readVersion,
 } from './storage.js';
 import {
   WARP_DEFS,
@@ -2585,6 +2586,8 @@ async function main() {
     );
   }
 
+  const versionOf = (item) => (item && !isBuiltInCharacter(item.id) ? readVersion(item.version) : doc.version);
+
   // Aiko herself, or a copy of her with some new pictures
   function isAiko() {
     return isBuiltInCharacter(activeCharId) || !!customChars.find(({ id }) => id === activeCharId)?.isAiko;
@@ -2737,6 +2740,25 @@ async function main() {
     summary.textContent = tr('files.count', { n: customChars.length }) + ' · ' + mb + ' MB';
   }
 
+  // The version is only told here, and not next to the name on the stage.
+  function characterFacts(item, isBuiltIn) {
+    const layers = isBuiltIn || item.isAiko ? builtInParts.length : item.updatedCount || Object.keys(item.partOverrides || {}).length,
+      facts = [['version', 'V' + versionOf(item)], ['layerCount', String(layers)]];
+    if (!isBuiltIn) {
+      if (item.sourceFile) facts.push(['sourceFile', item.sourceFile]);
+      facts.push(['size', Math.max(1, Math.round((item.sizeBytes || 0) / 1024)) + ' KB']);
+    }
+    const list = document.createElement('dl');
+    list.className = 'char-facts';
+    for (const [key, value] of facts) {
+      const term = document.createElement('dt'), fact = document.createElement('dd');
+      term.textContent = tr('files.' + key);
+      fact.textContent = fact.title = value;
+      list.append(term, fact);
+    }
+    return list;
+  }
+
   function renderCharacterGrid() {
     refreshStorageSummary();
     const grid = $('charGrid');
@@ -2789,12 +2811,11 @@ async function main() {
       title.textContent = item.name;
       const meta = document.createElement('div');
       meta.className = 'char-meta';
+      meta.append(characterFacts(item, isBuiltIn));
       if (isBuiltIn) {
-        meta.textContent = tr('files.readonlyNote');
-      } else {
-        const kb = Math.max(1, Math.round((item.sizeBytes || 0) / 1024));
-        const src = item.sourceFile ? `${item.sourceFile} · ` : '';
-        meta.textContent = src + tr('files.layers', { n: item.updatedCount || Object.keys(item.partOverrides || {}).length }) + ' · ' + kb + ' KB';
+        const note = document.createElement('p');
+        note.textContent = tr('files.readonlyNote');
+        meta.append(note);
       }
 
       const actions = document.createElement('div');
@@ -2905,7 +2926,8 @@ async function main() {
 
   $('backupProject').onclick = () => {
     const name = getActiveCharName();
-    const project = projectFile(model, name, state, isAiko() && !isBuiltInCharacter(activeCharId));
+    const version = versionOf(customChars.find(({ id }) => id === activeCharId));
+    const project = projectFile(model, name, state, isAiko() && !isBuiltInCharacter(activeCharId), version);
     download(new Blob([JSON.stringify(project)], { type: 'application/json' }),
       name.replace(/[\\/:*?"<>|]+/g, '_') + '.mochi.json');
   };
@@ -2981,6 +3003,7 @@ async function main() {
           layerOrder: plan.layerOrder,
           joints,
           sourceFile: file.name,
+          version: versionOf(existing) + 1,
           updatedCount: Object.keys(plan.partOverrides).length,
           thumbnail,
         });
@@ -3030,6 +3053,7 @@ async function main() {
         const saved = await charStore.save({
           name: charName,
           sourceFile: file.name,
+          version: payload.version,
           updatedCount: updates.length,
           thumbnail,
           partOverrides,

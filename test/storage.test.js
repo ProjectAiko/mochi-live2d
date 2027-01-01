@@ -21,15 +21,18 @@ test('Character store saves, updates, lists and removes custom characters', asyn
   });
   assert.ok(created.id && !isBuiltInCharacter(created.id));
   assert.equal(created.name, 'Miko');
+  assert.equal(created.version, 1);
   assert.ok((await store.totalBytes()) > 0);
 
   const updated = await store.update(created.id, {
     name: 'Miko v2',
+    version: 2,
     partOverrides: {
       earL: { x: 900, y: 20, width: 50, height: 60, url: 'data:image/png;base64,CCC' },
     },
   });
   assert.equal(updated.name, 'Miko v2');
+  assert.equal(updated.version, 2);
   assert.ok(updated.partOverrides.earR && updated.partOverrides.earL);
 
   const list = await store.list();

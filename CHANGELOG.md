@@ -6,8 +6,10 @@
 
 ### 日本語
 - 画面の上に「操作」「編集」「アニメ」「配信」の 4 つのモードを追加しました。右側に 8 つ並んでいたタブを分けたので、そのとき使うものだけが表示されます。モードを切り替えても、カメラの追跡と OBS への出力は続きます。
+- 画面の上の「キャラ・ファイル」は「キャラ」になり、続けてキャラクターの名前が出ます。モデルのバージョンは、キャラクター一覧のカードで確認できます。読み込んだキャラクターは V1 から始まり、「PSD更新」のたびに 1 つ上がります。
+- Aiko の瞳を、まぶたに隠れていた上と下まで描き足しました。上や下を見ても、目を見開いても、途中で切れません。目を見開いて上を見たときに、まぶたとの間に白いすき間ができる問題も修正しました。
 - 表情のスライダーとカスタム表情は、「操作」の「表情」タブに移りました。タイムラインは「アニメ」で画面の下に広く表示されます。「配信」では、表情と動作のボタンが画面の下に大きく並び、ホットキーとその他の出力は別のタブになりました。
-- 同じ働きのボタンを 1 つにまとめました。「元に戻す」と「やり直す」は画面の右上に、「リセット」はデモ動作の右端に移りました。PNG 出力は「キャラ・ファイル」にあります。レイヤーの表示とロックは左の一覧で、OBS に映す構図は「配信」の画面の下で切り替えます。
+- 同じ働きのボタンを 1 つにまとめました。「元に戻す」と「やり直す」は画面の右上に、「リセット」はデモ動作の右端に移りました。PNG 出力は「キャラ」にあります。レイヤーの表示とロックは左の一覧で、OBS に映す構図は「配信」の画面の下で切り替えます。
 - デモの再生バー、「骨格」タブの左右と上向きの確認、顎補正の切り替えはなくしました。デモは「呼吸」や「風」などのボタンで、好きな動きから再生できます。頭の向きは 8 方向ツアーと 9 つの方向ボタンで確認できます。
 - 「AI」を追加しました。変えたいことを文で伝えると、AI が設定を調整したり、表情を作ったり、レイヤーを描き直したりします。会話しながら何度でも頼め、「適用」を押すまでキャラクターは変わりません。
 - 描き直したレイヤーは、「最初の絵に戻す」で元の絵に戻せます。内蔵の Aiko は変わらず、描き直すと新しいキャラクターとして保存されます。
@@ -17,8 +19,10 @@
 
 ### English
 - There are four modes at the top: Control, Edit, Animate and Live. They share out the eight tabs that used to be on the right, so you only see what you need for the work at hand. The camera and OBS go on when you change the mode.
+- Characters & Files at the top is now just Character, followed by the name of the character. The model version is on the cards of the character page. Characters that you import start at V1, and each Update PSD makes the next version.
+- Aiko's irises are now complete above and below, where the eyelids used to cut them off. They stay whole when she looks up or down, or opens her eyes wide. There is also no white gap below the upper lid any longer when wide eyes look up.
 - The expression sliders and custom expressions are now in the Expression tab under Control. The timeline has the whole width below the stage under Animate. Live has large buttons for expressions and motions below the stage, and tabs of their own for hotkeys and other outputs.
-- Buttons that did the same thing are now one. Undo and redo are at the top right, and Reset is at the end of the demo clips. Export PNG is under Characters & Files. Hide and lock layers in the list on the left, and choose what OBS shows below the stage under Live.
+- Buttons that did the same thing are now one. Undo and redo are at the top right, and Reset is at the end of the demo clips. Export PNG is under Character. Hide and lock layers in the list on the left, and choose what OBS shows below the stage under Live.
 - The seek bar of the demo is gone, and so are the side-to-side and upward checks and the jaw switch in the Rig tab. Press Breath, Wind or another button to play the demo from that movement on. The 8-Way Tour and the nine direction buttons show every turn of the head.
 - AI is new. Say in a sentence what should be different, and an AI adjusts settings, makes expressions or redraws layers. You can go on talking until it fits, and the character stays as it is until you press Apply.
 - Back to the first picture undoes what was drawn on a layer. The built-in Aiko never changes: redrawing her layers saves a new character.
@@ -28,8 +32,10 @@
 
 ### 繁體中文
 - 畫面上方新增「操控」「編輯」「動畫」「直播」四種模式。原本擠在右側的八個分頁分到各個模式裡，只會看到當下用得到的。換模式時，鏡頭追蹤和 OBS 都會繼續。
+- 畫面上方的「角色與檔案」改成「角色」，後面接角色的名稱。模型版本寫在角色選擇的卡片上。匯入的角色從 V1 開始，每按一次「更新 PSD」就加一版。
+- Aiko 的虹膜補上了被眼皮遮住的上緣和下緣。往上看、往下看或睜大眼，都不會再看到切邊。睜大眼往上看時，和上眼皮之間的白縫也修好了。
 - 表情的滑桿和自訂表情移到「操控」的「表情」分頁。時間軸移到「動畫」，在畫面下方用整排的寬度顯示。「直播」的表情和動作按鈕放大並移到畫面下方，快捷鍵和其他輸出有自己的分頁。
-- 功能重複的按鈕只留一個。「復原」「重做」移到右上角，「回正」移到示範動作的最右邊，「匯出 PNG」在「角色與檔案」。圖層的顯示和鎖定在左側清單切換，OBS 的構圖在「直播」畫面下方選。
+- 功能重複的按鈕只留一個。「復原」「重做」移到右上角，「回正」移到示範動作的最右邊，「匯出 PNG」在「角色」。圖層的顯示和鎖定在左側清單切換，OBS 的構圖在「直播」畫面下方選。
 - 拿掉展演的播放進度、「骨架」分頁的左右試轉和仰頭試轉，還有下顎修正的開關。按「呼吸」「風吹」等按鈕，就能從那個動作開始播放展演；轉頭的樣子可以用「八方向巡覽」和九個方向的按鈕檢查。
 - 新增「AI」。用一句話說想改什麼，AI 就會調整設定、做表情或重畫圖層。可以一直接著說，按「套用」之前角色都不會變。
 - 重畫過的圖層可以用「換回最初的圖」恢復。內建的 Aiko 不會被改動，重畫時會另存成新角色。
@@ -39,8 +45,10 @@
 
 ### 简体中文
 - 画面上方新增“操控”“编辑”“动画”“直播”四种模式。原本挤在右侧的八个标签页分到各个模式里，只会看到当下用得到的。换模式时，镜头追踪和 OBS 都会继续。
+- 画面上方的“角色与文件”改成“角色”，后面接角色的名称。模型版本写在角色选择的卡片上。导入的角色从 V1 开始，每点一次“更新 PSD”就加一版。
+- Aiko 的虹膜补上了被眼皮遮住的上缘和下缘。往上看、往下看或睁大眼，都不会再看到切边。睁大眼往上看时，和上眼皮之间的白缝也修好了。
 - 表情的滑块和自定义表情移到“操控”的“表情”标签页。时间轴移到“动画”，在画面下方用整排的宽度显示。“直播”的表情和动作按钮放大并移到画面下方，快捷键和其他输出有自己的标签页。
-- 功能重复的按钮只留一个。“撤销”“重做”移到右上角，“回正”移到示范动作的最右边，“导出 PNG”在“角色与文件”。图层的显示和锁定在左侧列表切换，OBS 的构图在“直播”画面下方选择。
+- 功能重复的按钮只留一个。“撤销”“重做”移到右上角，“回正”移到示范动作的最右边，“导出 PNG”在“角色”。图层的显示和锁定在左侧列表切换，OBS 的构图在“直播”画面下方选择。
 - 去掉展演的播放进度、“骨架”标签页的左右试转和仰头试转，还有下颌修正的开关。点击“呼吸”“风吹”等按钮，就能从那个动作开始播放展演；转头的样子可以用“八方向巡览”和九个方向的按钮检查。
 - 新增“AI”。用一句话说想改什么，AI 就会调整设置、做表情或重画图层。可以一直接着说，点“应用”之前角色都不会变。
 - 重画过的图层可以用“换回最初的图”恢复。内置的 Aiko 不会被改动，重画时会另存为新角色。

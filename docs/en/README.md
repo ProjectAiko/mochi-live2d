@@ -91,7 +91,7 @@ You can start from a single flat illustration. An AI tool separates the layers; 
 
 1. Check the layer list. Skip parts your character does not have, such as a tail or animal ears.
 2. Create a 1750 × 2336 px PSD in Photoshop, Clip Studio Paint, GIMP or a similar editor and stack all the PNGs. Name each layer after its PNG file, such as `Hair_Back`.
-3. Open **Characters & Files** and select **Choose PSD to Import**. Skipped parts are not shown and are marked **Missing** in **Layers & Parts**.
+3. Open **Character** and select **Choose PSD to Import**. Skipped parts are not shown and are marked **Missing** in **Layers & Parts**.
 4. If the import message names missing parts needed for movement, such as the eyes or mouth, add them to the PSD and select **Update PSD** on the character.
 5. Adjust positions with **Align layers**, test head turns and expressions, then save a copy with **Back up project**.
 
@@ -101,7 +101,7 @@ Sections 5 and 6 of the prompt file cover PSD assembly and the full checklist.
 
 A PSD without the fixed IDs can be imported as it is.
 
-1. Open **Characters & Files**, select **Choose PSD to Import**, and pick the PSD.
+1. Open **Character**, select **Choose PSD to Import**, and pick the PSD.
 2. **Match Layers to Parts** opens. It shows which part each layer was taken for, judging by the names of layers and folders (Japanese, English or Chinese), their order and their position.
 3. Check the layers under **To check**. Point at one to see where it is in the picture on the left. If it is wrong, choose the part and the side again, or **Do not use**.
 4. Select **Import Like This**. Your choices are saved and used again by **Update PSD**.
@@ -340,7 +340,7 @@ Wind is not on the timeline. Set it under **Wind settings**, in the **Phys** tab
 
 Your edits are saved automatically in the browser you are using. They will not appear in another browser or at another URL, and clearing site data deletes them. Back up any character you want to keep.
 
-| Goal | In **Characters & Files** |
+| Goal | In **Character** |
 | --- | --- |
 | Continue on another computer | **Back up project** exports a `.mochi.json` with all 74 images, your keyframes and every adjustment. Load it with **Restore as new**. |
 | Try other settings on the same artwork | **Save Settings JSON** saves the settings, expressions and keyframes without the images. |

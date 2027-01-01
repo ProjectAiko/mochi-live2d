@@ -10,6 +10,10 @@ export function isBuiltInCharacter(id) {
   return String(id || '').toLowerCase() === BUILTIN_CHARACTER_ID;
 }
 
+const LATEST = 9999;
+/** The version of a character as a whole number. Records and backups from before there were versions have none. */
+export const readVersion = (version) => (Number.isInteger(version) && version >= 1 && version <= LATEST ? version : 1);
+
 export function estimateCharacterBytes(record) {
   if (!record) return 0;
   let bytes = (record.thumbnail?.length || 0) + (record.name?.length || 0) * 2;
@@ -103,6 +107,7 @@ export function createCharacterStore(options = {}) {
       name: String(record.name || '名称未設定').trim() || '名称未設定',
       builtIn: false,
       sourceFile: String(record.sourceFile || ''),
+      version: readVersion(record.version),
       updatedCount: Number(record.updatedCount || 0),
       thumbnail: String(record.thumbnail || ''),
       partOverrides: record.partOverrides ? structuredClone(record.partOverrides) : {},

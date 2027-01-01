@@ -1978,6 +1978,25 @@ section.files-page {
   line-height: 1.45;
 }
 
+.char-meta p {
+  margin: 6px 0 0;
+}
+
+.char-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.char-facts dd {
+  margin: 0;
+  color: var(--mochi-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .char-actions {
   display: flex;
   flex-wrap: wrap;

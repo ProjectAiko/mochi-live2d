@@ -4,7 +4,7 @@ import { readSettings } from './motion.js';
 import { compactLayer } from './layer-stage.js';
 import { wasBuiltIn } from './replaced-art.js';
 import { defaults } from './skeleton.js';
-import { BUILTIN_CHARACTER_ID } from './storage.js';
+import { BUILTIN_CHARACTER_ID, readVersion } from './storage.js';
 import { emptyWarps } from './warp.js';
 
 export function initialEdits(doc) {
@@ -132,10 +132,11 @@ export class EditHistory {
 
 // Store unshifted layer rectangles alongside (never baked into) the offsets. `isAiko` tells that the character is the built-in
 // one with some new pictures, so that the others stay hers.
-export function projectFile(doc, name, state, isAiko = false) {
+export function projectFile(doc, name, state, isAiko = false, version = 1) {
   return {
     format: 'mochi-character/1',
     name,
+    version,
     ...(isAiko && { isAiko }),
     settings: settingsFile(doc, state),
     ...(doc.joints && { joints: doc.joints }),
@@ -189,10 +190,11 @@ export function readProject(doc, raw) {
   // A backup may be older than the optional layers.
   if (![...ids].every(isOptional)) throw Error('edit.invalid');
   const isAiko = project.isAiko === true, own = new Map(doc.parts.map(({ id, url }) => [id, url]));
-  const isFallback = isAiko ? (id, url) => own.get(id) === url : fallbackDetector(doc.parts, project.parts);
+  const isFallback = isAiko ? (id, url) => own.get(id) === url || (!!url && wasBuiltIn(id, url)) : fallbackDetector(doc.parts, project.parts);
   const updates = project.parts.filter((p) => !p.missing && !isFallback(p.id, p.url));
   return {
     name: project.name.trim(),
+    version: readVersion(project.version),
     updates,
     isAiko,
     unmatched: [],
