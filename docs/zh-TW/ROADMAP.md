@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · [English](../../docs/en/ROADMAP.md) · **Chinese (Traditional)** · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-正式版本 [v0.11.1](./README.md) · 2026-12-31
+正式版本 [v0.12.0](./README.md) · 2027-01-01
 
 ## v0.4 角色編輯器（已完成）
 
@@ -56,7 +56,7 @@
 - [x] 滑桿的兩端都能各調一個形狀
 - [x] 提供 Mac 程式和 Windows 程式（測試版）下載
 
-## v0.12 工作模式與 AI 修改（待發布）
+## v0.12 工作模式與 AI 修改（已完成）
 
 - [x] 操控、編輯、動畫、直播四種模式
 - [x] 用對話請 AI 調整設定、做表情和重畫圖層

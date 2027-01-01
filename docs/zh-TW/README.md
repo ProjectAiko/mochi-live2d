@@ -24,7 +24,7 @@ Mochi Live2D Studio 是在瀏覽器裡執行的 2D 角色編輯器。內建角�
   <a href="https://projectaiko.github.io/mochi-live2d/"><img src="https://img.shields.io/badge/%E7%B7%9A%E4%B8%8A%E8%A9%A6%E7%94%A8-Mochi%20Live2D%20Studio-b03060?style=for-the-badge" alt="線上試用 Mochi Live2D Studio"></a>
 </p>
 
-不用安裝，也不用註冊。v0.11.1 已於 2026-12-31 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
+不用安裝，也不用註冊。v0.12.0 已於 2027-01-01 正式發布。更新內容見 [CHANGELOG](../../CHANGELOG.md)。
 
 **也有 Mac 和 Windows 程式**，可以到[發布頁面](https://github.com/ProjectAiko/mochi-live2d/releases/latest)下載。Mac 版需要 Apple 晶片和 macOS 14 以上；Windows 版是測試版，免安裝，需要 64 位元的 Windows 11。第一次打開要多一個步驟，見 [Mac 和 Windows 程式](./DESKTOP.md#下載)。
 

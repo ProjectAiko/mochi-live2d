@@ -2,7 +2,7 @@
 
 **日本語** · [English](./docs/en/ROADMAP.md) · [Chinese (Traditional)](./docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](./docs/zh-CN/ROADMAP.md)
 
-公開版 [v0.11.1](./README.md) · 2026-12-31
+公開版 [v0.12.0](./README.md) · 2027-01-01
 
 ## v0.4 キャラクターエディター（完了）
 
@@ -56,7 +56,7 @@
 - [x] スライダーの両端に形を付けられる変形ポイント
 - [x] Mac アプリと Windows アプリ（テスト版）の配布
 
-## v0.12 作業モードと AI による編集（公開準備中）
+## v0.12 作業モードと AI による編集（完了）
 
 - [x] 操作、編集、アニメ、配信の 4 つのモード
 - [x] 会話しながら頼める、AI による設定の調整、表情作り、レイヤーの描き直し

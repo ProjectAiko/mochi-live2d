@@ -2,7 +2,7 @@
 
 [日本語](../../ROADMAP.md) · **English** · [Chinese (Traditional)](../../docs/zh-TW/ROADMAP.md) · [Chinese (Simplified)](../../docs/zh-CN/ROADMAP.md)
 
-Latest release [v0.11.1](./README.md) · 2026-12-31
+Latest release [v0.12.0](./README.md) · 2027-01-01
 
 ## v0.4 Character Editor (Completed)
 
@@ -56,7 +56,7 @@ Latest release [v0.11.1](./README.md) · 2026-12-31
 - [x] Shapes for both ends of every slider
 - [x] A Mac program and a test version for Windows to download
 
-## v0.12 Modes & Changes by an AI (Ready for Release)
+## v0.12 Modes & Changes by an AI (Completed)
 
 - [x] Four modes: Control, Edit, Animate and Live
 - [x] A conversation with an AI that adjusts settings, makes expressions and redraws layers
