@@ -4,6 +4,8 @@ import { documentId } from './live-protocol.js';
 const REPLACED = {
   armR: ['121xmmn35py', '270w2pe3n5z'],
   armL: ['1lo1drfxfds', 'aucox0qzwg'],
+  irisR: ['11ssfgg3zfz'],
+  irisL: ['22sareirq1i'],
   body: ['xpt2mezij2', '177lhhp668e'],
   palm: ['26tkj91wcsi'],
   palmBack: ['exg0h5diio'],

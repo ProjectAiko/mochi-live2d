@@ -26,6 +26,8 @@ const IDENTITY = [1, 0, 0, 1, 0, 0];
 const COLLAR = { from: 528, to: 561 };
 // How much of its height the picture of the upper lashes keeps on a closed eye, and which of its rows lies where the lids meet.
 const CLOSED = { height: 0.45, at: 0.45 };
+// How much higher eyes get when they are wide open, and how much smaller their irises.
+const WIDE = { eye: 0.14, iris: 0.12 };
 // The neck lies under that much of the torso up there if both were painted for each other.
 const SHARED = 0.5;
 // Let one continuous skin surface own the neck. Crossfade into the torso below the V cut, keeping the shoulders and collar
@@ -59,7 +61,8 @@ export function createRenderer(doc, textures, makeCanvas) {
     // The rows on which the lids meet
     lids = { R: doc.joints?.eyes.R.lids ?? 426, L: doc.joints?.eyes.L.lids ?? 426 };
   // Whatever is inside of a mask is put together here. There are characters with large eyes.
-  const masks = doc.parts.filter(({ id }) => doc.parts.some(({ mask }) => mask === id)), margin = 48,
+  const masks = doc.parts.filter(({ id }) => doc.parts.some(({ mask }) => mask === id)),
+    margin = Math.max(48, ...masks.map(({ height }) => Math.ceil(height * WIDE.eye))),
     sizeOf = (side, least) => Math.max(least, ...masks.map((part) => part[side] + 2 * margin)),
     scratch = makeCanvas(sizeOf('width', 220), sizeOf('height', 180)),
     m = scratch.getContext('2d');
@@ -76,7 +79,8 @@ export function createRenderer(doc, textures, makeCanvas) {
     drawPicture(c, textures[id], part, patch);
     c.restore();
   }
-  function clipped(c, mask, inside, layers, moveX = 0, moveY = 0, lid = 1, lidAt = 0) {
+  // The mask gets lower or higher with the lids. What is inside moves, and can get smaller around a point.
+  function clipped(c, mask, inside, layers, { move = [0, 0], lid = 1, lidAt = 0, size = 1, center } = {}) {
     if (layers[mask]?.visible === false) return;
     const part = index[mask],
       x = part.x + (layers[mask]?.x || 0) - margin,
@@ -85,7 +89,8 @@ export function createRenderer(doc, textures, makeCanvas) {
     m.save();
     m.translate(-x, -y);
     m.save();
-    m.translate(moveX, moveY);
+    if (size !== 1) around(m, center, 0, size, size);
+    m.translate(...move);
     for (const id of inside) draw(m, id, layers);
     m.restore();
     m.restore();
@@ -333,7 +338,7 @@ export function createRenderer(doc, textures, makeCanvas) {
         }
         if (shut < 0.88) {
           const lid = 1 - shut;
-          const lidOpen = lid + wide * 0.14 * lid;
+          const lidOpen = lid + wide * WIDE.eye * lid;
           ctx.save();
           ctx.globalAlpha *= clamp((0.88 - shut) / 0.18, 0, 1);
           ctx.save();
@@ -342,19 +347,16 @@ export function createRenderer(doc, textures, makeCanvas) {
           ctx.restore();
           const gx = clamp(p.gaze ?? 0, -1, 1);
           const gy = clamp(p.gazeY ?? 0, -1, 1);
-          ctx.save();
-          if (wide > 0) around(ctx, A[side], 0, 1 - wide * 0.12, 1 - wide * 0.12);
-          clipped(
-            ctx,
-            'white' + side,
-            ['iris' + side, 'glint' + side],
-            layers,
-            (gx * 16 + Math.sin(p.yaw * rad) * 3 * (1 - clamp(Math.abs(gx) * 2.5, 0, 1))) * unit,
-            (-gy * 11 - Math.sin(p.pitch * rad) * 2 * (1 - clamp(Math.abs(gy) * 2.5, 0, 1))) * unit,
-            lid,
-            lids[side],
-          );
-          ctx.restore();
+          clipped(ctx, 'white' + side, ['iris' + side, 'glint' + side], layers, {
+            move: [
+              (gx * 16 + Math.sin(p.yaw * rad) * 3 * (1 - clamp(Math.abs(gx) * 2.5, 0, 1))) * unit,
+              (-gy * 11 - Math.sin(p.pitch * rad) * 2 * (1 - clamp(Math.abs(gy) * 2.5, 0, 1))) * unit,
+            ],
+            lid: lidOpen,
+            lidAt: lids[side],
+            size: 1 - wide * WIDE.iris,
+            center: A[side],
+          });
           around(ctx, [A[side][0], lids[side]], 0, 1, lidOpen);
           part('lower');
           part('upper', clamp(lid * 3, 0, 1));
