@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { apart, doc, partOf, render, showing, withArms } from './arm-stage.js';
-import { TextUrl, createWindow, openEditor, openTab } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, openTab, pressLayer } from './open-editor.js';
 import { DICT } from '../src/i18n.js';
 import { layerMatrix, point } from '../src/skeleton.js';
 
@@ -178,7 +178,7 @@ test('Only an arm has an elbow, and one that is locked or shown as it was drawn 
   choose('armR');
   assert.ok(!isOrange(colorAt([x, y])), 'the picture as it was drawn has no marks');
   e.layerOriginal.checked = false;
-  e.layerLocked.onchange({ target: { checked: true } });
+  pressLayer(e, 'lock');
   assert.deepEqual(e.joint.children.map(({ children }) => children[1].disabled), [true, true]);
   drag([x, y], [x + 40, y]);
   choose('armR');
@@ -186,13 +186,13 @@ test('Only an arm has an elbow, and one that is locked or shown as it was drawn 
   assert.equal(e.findJoint.disabled, true);
   const [red, , blue] = colorAt([x, y]);
   assert.ok(blue > red, 'nobody can move this dot');
-  e.layerLocked.onchange({ target: { checked: false } });
+  pressLayer(e, 'lock');
   // Away from the dot, the whole layer moves, and its elbow goes along.
   choose('armR');
   drag([x - 40, y + 120], [x - 20, y + 130]);
   assert.deepEqual((await layers()).armR, { x: 20, y: 10, visible: true });
   // A hidden layer has nothing to grab.
-  e.visible.onchange({ target: { checked: false } });
+  pressLayer(e, 'eye');
   drag([x + 20, y + 10], [x + 60, y]);
   choose('armR');
   assert.equal((await layers()).armR.elbow, undefined);
@@ -203,9 +203,9 @@ test('An elbow that somebody has chosen cannot be given up while its layer is lo
   choose('armR');
   const [x, y] = found('armR');
   drag([x, y], [x + 30, y]);
-  e.layerLocked.onchange({ target: { checked: true } });
+  pressLayer(e, 'lock');
   assert.equal(e.findJoint.disabled, true);
-  e.layerLocked.onchange({ target: { checked: false } });
+  pressLayer(e, 'lock');
   assert.equal(e.findJoint.disabled, false);
   assert.ok((await layers()).armR.elbow);
 });
@@ -291,7 +291,7 @@ test('The editor shows the joints of an arm, tells how it moves, and an exported
   };
   assert.deepEqual([0, 12, 16, -12, -16].map(cursorAt), ['grab', 'grab', 'crosshair', 'grab', 'crosshair']);
   // An export is as if nothing was selected.
-  e.png.onclick();
+  e.exportPngPage.onclick();
   const picture = await loadImage(Buffer.from(await downloads.pop().arrayBuffer())),
     c = createCanvas(doc.w, doc.h).getContext('2d');
   c.drawImage(picture, 0, 0);

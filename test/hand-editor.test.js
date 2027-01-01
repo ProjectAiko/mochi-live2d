@@ -133,7 +133,7 @@ test('A hand that moved by itself lets go when the camera or the mouse takes ove
     idle: () => e.modeIdle.onclick(),
     play() {
       [...e.tabs.children].find(({ dataset }) => dataset.tab === 'animation').onclick();
-      e.play.onclick();
+      e.keyPlay.onclick();
     },
   };
   for (const [name, start] of Object.entries(starts))
@@ -154,7 +154,7 @@ test('A hand that moved by itself lets go when the camera or the mouse takes ove
   // The camera would never bring back what a stopped motion left there.
   starts.play();
   await watch(1);
-  e.play.onclick();
+  e.keyPlay.onclick();
   assert.deepEqual(hand(), [FIST, 20]);
   await e.modeCamera.onclick();
   await settle();

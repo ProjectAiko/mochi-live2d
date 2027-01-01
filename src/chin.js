@@ -84,14 +84,3 @@ export function traceNeck(tile, hasInk = true) {
   }
   return sides[0].concat(sides[1].reverse());
 }
-
-// Neutral → lift → left → right → open mouth → neutral.
-export function liftPose(seconds) {
-  const ease = (start, length) => smooth((seconds - start) / length);
-  const yaw = 30 * (-ease(2, 1.3) + 2 * ease(3.5, 2) - ease(5.7, 1.3));
-  return {
-    pitch: 30 * (ease(0, 1.6) - ease(8.15, 1.75)),
-    yaw,
-    open: 0.8 * (ease(7, 0.5) - ease(7.55, 0.5)),
-  };
-}

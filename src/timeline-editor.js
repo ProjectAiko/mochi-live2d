@@ -22,7 +22,6 @@ export function createTimelineEditor({
   save,
   seek,
   audition,
-  undo,
   download,
   report,
 }) {
@@ -164,8 +163,6 @@ export function createTimelineEditor({
     save(others);
     go(time);
   };
-  $('keyUndo').onclick = () => undo(-1);
-  $('keyRedo').onclick = () => undo(1);
   $('keyExport').onclick = () =>
     download(
       new Blob([JSON.stringify(motionFile(read()), null, 2)], {

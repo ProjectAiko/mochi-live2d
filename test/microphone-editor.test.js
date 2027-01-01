@@ -5,7 +5,7 @@ import { attachVideo, settle } from './fake-camera.js';
 import { createMicrophones } from './fake-microphone.js';
 import { speak } from './fake-voice.js';
 import { createTracking } from './fake-watcher.js';
-import { listeners, openEditor, sliderValues, whenever } from './open-editor.js';
+import { listeners, openEditor, openTab, sliderValues, whenever } from './open-editor.js';
 
 const FRAME = 1 / 60;
 
@@ -43,7 +43,7 @@ test('The mouth of the character says the vowels that somebody says', async () =
     { elements: e, wait } = await openWithVoice(words);
   e.micToggle.onclick();
   await settle();
-  assert.equal(e.camOptMic.checked, true);
+  assert.equal(e.micToggle.classList.contains('on'), true);
   wait(0.4, ({ open }) => assert.equal(open, 0));
   for (const vowel of 'aio') {
     wait(0.3);
@@ -65,7 +65,7 @@ test('Closing the microphone in the middle of a word closes the mouth', async ()
     wait(0.1);
     assert.equal(sliderValues(e).open, 0, mode);
     assert.ok(streams[0].isStopped);
-    assert.equal(e.camOptMic.checked, false);
+    assert.equal(e.micToggle.classList.contains('on'), false);
   }
 });
 
@@ -79,7 +79,7 @@ test('A microphone that is unplugged closes the mouth and says so', async () => 
   streams[0].end();
   wait(0.1);
   assert.equal(sliderValues(e).open, 0);
-  assert.equal(e.camOptMic.checked, false);
+  assert.equal(e.micToggle.classList.contains('on'), false);
   assert.match(e.status.textContent, /切れました/);
 });
 
@@ -122,20 +122,25 @@ test('A camera has the mouth while nobody speaks, and a voice takes it over', as
 });
 
 test('A moment on the timeline has its own mouth, whoever had it before', async () => {
-  // The character says a word there.
-  const MOMENT = 17;
   const mouthAt = async (isListening) => {
     const { elements: e, wait } = await openWithVoice([['rest', 1]]);
+    openTab(e, 'animation');
+    e.keyTrack.value = 'open';
+    e.keyTrack.onchange();
+    e.keyValue.value = 0.6;
+    e.keyValue.oninput();
+    e.keySet.onclick();
+    openTab(e, 'pose');
     await e.modeCamera.onclick();
     if (isListening) e.micToggle.onclick();
     await settle();
     wait(0.2);
-    e.seek.value = MOMENT;
-    e.seek.oninput({ target: e.seek });
+    openTab(e, 'animation');
+    e.keySeek.oninput({ target: { value: 0 } });
     return sliderValues(e).open;
   };
   const usual = await mouthAt(false);
-  assert.ok(usual > 0.3, `${usual}`);
+  assert.equal(usual, 0.6);
   assert.equal(await mouthAt(true), usual);
 });
 
@@ -147,7 +152,7 @@ test('Whoever turns the microphone off is told so, even while it is still being 
     e.micToggle.onclick();
     await settle();
     assert.match(e.status.textContent, /オフにしました/);
-    assert.equal(e.camOptMic.checked, false);
+    assert.equal(e.micToggle.classList.contains('on'), false);
   }
 });
 
@@ -158,11 +163,11 @@ test('The microphone ends with the camera and comes back with it', async () => {
   await settle();
   e.camClose.onclick();
   assert.ok(streams[0].isStopped);
-  assert.equal(e.camOptMic.checked, false);
+  assert.equal(e.micToggle.classList.contains('on'), false);
   await e.modeCamera.onclick();
   await settle();
   assert.equal(streams.length, 2);
-  assert.equal(e.camOptMic.checked, true);
+  assert.equal(e.micToggle.classList.contains('on'), true);
 });
 
 test('Whoever leaves the page leaves no microphone open', async () => {
@@ -206,7 +211,7 @@ test('A microphone that does not open says why', async () => {
   e.micToggle.onclick();
   await settle();
   assert.match(e.status.textContent, /Permission denied/);
-  assert.equal(e.camOptMic.checked, false);
+  assert.equal(e.micToggle.classList.contains('on'), false);
   const { elements: bare } = await openEditor({ navigator: {} });
   bare.micToggle.onclick();
   await settle();

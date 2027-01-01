@@ -87,7 +87,7 @@
     const isBack = own()[0].parentElement.parentElement === document.body;
     const row = $('topBar');
     row.scrollLeft = row.scrollWidth;
-    const ends = [place($('png'))[2], place(minimize)[0]]; // the window has another width by now than at first
+    const ends = [place($('settingsBtn'))[2], place(minimize)[0]]; // the window has another width by now than at first
     row.scrollLeft = 0;
     const region = (part) => getComputedStyle(part).getPropertyValue('app-region');
     const regions = [row, $('toggleLeft'), $('zenBtn'), own()[0].parentElement].map(region);
@@ -217,7 +217,7 @@
         if (bar[0] < side.left + parseFloat(border.borderLeftWidth) || bar[2] > side.right - parseFloat(border.borderRightWidth)) modes.push(innerWidth);
         row.scrollLeft = row.scrollWidth;
         const end = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).borderRightWidth);
-        if (place($('png'))[2] > end) hidden.push(innerWidth);
+        if (place($('settingsBtn'))[2] > end) hidden.push(innerWidth);
         row.scrollLeft = 0;
       }
       const all = { ...found, grips, isFree, dialog, widths, hidden, modes };

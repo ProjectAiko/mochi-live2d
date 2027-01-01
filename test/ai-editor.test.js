@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadImage } from '@napi-rs/canvas';
 import { all, answering, change, isSame, openWith, program, settle, textOf } from './ai-desktop.js';
+import { pressLayer } from './open-editor.js';
 
 const keep = (pixels) => Uint8ClampedArray.from(pixels);
 
@@ -93,7 +94,7 @@ test('The stage has nothing of a proposal while another tab is open, and another
   assert.equal(isSame(on, show()), false);
   e.part.value = 'skirt';
   e.part.onchange();
-  e.layerLocked.onchange({ target: { checked: true } });
+  pressLayer(e, 'lock');
   await open();
   await press(/適用/);
   const { layers } = await settings();

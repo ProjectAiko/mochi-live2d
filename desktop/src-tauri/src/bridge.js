@@ -25,7 +25,7 @@
     :root { --window-buttons: 80px; }
     :root.is-fullscreen { --window-buttons: 0px; }
     ${room('0 0 0 var(--window-buttons)')}
-    @container toolbar (min-width: 1155.1px) { .brand { width: calc(260px - var(--window-buttons)); } }
+    @container toolbar (min-width: 1045.1px) { .brand { width: calc(260px - var(--window-buttons)); } }
   `;
   // The buttons of Windows stay above everything, and lie one dot short of the line under the row. With `app-region` Windows itself takes hold of the window, also for a finger, and has its menu at the right button.
   const WINDOWS_BAR = `

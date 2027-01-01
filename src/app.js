@@ -10,9 +10,7 @@ import { bonesAt, drawBones, gripOf, jointOf, placeIn } from './joint-handle.js'
 import {
   compactLayer, createLayerStage, dragOffset, isListed, moveLayerOrder, offsetOf, resolveLayerOrder, withoutOffset,
 } from './layer-stage.js';
-import { liftPose } from './chin.js';
 import { PreviewMotion } from './preview-motion.js';
-import { sweepDuration, sweepYaw } from './turns.js';
 import { createBodyCamera } from './tracking-body-camera.js';
 import { createFaceCamera } from './tracking-face-camera.js';
 import { createHandCamera } from './tracking-hand-camera.js';
@@ -49,6 +47,7 @@ import { refitGroups } from './physics-fit.js';
 import { createAssetBuilder } from './character-assets.js';
 import { startOutput } from './output.js';
 import { createLivePanel } from './live-panel.js';
+import { VIEWS } from './live-protocol.js';
 import { Performer } from './performer.js';
 import { readPersona } from './persona.js';
 import { createAiPanel } from './ai-panel.js';
@@ -87,6 +86,8 @@ import {
   synthCorners,
 } from './warp.js';
 
+// The view of the stage with the top of the head.
+const CROWN = 3;
 // Milliseconds between two pictures of the preview in low load, and between two
 // ticks while the window is covered. Frames this late are missing.
 const LOW_PREVIEW_GAP = 100;
@@ -256,7 +257,6 @@ async function main() {
     warpDrag = null,
     lastCamera = null,
     lastHead = [1, 0, 0, 1, 0, 0],
-    bgMode = 'theme',
     mouseX = 0,
     mouseY = 0,
     mouseIn = false,
@@ -355,16 +355,6 @@ async function main() {
       duration: tourDuration,
       sample: (seconds) => ({ ...neutral, ...tourAngles(seconds) }),
     },
-    nod: {
-      key: 'preview.nod',
-      duration: 10,
-      sample: (t) => ({ ...neutral, ...liftPose(t) }),
-    },
-    sweep: {
-      key: 'preview.sweep',
-      duration: sweepDuration,
-      sample: (seconds) => ({ ...neutral, yaw: sweepYaw(seconds) }),
-    },
   };
   const custom = {
     key: 'kf.title', duration, open: true,
@@ -419,7 +409,6 @@ async function main() {
       pose[key] = value;
       syncPose();
     },
-    undo: moveHistory,
     download,
     report,
   });
@@ -546,16 +535,24 @@ async function main() {
     if ($('xyReadoutY')) $('xyReadoutY').textContent = Math.round(pose.pitch) + '°';
   }
 
-  function syncTopQuickToggles() {
-    if ($('btnMesh'))
-      $('btnMesh').classList.toggle('on-blue', !!$('mesh').checked);
-    if ($('btnDeformer'))
-      $('btnDeformer').classList.toggle('on-gold', !!$('bones').checked);
-    if ($('btnPhysics'))
-      $('btnPhysics').classList.toggle('on', !!$('enabled').checked);
+  // What the editor draws over the character.
+  const shows = { mesh: false, bones: false };
+  function syncShown() {
+    for (const [id, isOn] of [['btnMesh', shows.mesh], ['btnDeformer', shows.bones]]) $(id).setAttribute('aria-pressed', String(isOn));
+  }
+
+  function syncClips() {
+    for (const button of $('clips').children)
+      button.classList.toggle(
+        'on',
+        mode === 'play' &&
+          preview.key === previews.demo.key &&
+          +button.dataset.start === Math.floor((t % preview.duration) / 4) * 4,
+      );
   }
 
   function syncModeBar() {
+    syncClips();
     if ($('modeIdle')) $('modeIdle').classList.toggle('on', mode === 'idle');
     if ($('modeAuto')) $('modeAuto').classList.toggle('on', mode === 'play');
     if ($('modeMouse')) $('modeMouse').classList.toggle('on', mode === 'mouse');
@@ -579,27 +576,14 @@ async function main() {
     if (mode === 'manual') faces.follow();
     if (workspaces.tab === 'warp') pointEditor.syncSlider();
     syncXYUI();
-    const duration = preview.duration;
-    $('seek').max = duration;
-    $('seek').value = t;
-    for (const id of ['tour', 'sweep', 'nod'])
-      $(id).textContent =
-        preview === previews[id] ? tr('rig.backDemo') : '▶ ' + tr(previews[id].key);
+    $('tour').textContent = preview === previews.tour ? tr('rig.backDemo') : '▶ ' + tr(previews.tour.key);
     for (const key of turns) {
       const on = pose.yaw === key.yaw && pose.pitch === key.pitch;
       $(key.id + 'Turn').classList.toggle('on', on);
       $(key.id + 'Warp').classList.toggle('on', on);
     }
     syncWarpButtons();
-
-    $('time').textContent = t.toFixed(2) + ' / ' + duration + 's' + (speed === 1 ? '' : ' · ' + speed + '×');
-    for (const button of $('clips').children)
-      button.classList.toggle(
-        'on',
-        mode === 'play' &&
-          preview.key === previews.demo.key &&
-          +button.dataset.start === Math.floor((t % preview.duration) / 4) * 4,
-      );
+    syncClips();
   }
 
   const partById = new Map(doc.parts.map((p) => [p.id, p]));
@@ -623,8 +607,7 @@ async function main() {
   }
 
   function updateModeStatus() {
-    $('play').textContent = mode === 'play' && !aligning ? tr('dock.pause') : tr('dock.play');
-    $('keyPlay').textContent = $('play').textContent;
+    $('keyPlay').textContent = mode === 'play' && !aligning ? tr('dock.pause') : tr('dock.play');
     if (aligning) {
       $('status').textContent = tr('edit.align') + ' · ' + getActiveCharName();
       return;
@@ -717,9 +700,7 @@ async function main() {
     syncPose();
   }
 
-  $('play').onclick = () => changeMode(mode === 'play' && !aligning ? 'paused' : 'play');
-  $('keyPlay').onclick = $('play').onclick;
-  $('seek').oninput = (e) => jump(+e.target.value, false);
+  $('keyPlay').onclick = () => changeMode(mode === 'play' && !aligning ? 'paused' : 'play');
   $('rest').onclick = () => {
     preview = previews.demo;
     timelinePose = false;
@@ -738,6 +719,8 @@ async function main() {
       preview = previews.demo;
       jump(+btn.dataset.start, true);
     };
+  // On the air the stage shows the part that goes out, and elsewhere the one that is chosen for the editor.
+  const stageView = () => (workspaces.name === 'live' && live ? VIEWS.indexOf(live.view) : view);
   for (const btn of $('views').children)
     btn.onclick = () => {
       view = +btn.dataset.view;
@@ -757,6 +740,8 @@ async function main() {
     recorder.stop();
     const wasAnimating = isAnimating();
     workspaces.show(name);
+    // The top of the head is only of use for the work on the hair, and has its button there.
+    if (view === CROWN && workspaces.name !== 'edit') $('views').children[2].onclick();
     if (wasAnimating && !isAnimating()) leaveTimeline();
     if (!wasAnimating && isAnimating()) wasIdle = mode === 'idle';
     setFilesPageOpen(false);
@@ -781,25 +766,13 @@ async function main() {
   }
 
   function setStageBg(next) {
-    bgMode = next;
     const st = $('stage');
     st.classList.toggle('check', next === 'checker');
     st.classList.toggle('bg-checker', next === 'checker');
     st.classList.toggle('bg-white', next === 'white');
     st.classList.toggle('bg-green', next === 'green');
-    if ($('bgTheme')) $('bgTheme').classList.toggle('on', next === 'theme');
-    if ($('grid')) {
-      $('grid').classList.toggle('on', next === 'checker');
-      $('grid').setAttribute?.('aria-pressed', String(next === 'checker'));
-    }
-    if ($('bgGreen')) $('bgGreen').classList.toggle('on', next === 'green');
-    if ($('bgWhite')) $('bgWhite').classList.toggle('on', next === 'white');
   }
-  $('grid').onclick = () =>
-    setStageBg(bgMode === 'checker' ? 'theme' : 'checker');
-  if ($('bgTheme')) $('bgTheme').onclick = () => setStageBg('theme');
-  if ($('bgGreen')) $('bgGreen').onclick = () => setStageBg('green');
-  if ($('bgWhite')) $('bgWhite').onclick = () => setStageBg('white');
+  $('stageBg').onchange = () => setStageBg($('stageBg').value);
 
   function applyAppearance() {
     const activeTheme = resolveTheme();
@@ -890,26 +863,12 @@ async function main() {
     });
   }
 
-  if ($('btnMesh')) {
-    $('btnMesh').onclick = () => {
-      $('mesh').checked = !$('mesh').checked;
-      syncTopQuickToggles();
+  for (const [id, what] of [['btnMesh', 'mesh'], ['btnDeformer', 'bones']])
+    $(id).onclick = () => {
+      shows[what] = !shows[what];
+      syncShown();
       invalidate();
     };
-  }
-  if ($('btnDeformer')) {
-    $('btnDeformer').onclick = () => {
-      $('bones').checked = !$('bones').checked;
-      syncTopQuickToggles();
-      invalidate();
-    };
-  }
-  if ($('btnPhysics')) {
-    $('btnPhysics').onclick = () => {
-      $('enabled').checked = !$('enabled').checked;
-      $('enabled').onchange();
-    };
-  }
 
   const smoother = createSmoother();
   let camStream = null;
@@ -1281,20 +1240,13 @@ async function main() {
       $('camPrivacy').classList.toggle('on', on);
       $('camPrivacy').textContent = on ? '🛡' : '👁';
       $('camPrivacy').title = on ? tr('cam.privacyOn') : tr('cam.privacyOff');
+      $('camPrivacy').setAttribute('aria-label', $('camPrivacy').title);
     }
-    if ($('camOptPrivacy')) $('camOptPrivacy').checked = on;
   }
   syncCamPrivacy();
   if ($('camPrivacy')) {
     $('camPrivacy').onclick = () => {
       camOpts.privacy = !camOpts.privacy;
-      syncCamPrivacy();
-      saveCamOpts();
-    };
-  }
-  if ($('camOptPrivacy')) {
-    $('camOptPrivacy').onchange = () => {
-      camOpts.privacy = $('camOptPrivacy').checked;
       syncCamPrivacy();
       saveCamOpts();
     };
@@ -1359,9 +1311,9 @@ async function main() {
       btn.classList.toggle('on', isOn);
       btn.textContent = '🎤';
       btn.title = tr(isOn ? 'cam.micOn' : 'cam.micOff');
+      btn.setAttribute('aria-label', btn.title);
       if (!isOn) btn.style?.setProperty('--mic-lvl', '0%');
     }
-    if ($('camOptMic')) $('camOptMic').checked = isOn;
   }
 
   // Nobody else would close the mouth in the middle of a word.
@@ -1413,9 +1365,6 @@ async function main() {
   };
   if ($('micToggle')) {
     $('micToggle').onclick = () => toggleCamMic(microphone.state === 'closed');
-  }
-  if ($('camOptMic')) {
-    $('camOptMic').onchange = () => toggleCamMic($('camOptMic').checked);
   }
 
   const xyPad = $('xyPad');
@@ -1562,6 +1511,7 @@ async function main() {
             calibrate,
             download,
             onExpression: showFace,
+            onView: () => invalidate(),
             voice: () => speech.voice,
             setActive: (isActive) => ticker.run(isActive ? COVERED_GAP : 0),
           },
@@ -1741,7 +1691,6 @@ async function main() {
     dyn.reset();
     motion = dyn.positions();
     live?.setPhysics($('enabled').checked);
-    syncTopQuickToggles();
     refreshPhysics();
   };
   $('resetGroup').onclick = () => {
@@ -1792,10 +1741,6 @@ async function main() {
     }),
   );
   $('findJoint').onclick = () => patch(jointOf(part.value).joint, null);
-  $('visible').onchange = (e) => patch('visible', e.target.checked);
-  if ($('layerLocked')) {
-    $('layerLocked').onchange = (e) => patch('locked', e.target.checked);
-  }
   // The layers of an imported character may lie in an order of their own.
   const ownLayerOrder = () => customChars.find((item) => item.id === activeCharId)?.layerOrder,
     hasOwnOrder = (settings, own) => JSON.stringify(settings.layerOrder) === JSON.stringify(own);
@@ -1814,18 +1759,6 @@ async function main() {
       if (hasOwnOrder(state, own)) return;
       if (own) state.layerOrder = [...own];
       else delete state.layerOrder;
-      commitEdit();
-      syncLayer();
-    };
-  }
-  if ($('centerPivot')) {
-    $('centerPivot').onclick = () => {
-      if (currentLayer().locked) return;
-      state.layers[part.value] = compactLayer({
-        ...currentLayer(),
-        pivotX: 0.5,
-        pivotY: 0.5,
-      });
       commitEdit();
       syncLayer();
     };
@@ -1937,8 +1870,6 @@ async function main() {
           state.layers[pR.id] = compactLayer({ ...lR, visible: nextVis });
           state.layers[pL.id] = compactLayer({ ...lL, visible: nextVis });
           commitEdit();
-          if (part.value === pR.id || part.value === pL.id)
-            $('visible').checked = nextVis;
           renderPartsList();
           invalidate();
         };
@@ -2006,7 +1937,6 @@ async function main() {
         eye.onclick = (e) => {
           e.stopPropagation();
           patch('visible', !l.visible, p.id);
-          if (part.value === p.id) $('visible').checked = !l.visible;
         };
         eye.disabled = !!p.missing;
 
@@ -2078,7 +2008,6 @@ async function main() {
     for (const ctrl of [offsetX, offsetY, layerScale, layerRotation, layerPivotX, layerPivotY, layerOpacity]) {
       ctrl.disabled(l.locked);
     }
-    if ($('centerPivot')) $('centerPivot').disabled = l.locked;
     syncJoint(p, l);
     $('baseXY').textContent = 'X ' + p.x + '   Y ' + p.y;
     $('resultXY').textContent = 'X ' + (p.x + l.x) + '   Y ' + (p.y + l.y);
@@ -2093,12 +2022,8 @@ async function main() {
   }
   function syncLayer() {
     offerParts();
-    const p = doc.parts.find((p) => p.id === part.value),
-      l = currentLayer();
+    const p = partById.get(part.value);
     syncPosition();
-    $('visible').checked = l.visible && !p.missing;
-    $('visible').disabled = !!p.missing;
-    if ($('layerLocked')) $('layerLocked').checked = l.locked;
     if ($('resetLayerOrder')) $('resetLayerOrder').disabled = hasOwnOrder(state, ownLayerOrder());
     $('source').textContent =
       p.source +
@@ -2140,31 +2065,15 @@ async function main() {
   };
 
   const jawKeys = ['jawLift', 'jawShadow', 'jawFade'];
-  const jawEnabled = () => jawKeys.some(key => state.rig[key] > 0);
-  const jawSettings = rig => Object.fromEntries(jawKeys.map(key => [key, rig[key]]));
-  let previousJaw = jawSettings(defaults);
-  $('jawCompare').onclick = () => {
-    if (jawEnabled()) {
-      previousJaw = jawSettings(state.rig);
-      for (const key of jawKeys) state.rig[key] = 0;
-    } else {
-      Object.assign(state.rig, previousJaw);
-    }
-    commitEdit();
-    syncRig();
-    invalidate();
-  };
   const rigSliders = rigControls.map(([key, , lo, hi]) => [
     key,
     range(jawKeys.includes(key) || key === 'crownCover' ? 'jawControls' : 'binding', tr('rig.' + key), lo, hi, hi > 2 ? 1 : 0.01, (value, gesture) => {
       state.rig[key] = value;
       commitEdit(gesture);
-      if (jawKeys.includes(key)) syncRig();
       invalidate();
     }),
   ]);
   function syncRig() {
-    $('jawCompare').textContent = jawEnabled() ? tr('rig.jawOff') : tr('rig.jawOn');
     for (const [key, set] of rigSliders) set(state.rig[key]);
   }
   $('resetRig').onclick = () => {
@@ -2173,17 +2082,9 @@ async function main() {
     syncRig();
     invalidate();
   };
-  $('bones').onchange = () => {
-    syncTopQuickToggles();
-    invalidate();
-  };
-  $('mesh').onchange = () => {
-    syncTopQuickToggles();
-    invalidate();
-  };
   $('surface').onchange = () => {
-    $('mesh').checked = true;
-    syncTopQuickToggles();
+    shows.mesh = true;
+    syncShown();
     invalidate();
   };
   for (const key of turns) {
@@ -2195,13 +2096,11 @@ async function main() {
       syncPose();
     };
   }
-  for (const id of ['tour', 'sweep', 'nod'])
-    $(id).onclick = () => {
-      preview = preview === previews[id] ? previews.demo : previews[id];
-      if (preview !== previews.demo && view !== 3)
-        $('views').children[2].onclick();
-      jump(0, true);
-    };
+  $('tour').onclick = () => {
+    preview = preview === previews.tour ? previews.demo : previews.tour;
+    if (preview !== previews.demo && view !== CROWN) $('views').children[2].onclick();
+    jump(0, true);
+  };
 
   const warpTarget = $('warpTarget');
   for (const def of WARP_DEFS) warpTarget.add(new Option(tr('warp.' + def.id), def.id));
@@ -2321,11 +2220,11 @@ async function main() {
     invalidate();
   };
   function syncHistory() {
-    $('keyUndo').disabled = !history.canUndo && !auditioning;
-    $('keyRedo').disabled = !history.canRedo;
+    // The page with the files covers what would change.
+    const isAway = !$('filesPage').hidden;
+    $('editUndo').disabled = isAway || (!history.canUndo && !auditioning);
+    $('editRedo').disabled = isAway || !history.canRedo;
     $('keyStatus').textContent = saved === null ? '' : tr(saved ? 'edit.saved' : 'edit.session');
-    $('editUndo').disabled = !history.canUndo;
-    $('editRedo').disabled = !history.canRedo;
     $('editStatus').textContent = saved === null ? '' : tr(saved ? 'edit.saved' : 'edit.session');
     $('editStatus').classList.toggle('temporary', saved === false);
   }
@@ -2356,7 +2255,6 @@ async function main() {
   }
 
   function syncEdits() {
-    previousJaw = jawSettings(jawEnabled() ? state.rig : defaults);
     syncLayer();
     syncRig();
     pointEditor.sync();
@@ -2663,7 +2561,6 @@ async function main() {
       pointEditor.cancel();
       restoreTimeline();
       recordState();
-      previousJaw = jawSettings(defaults);
       syncRig();
       pointEditor.sync();
       syncWarpButtons();
@@ -2991,6 +2888,7 @@ async function main() {
     if ($('studioView')) $('studioView').hidden = open;
     if ($('filesPage')) $('filesPage').hidden = !open;
     if ($('filesBtn')) $('filesBtn').classList.toggle('on', open);
+    syncHistory();
     if (open) {
       renderCharacterGrid();
     } else {
@@ -3247,7 +3145,6 @@ async function main() {
     }
     canvas.toBlob((blob) => download(blob, fileName));
   }
-  $('png').onclick = () => exportPngSnapshot('Mochi.png');
   if ($('exportPngPage')) {
     $('exportPngPage').onclick = () => {
       const safe = getActiveCharName().replace(/[\\/:*?"<>|]+/g, '_') || 'Mochi';
@@ -3324,7 +3221,7 @@ async function main() {
       screen.height = h;
     }
     const top = screen.clientWidth < 640 ? 50 * ratio : 12 * ratio;
-    const camera = stageCamera(view, w, h, aligning ? neutral : shownPose(), top, shots);
+    const camera = stageCamera(stageView(), w, h, aligning ? neutral : shownPose(), top, shots);
     lastCamera = { ratio, ...(showsPoints() ? pointEditor.camera(camera, w, h) : camera) };
     const { scale, tx, ty, originX, originY } = lastCamera;
     c.clearRect(0, 0, w, h);
@@ -3351,12 +3248,12 @@ async function main() {
       look.layers,
       look.rig,
       {
-        bones: isEditing && $('bones').checked,
+        bones: isEditing && shows.bones,
         pixelRatio: ratio,
         physicsGroup: workspaces.tab === 'physics' && $('physicsBones').checked ? group.value : null,
         contacts: workspaces.tab === 'physics' && $('physicsContacts').checked,
         mesh:
-          isEditing && $('mesh').checked &&
+          isEditing && shows.mesh &&
           ($('surface').value === 'all' || $('surface').value),
         shape: showsPoints() && $('showWarp').checked ? pointEditor.target : null,
         warp:
@@ -3592,7 +3489,7 @@ async function main() {
   }
   applyAppearance();
   changeMode('idle');
-  syncTopQuickToggles();
+  syncShown();
   syncGroup();
   applyLanguage();
   new ResizeObserver(invalidate).observe(screen);

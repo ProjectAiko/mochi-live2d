@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
 import { initializeCanvas, readPsd, writePsd } from 'ag-psd';
-import { listeners, openEditor, openTab } from './open-editor.js';
+import { layerRow, listeners, openEditor, openTab, pressLayer, switchPhysics, timelineAt } from './open-editor.js';
 
-test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores settings', async () => {
+test('Offline bundle loads, plays, adjusts layers, exports and restores settings', async () => {
   const { elements, downloads, tick } = await openEditor();
   tick(0);
   tick(32);
@@ -14,11 +14,14 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   );
   elements.modeAuto.onclick();
   assert.match(elements.status.textContent, /デモ再生/);
-  elements.play.onclick();
-  assert.match(elements.status.textContent, /一時停止/);
-  elements.seek.oninput({ target: { value: 4.8 } });
+  const lit = () => elements.clips.children.filter((b) => b.classList.contains('on')).map(({ dataset }) => dataset.start);
+  assert.deepEqual(lit(), ['0']);
+  elements.clips.children[1].onclick();
   tick(64);
-  assert.equal(elements.time.textContent, '4.80 / 24s');
+  assert.deepEqual(lit(), ['4']);
+  elements.keyPlay.onclick();
+  assert.match(elements.status.textContent, /一時停止/);
+  assert.deepEqual(lit(), []);
   elements.views.children[2].onclick();
   openTab(elements, 'physics');
   assert.ok(elements.pose.hidden && !elements.physics.hidden);
@@ -39,13 +42,12 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   assert.ok(!elements.rig.hidden);
   elements.leftTurn.onclick();
   assert.equal(+elements.poses.children[0].children[1].value, -30);
-  elements.bones.checked = true;
+  elements.btnDeformer.onclick();
   elements.surface.value = 'all';
   elements.surface.onchange();
-  elements.bones.onchange();
   set(elements.binding.children[0], 1.17);
   tick(132);
-  assert.equal(elements.mesh.checked, true);
+  for (const id of ['btnMesh', 'btnDeformer']) assert.equal(elements[id].attributes['aria-pressed'], 'true', id);
   elements.rightTurn.onclick();
   assert.equal(+elements.poses.children[0].children[1].value, 30);
   elements.upRightTurn.onclick();
@@ -66,38 +68,30 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   const crownAlpha = () =>
     [205, 320].map((y) => head.getImageData(320, y, 1, 1).data[3]);
   assert.deepEqual(crownAlpha(), [0, 255]);
-  elements.sweep.onclick();
+  elements.tour.onclick();
   tick(140);
   assert.deepEqual(crownAlpha(), [0, 255]);
-  assert.equal(+elements.seek.max, 6);
-  assert.match(elements.status.textContent, /左右確認/);
-  for (const [seconds, yaw] of [
-    [1.5, -30],
-    [3, 0],
-    [4.5, 30],
-  ]) {
-    elements.seek.oninput({ target: { value: seconds } });
-    assert.equal(+elements.poses.children[0].children[1].value, yaw);
-    assert.equal(+elements.poses.children[1].children[1].value, 0);
+  assert.match(elements.status.textContent, /8方向ツアー/);
+  // It takes the head through every direction that has a button, and then starts again.
+  const angles = new Set();
+  elements.screen.clientWidth = 0;
+  for (let time = 200; time <= 10200; time += 50) {
+    tick(time);
+    angles.add([0, 1].map((row) => Math.round(elements.poses.children[row].children[1].value)).join());
   }
+  elements.screen.clientWidth = 640;
+  for (const yaw of [-30, 0, 30]) for (const pitch of [-30, 0, 30]) assert.ok(angles.has(`${yaw},${pitch}`), `${yaw}, ${pitch}`);
+  elements.tour.onclick();
+  assert.match(elements.status.textContent, /デモ再生/);
   elements.surface.value = 'hair';
   elements.surface.onchange();
-  tick(150);
+  tick(10300);
   elements.surface.value = 'rear';
   elements.surface.onchange();
   elements.views.children[1].onclick();
   set(elements.binding.children[1], 0.88);
   set(elements.binding.children[2], 0.67);
-  tick(159);
-  elements.tour.onclick();
-  tick(164);
-  assert.match(elements.status.textContent, /8方向ツアー/);
-  assert.equal(+elements.seek.max, 10);
-  elements.seek.oninput({ target: { value: 4 } });
-  assert.equal(+elements.poses.children[0].children[1].value, 30);
-  assert.equal(+elements.poses.children[1].children[1].value, 30);
-  elements.clips.children[0].onclick();
-  assert.equal(+elements.seek.max, 24);
+  tick(10400);
   elements.save.onclick();
   const data = JSON.parse(await downloads[0].text());
   assert.equal(data.rig.rear, 0.88);
@@ -115,14 +109,14 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   assert.equal(+elements.params.children[0].children[1].value, 1.7);
 
   assert.equal(+elements.binding.children[0].children[1].value, 1.17);
-  elements.png.onclick();
+  elements.exportPngPage.onclick();
   assert.ok(downloads[1].size > 100000);
 
   elements.showWarp.checked = true;
   elements.tabs.children.find((b) => b.dataset.tab === 'warp').onclick();
   elements.warpModes.children.find((b) => b.dataset.warp === 'grid').onclick();
   elements.centerWarp.onclick();
-  tick(180);
+  tick(10500);
   const screen = elements.screen;
   screen.getBoundingClientRect = () => ({ left: 0, top: 0 });
   // Head center in the face camera. Drag again from its new screen location.
@@ -133,7 +127,7 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   screen.onpointerdown(pointer(0));
   screen.onpointermove(pointer(40));
   screen.onpointerup(pointer(40));
-  tick(200);
+  tick(10600);
   screen.onpointerdown(pointer(40));
   screen.onpointermove(pointer(50));
   screen.onpointercancel(pointer(50));
@@ -143,25 +137,13 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   assert.deepEqual(dragged.warps.head.center[4], [50, 0]);
   openTab(elements, 'rig');
   elements.upTurn.onclick();
-  tick(228);
+  tick(10700);
   assert.equal(elements.rig.hidden, false);
   assert.equal(+elements.poses.children[1].children[1].value, 30);
   const [lift, cover] = elements.jawControls.children;
   set(lift, 0.67);
   set(cover, 0.71);
-  elements.jawCompare.onclick();
-  tick(245);
-  assert.equal(+lift.children[1].value, 0);
-  elements.jawCompare.onclick();
-  assert.equal(+lift.children[1].value, 0.67);
-  elements.nod.onclick();
-  assert.equal(+elements.seek.max, 10);
-  for (const [time, yaw] of [[3.4, -30], [5.6, 30], [7.5, 0]]) {
-    elements.seek.oninput({target: {value: time}});
-    tick(250 + time * 1000);
-    assert.equal(+elements.poses.children[0].children[1].value, yaw);
-    assert.equal(+elements.poses.children[1].children[1].value, 30);
-  }
+  tick(10800);
   elements.save.onclick();
   elements.resetRig.onclick();
   await elements.file.onchange({target: {files: [downloads[3]]}});
@@ -169,7 +151,7 @@ test('Offline bundle loads, plays, seeks, adjusts layers, exports and restores s
   assert.equal(+cover.children[1].value, 0.71);
 });
 
-test('Playing after idle and scrubbing give identical frames and restore manual wind', async () => {
+test('Playing after idle and starting at a clip give identical frames and restore manual wind', async () => {
   const { elements: e, tick } = await openEditor();
   const wind = e.poses.children.at(-1).children[1];
   wind.value = 0.35;
@@ -184,17 +166,22 @@ test('Playing after idle and scrubbing give identical frames and restore manual 
   tick(23100);
   const played = e.screen.toBuffer('image/png');
   assert.ok(+wind.value > 1);
-  e.seek.oninput({ target: { value: 13.1 } });
-  tick(23120);
+  // The clip of the wind starts at 12 seconds.
+  e.clips.children[3].onclick();
+  e.screen.clientWidth = 0;
+  for (let i = 1; i < 11; i++) tick(23100 + i * 100);
+  e.screen.clientWidth = 640;
+  tick(24200);
+  e.keyPlay.onclick();
   assert.ok(played.equals(e.screen.toBuffer('image/png')));
-  e.btnPhysics.onclick();
-  tick(23140);
+  switchPhysics(e);
+  tick(24220);
   assert.ok(!played.equals(e.screen.toBuffer('image/png')));
-  e.btnPhysics.onclick();
-  tick(23160);
+  switchPhysics(e);
+  tick(24240);
   assert.ok(played.equals(e.screen.toBuffer('image/png')));
   e.modeMouse.onclick();
-  tick(23180);
+  tick(24260);
   assert.equal(+wind.value, 0.35);
   assert.match(e.filesSubtitle.textContent, /一時保存/);
 });
@@ -237,7 +224,7 @@ test('Camera and mic ignore duplicate starts and release late permissions', asyn
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(tracks.length, 3);
   assert.ok(tracks.every((track) => track.stopped));
-  assert.equal(e.camOptMic.checked, false);
+  assert.equal(e.micToggle.classList.contains('on'), false);
   assert.equal(e.camBox.hidden, true);
 });
 
@@ -407,7 +394,7 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
   const visible = (id) => {
     e.part.value = id;
     e.part.onchange();
-    return e.visible.checked;
+    return !/\bdim\b/.test(layerRow(e).className);
   };
   const exportedIds = async () => {
     await e.exportPsd.onclick();
@@ -451,7 +438,7 @@ test('PSD import marks absent parts as missing, never shows Aiko artwork for the
   // A part the user hid stays hidden. A part added by this update appears.
   e.part.value = 'nose';
   e.part.onchange();
-  e.visible.onchange({ target: { checked: false } });
+  pressLayer(e, 'eye');
   e.charGrid.children[1].children[1].children[2].children[3].onclick();
   await e.updateCharPsdFile.onchange({ target: { files: [psdFile('tail', 'nose')] } });
   assert.equal(visible('tail'), true, e.filesFeedback.textContent);
@@ -582,40 +569,50 @@ test('Physics inspector highlights groups, edits presets, slows playback and kee
   assert.equal(e.physicsPreset.value, 'custom');
   e.resetGroup.onclick();
   assert.deepEqual(params(), original);
-  e.modeAuto.onclick();
-  tick(0);
-  for (const [rate, ms, expected] of [[0.25, 100, 0.025], [0.5, 200, 0.075], [1, 300, 0.175]]) {
+  openTab(e, 'animation');
+  e.keyPlay.onclick();
+  e.screen.clientWidth = 0;
+  let now = 0;
+  const run = (times) => { while (times--) tick((now += 100)); };
+  run(1);
+  const began = timelineAt(e);
+  for (const [rate, expected] of [[0.25, 0.1], [0.5, 0.3], [1, 0.7]]) {
     e.physicsSpeed.value = String(rate);
     e.physicsSpeed.onchange();
-    tick(ms);
-    assert.ok(Math.abs(+e.seek.value - expected) < 1e-8);
+    run(4);
+    assert.equal(Math.round((timelineAt(e) - began) * 100) / 100, expected);
   }
-  e.seek.oninput({ target: { value: 13.1 } });
-  tick(400);
+  // In the middle of the wind.
+  openTab(e, 'physics');
+  e.clips.children[3].onclick();
+  run(11);
+  e.keyPlay.onclick();
+  e.screen.clientWidth = 640;
+  tick((now += 20));
   const screen = () => e.screen.toBuffer('image/png');
   const before = screen();
-  e.png.onclick();
+  e.exportPngPage.onclick();
   e.physicsBones.checked = true;
   e.physicsBones.onchange();
-  tick(420);
+  tick((now += 20));
   const highlighted = screen();
   assert.ok(!before.equals(highlighted));
   e.group.value = 'sideR';
   e.group.onchange();
-  tick(440);
+  tick((now += 20));
   assert.ok(!highlighted.equals(screen()));
   e.physicsBones.checked = false;
   e.physicsContacts.checked = true;
   e.physicsContacts.onchange();
-  tick(460);
+  tick((now += 20));
   assert.ok(!before.equals(screen()));
   e.physicsBones.checked = true;
   e.physicsBones.onchange();
-  tick(480);
-  e.png.onclick();
+  tick((now += 20));
+  e.exportPngPage.onclick();
   assert.deepEqual(await downloads[0].arrayBuffer(), await downloads[1].arrayBuffer());
   openTab(e, 'pose');
-  tick(500);
+  tick((now += 20));
   assert.ok(before.equals(screen()));
 });
 
@@ -661,9 +658,9 @@ test('Keyframe editor previews tracks, moves, copies, deletes, undoes and saves 
   assert.equal(e.keyPaste.disabled, true);
   e.keyRemove.onclick();
   assert.equal(e.keyRemove.disabled, true);
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.equal(e.keyRemove.disabled, false);
-  e.keyRedo.onclick();
+  e.editRedo.onclick();
   e.keyTrack.value = 'yaw';
   e.keyTrack.onchange();
   const lane = e.keyRows.children[0].children[1];
@@ -673,7 +670,7 @@ test('Keyframe editor previews tracks, moves, copies, deletes, undoes and saves 
   dot.onpointerup({clientX:400});
   seek(200);
   assert.equal(+e.keyValue.value, 0);
-  e.play.onclick();
+  e.keyPlay.onclick();
   tick(40);
   assert.ok(+e.keyValue.value > 0);
   e.save.onclick();
@@ -701,9 +698,9 @@ test('Curve presets and numeric edits preview, undo, copy and restore in setting
   assert.ok(+e.keyValue.value<10);
   preset('easeOut');
   assert.ok(+e.keyValue.value>10);
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.equal(e.curvePreset.value,'easeIn');
-  e.keyRedo.onclick();
+  e.editRedo.onclick();
   assert.equal(e.curvePreset.value,'easeOut');
   preset('smooth');
   assert.equal(+e.keyValue.value,10);
@@ -757,7 +754,8 @@ test('Undo, settings and character changes keep the mode after a visit to the ti
   // With a key, the timeline stays the current clip on every other tab.
   e.keySet.onclick();
   openTab(e, 'physics');
-  assert.equal(+e.seek.max, 10);
+  e.keyPlay.onclick();
+  assert.match(e.status.textContent, /キーフレーム/);
   e.modeIdle.onclick();
   undoAnEdit();
   assert.match(e.status.textContent, /待機中/);
@@ -811,10 +809,8 @@ test('Play runs the demo again once the timeline is left without keys', async ()
   e.screen.clientWidth = 0;
   tick(0);
   openTab(e, 'animation');
-  assert.equal(+e.seek.max, 10);
   openTab(e, 'pose');
-  e.play.onclick();
-  assert.equal(+e.seek.max, 24);
+  e.keyPlay.onclick();
   assert.match(e.status.textContent, /デモ再生/);
 
   openTab(e, 'animation');
@@ -822,35 +818,32 @@ test('Play runs the demo again once the timeline is left without keys', async ()
   e.keyValue.oninput();
   e.keySet.onclick();
   openTab(e, 'pose');
-  e.play.onclick();
-  assert.equal(+e.seek.max, 10);
+  e.keyPlay.onclick();
   assert.match(e.status.textContent, /キーフレーム/);
   // Undoing the only key from another tab empties the timeline as well, and
   // redoing it brings the timeline back. Each clip starts at its beginning.
   tick(100);
-  assert.equal(+e.seek.value, 0.1);
   const lit = new Set();
   for (const button of e.clips.children)
     button.classList = { toggle: (_, on) => (on ? lit.add(button) : lit.delete(button)) };
   e.editUndo.onclick();
-  assert.equal(+e.seek.max, 24);
-  assert.equal(+e.seek.value, 0);
   assert.match(e.status.textContent, /デモ再生/);
   assert.deepEqual([...lit], [e.clips.children[0]]);
   openTab(e, 'physics');
   tick(200);
   e.editRedo.onclick();
-  assert.equal(+e.seek.max, 10);
-  assert.equal(+e.seek.value, 0);
   assert.match(e.status.textContent, /キーフレーム/);
   assert.equal(lit.size, 0);
+  openTab(e, 'animation');
+  assert.equal(timelineAt(e), 0);
+  openTab(e, 'physics');
 
   // A demo that was picked by hand stays, whatever the history brings back.
   e.editUndo.onclick();
   e.clips.children[1].onclick();
   e.editRedo.onclick();
-  assert.equal(+e.seek.max, 24);
-  assert.equal(+e.seek.value, 4);
+  assert.match(e.status.textContent, /デモ再生/);
+  assert.deepEqual([...lit], [e.clips.children[1]]);
 });
 
 test('Loaded keys become the current clip unless a demo is already on screen', async () => {
@@ -862,31 +855,33 @@ test('Loaded keys become the current clip unless a demo is already on screen', a
   e.keySet.onclick();
   e.save.onclick();
   const file = downloads.pop();
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   // Loads the file on another tab, while the demo stands in for the empty timeline.
   const loadAfter = async (prepare) => {
     openTab(e, 'animation');
     openTab(e, 'pose');
-    assert.equal(+e.seek.max, 24);
+    e.modeIdle.onclick();
     prepare();
     await e.file.onchange({ target: { files: [file] } });
-    const result = [+e.seek.max, +e.seek.value];
-    e.play.onclick();
-    const playing = e.status.textContent;
+    if (e.modeAuto.classList.contains('on')) e.keyPlay.onclick();
+    e.keyPlay.onclick();
+    const lit = e.clips.children.filter((b) => b.classList.contains('on')).map(({ dataset }) => dataset.start);
+    const [playing] = e.status.textContent.split(' · ');
     e.editUndo.onclick();
-    return [...result, playing.split(' · ')[0]];
+    return [playing, ...lit];
   };
+  // Into the second clip of the demo.
   const run = () => {
-    e.play.onclick();
-    tick((now += 100));
+    e.keyPlay.onclick();
+    for (let i = 0; i < 42; i++) tick((now += 100));
   };
-  const keys = [10, 0, 'キーフレーム'];
+  const keys = ['キーフレーム'];
   assert.deepEqual(await loadAfter(() => {}), keys);
   assert.deepEqual(await loadAfter(e.modeIdle.onclick), keys);
   assert.deepEqual(await loadAfter(() => { run(); e.modeMouse.onclick(); }), keys);
   // A demo that has started keeps its place, playing or paused.
-  assert.deepEqual((await loadAfter(run)).slice(0, 2), [24, 0.1]);
-  assert.deepEqual(await loadAfter(() => { run(); e.play.onclick(); }), [24, 0.1, 'デモ再生']);
+  assert.deepEqual(await loadAfter(run), ['デモ再生', '4']);
+  assert.deepEqual(await loadAfter(() => { run(); e.keyPlay.onclick(); }), ['デモ再生', '4']);
 });
 
 test('An exported motion works on another character, keeps its layers and physics, and can be undone', async () => {
@@ -947,9 +942,9 @@ test('An exported motion works on another character, keeps its layers and physic
   assert.equal(e.keyClock.textContent, '0.00s');
   assert.equal(+e.poses.children[0].children[1].value, -20);
   assert.deepEqual(await settings(), { ...before, keyframes });
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.deepEqual(await settings(), before);
-  e.keyRedo.onclick();
+  e.editRedo.onclick();
   assert.deepEqual(await settings(), { ...before, keyframes });
 });
 
@@ -998,10 +993,10 @@ test('Trying a value on the timeline swings the hair, and undo drops it before a
   tick(now);
   const assertSwing = () => {
     const swinging = head();
-    e.btnPhysics.onclick();
+    switchPhysics(e);
     tick((now += 16));
     assert.ok(!swinging.equals(head()));
-    e.btnPhysics.onclick();
+    switchPhysics(e);
   };
   tryValue(25);
   for (let i = 0; i < 6; i++) tick((now += 16));
@@ -1013,19 +1008,19 @@ test('Trying a value on the timeline swings the hair, and undo drops it before a
   assertSwing();
 
   // Nothing is saved yet, but there is a value to drop.
-  assert.equal(e.keyUndo.disabled, false);
-  e.keyUndo.onclick();
+  assert.equal(e.editUndo.disabled, false);
+  e.editUndo.onclick();
   assert.equal(+e.keyValue.value, 0);
-  assert.equal(e.keyUndo.disabled, true);
+  assert.equal(e.editUndo.disabled, true);
   tryValue(-15);
   openTab(e, 'pose');
   openTab(e, 'animation');
-  assert.equal(e.keyUndo.disabled, true);
+  assert.equal(e.editUndo.disabled, true);
   tryValue(-15);
   e.keySet.onclick();
   assert.equal(+e.keyValue.value, -15);
   tryValue(10);
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.equal(+e.keyValue.value, -15);
   assert.equal(e.keyRemove.disabled, false);
 
@@ -1040,7 +1035,7 @@ test('Trying a value on the timeline swings the hair, and undo drops it before a
   assert.equal(+offset.value, 0);
   assert.equal(e.alignmentOptions.hidden, false);
   openTab(e, 'animation');
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.equal(+e.keyValue.value, 0);
   assert.equal(e.keyRemove.disabled, true);
 });
@@ -1071,12 +1066,12 @@ test('A looping timeline carries hair swing across the join and holds it when pa
   openTab(e, 'animation');
   setKey(e, 0, -20);
   setKey(e, 1000, 25);
-  e.seek.oninput({ target: { value: 9.9 } });
-  e.play.onclick();
+  e.keySeek.oninput({ target: { value: 990 } });
+  e.keyPlay.onclick();
   for (const now of [0, 100, 200]) tick(now);
-  assert.ok(Math.abs(+e.seek.value - 0.1) < 1e-8);
+  assert.equal(timelineAt(e), 0.1);
   const looped = shot();
-  e.play.onclick();
+  e.keyPlay.onclick();
   tick(216);
   assert.ok(looped.equals(shot()));
   // Choosing a track or dropping a tried value returns to the moment shown.
@@ -1088,7 +1083,7 @@ test('A looping timeline carries hair swing across the join and holds it when pa
   e.keyValue.oninput();
   tick(248);
   assert.ok(!looped.equals(shot()));
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   tick(264);
   assert.ok(looped.equals(shot()));
   // The same moment reached by scrubbing has not been through the join.
@@ -1097,20 +1092,20 @@ test('A looping timeline carries hair swing across the join and holds it when pa
   tick(280);
   const scrubbed = shot();
   assert.ok(!looped.equals(scrubbed));
-  e.seek.oninput({ target: { value: 0.1 } });
+  for (const value of [30, 10]) e.keySeek.oninput({ target: { value } });
   tick(296);
   assert.ok(scrubbed.equals(shot()));
   // Nor does a loop of the demo count, when it stops at the same moment.
   e.keySeek.oninput({ target: { value: 0 } });
   tick(312);
   const start = shot();
-  e.clips.children[0].onclick();
-  e.seek.oninput({ target: { value: 23.95 } });
-  e.play.onclick();
-  tick(364);
-  assert.ok(+e.seek.value < 0.005);
+  e.clips.children[5].onclick();
+  e.screen.clientWidth = 0;
+  for (let i = 1; i <= 40; i++) tick(312 + i * 100);
+  e.screen.clientWidth = 640;
+  assert.ok(e.clips.children[0].classList.contains('on'), 'the demo has started again');
   e.keyReturn.onclick();
-  tick(380);
+  tick(4400);
   assert.ok(start.equals(shot()));
 });
 

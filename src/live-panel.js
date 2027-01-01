@@ -46,7 +46,7 @@ const isBlank = (makeCanvas) => async (url) => {
 // know about the rest of the page.
 export function createLivePanel({ $, tr, window, storage, makeCanvas, performer, keys, editor }) {
   const prefs = readPrefs(storage);
-  let shownFace, shownAction, wasActive = false;
+  let shownFace, shownAction, shownView, wasActive = false;
 
   const session = createLiveSession({
     window,
@@ -119,6 +119,9 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
     $('liveUrl').value = outputUrl(pageAddress(window));
     $('liveGuide').href = GUIDE + GUIDE_FOLDERS[editor.lang()] + 'OBS.md';
     $('liveAiko').hidden = !editor.isBuiltIn();
+    if (view === shownView) return;
+    shownView = view;
+    editor.onView();
   }
 
   function syncReactions(isForced) {
@@ -210,6 +213,10 @@ export function createLivePanel({ $, tr, window, storage, makeCanvas, performer,
   return {
     get isActive() {
       return session.active;
+    },
+    /** What the outputs show of the character. */
+    get view() {
+      return session.options.view;
     },
     get isLow() {
       return session.isLow;

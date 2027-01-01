@@ -13,7 +13,6 @@ export const FACE_TEXT = {
 
     'face.title': 'カスタム表情',
     'face.add': '＋ 追加',
-    'face.addTitle': '今の表情を保存',
     'face.empty': '下のスライダーで表情を作り、「＋ 追加」で保存します。カメラモードでは、今している表情を保存します。',
     'face.new': '新しい表情',
     'face.name': '名前',
@@ -48,7 +47,6 @@ export const FACE_TEXT = {
 
     'face.title': 'Custom expressions',
     'face.add': '＋ Add',
-    'face.addTitle': 'Save this expression',
     'face.empty':
       'Shape an expression with the sliders below, then press “＋ Add” to save it. In camera mode, this saves the expression on your face.',
     'face.new': 'New expression',
@@ -84,7 +82,6 @@ export const FACE_TEXT = {
 
     'face.title': '自訂表情',
     'face.add': '＋ 新增',
-    'face.addTitle': '儲存現在的表情',
     'face.empty': '用下面的滑桿調好表情，再按「＋ 新增」存起來。在鏡頭模式會存下你正在做的表情。',
     'face.new': '新表情',
     'face.name': '名稱',
@@ -118,7 +115,6 @@ export const FACE_TEXT = {
 
     'face.title': '自定义表情',
     'face.add': '＋ 新增',
-    'face.addTitle': '保存现在的表情',
     'face.empty': '用下面的滑块调好表情，再按“＋ 新增”保存。在镜头模式会保存你正在做的表情。',
     'face.new': '新表情',
     'face.name': '名称',

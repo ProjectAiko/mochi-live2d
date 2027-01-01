@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
-import { TextUrl, createWindow, openEditor, openTab, poseRows } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, openTab, poseRows, switchPhysics } from './open-editor.js';
 import { ASIDE, WORKSPACES, readWorkspace, workspaceOf } from '../src/workspaces.js';
 
 const KEY = 'mochi-workspace-v1';
@@ -227,7 +227,7 @@ test('The mesh and the bones only show where there are buttons for them', async 
   e.surface.value = 'all';
   e.modeManual.onclick();
   // Hair that still swings would make every picture another one.
-  e.btnPhysics.onclick();
+  switchPhysics(e);
   const plain = shot();
   go('edit');
   openTab(e, 'rig');
@@ -254,4 +254,90 @@ test('The sliders of the face have a tab of their own, and both tabs move the sa
   set('brow', 0.5);
   tick(0);
   assert.deepEqual([+rows.yaw.children[1].value, +rows.brow.children[1].value], [12, 0.5]);
+});
+
+test('Each choice has one button, wherever it is needed', () => {
+  const gone = ['png', 'play', 'seek', 'time', 'faceAdd', 'btnPhysics', 'keyUndo', 'keyRedo', 'visible', 'layerLocked', 'centerPivot', 'bones', 'mesh', 'sweep', 'nod', 'jawCompare', 'camOptMic', 'camOptPrivacy', 'bgTheme', 'grid', 'bgGreen', 'bgWhite'];
+  for (const id of gone) assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
+  const bar = html.slice(html.indexOf('<div class="bar-right">'), html.indexOf('</header>'));
+  assert.deepEqual([...bar.matchAll(/<button id="(\w+)"/g)].map(([, id]) => id), ['editUndo', 'editRedo', 'filesBtn', 'aiBtn', 'settingsBtn']);
+  // The buttons without words say what they do.
+  for (const id of ['toggleLeft', 'toggleRight', 'zenBtn', 'editUndo', 'editRedo'])
+    assert.match(html, new RegExp(`<button id="${id}"[^>]* data-i18n-title="[^"]+"[^>]* data-i18n-aria="[^"]+"`), id);
+});
+
+test('Undo and redo work in every workspace, but not behind the page with the files', async () => {
+  const { e, go } = await openPage(),
+    isReady = () => [!e.editUndo.disabled, !e.editRedo.disabled];
+  assert.deepEqual(isReady(), [false, false]);
+  go('edit');
+  openTab(e, 'rig');
+  const slider = e.binding.children[0].children[1], before = +slider.value;
+  Object.assign(slider, { value: 0.5 }).oninput();
+  for (const name of NAMES) {
+    go(name);
+    assert.deepEqual(isReady(), [true, false], name);
+    e.editUndo.onclick();
+    assert.deepEqual([+slider.value, ...isReady()], [before, false, true], name);
+    e.editRedo.onclick();
+    assert.deepEqual([+slider.value, ...isReady()], [0.5, true, false], name);
+  }
+  e.filesBtn.onclick();
+  assert.deepEqual(isReady(), [false, false], 'nobody would see what changes');
+  e.filesBtn.onclick();
+  assert.deepEqual(isReady(), [true, false]);
+});
+
+test('The live workspace shows the part of the character that goes out, and the others the one that is chosen there', async () => {
+  const { e, go, tick } = await openPage(),
+    lit = (bar) => bar.children.filter((b) => b.classList.contains('on')).map(({ dataset }) => dataset.view);
+  let time = 0;
+  const shot = () => {
+    tick((time += 16));
+    const { width, height } = e.screen;
+    return Buffer.from(e.screen.getContext('2d').getImageData(0, 0, width, height).data);
+  };
+  switchPhysics(e);
+  e.modeManual.onclick();
+  const shots = e.views.children.slice(0, 3).map((button) => {
+    button.onclick();
+    return shot();
+  });
+  assert.ok(!shots[0].equals(shots[1]) && !shots[1].equals(shots[2]));
+  assert.deepEqual(lit(e.views), ['2']);
+  go('live');
+  assert.deepEqual(lit(e.liveViews), ['bust']);
+  assert.ok(shots[1].equals(shot()), 'the stage follows the outputs');
+  e.liveViews.children[0].onclick();
+  assert.ok(shots[0].equals(shot()));
+  for (const name of ['play', 'edit', 'animate']) {
+    go(name);
+    assert.deepEqual(lit(e.views), ['2'], name);
+  }
+  go('play');
+  assert.ok(shots[2].equals(shot()), 'the choice of the editor is still there');
+});
+
+test('The view of the crown stays in the workspace that has the button for it', async () => {
+  const { e, go } = await openPage(),
+    lit = () => e.views.children.filter((b) => b.classList.contains('on')).map(({ dataset }) => dataset.view);
+  for (const name of ['play', 'animate', 'live']) {
+    go('edit');
+    openTab(e, 'rig');
+    e.views.children[3].onclick();
+    openTab(e, 'physics');
+    assert.deepEqual(lit(), ['3']);
+    go(name);
+    assert.deepEqual(lit(), ['2'], name);
+  }
+});
+
+test('One list holds the backgrounds of the stage', async () => {
+  const { e } = await openPage(),
+    shown = () => ['bg-checker', 'check', 'bg-green', 'bg-white'].filter((name) => e.stage.classList.contains(name));
+  const seen = ['checker', 'green', 'white', 'theme'].map((value) => {
+    Object.assign(e.stageBg, { value }).onchange();
+    return shown();
+  });
+  assert.deepEqual(seen, [['bg-checker', 'check'], ['bg-green'], ['bg-white'], []]);
 });

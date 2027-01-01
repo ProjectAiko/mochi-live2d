@@ -86,7 +86,7 @@ test('What the sliders show becomes a face with buttons in every bar', async () 
   slide(YAW, 12);
   slide(BREATH, 0.5);
   e.tabs.children.find((b) => b.dataset.tab === 'physics').onclick();
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   const [face] = await faces();
   assert.match(face.id, /^my-/);
   // Breath goes on under a face, so it is no part of it.
@@ -113,12 +113,12 @@ test('A new face is what the sliders say, even before the character has got ther
   // Two frames after an idle motion ends, the head is still on its way back.
   slide(BLUSH, 0.9);
   run(2 * STEP);
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   assert.deepEqual((await faces())[0].values, { blush: 0.9 });
 });
 
 test('A face that lies over the sliders moves onto them when it is saved', async () => {
-  for (const start of ['modeManual', 'play', 'rest']) {
+  for (const start of ['modeManual', 'modeAuto', 'rest']) {
     const { e, run, slide, slider, faces } = await openFaces();
     e[start].onclick();
     if (start === 'modeManual') slide(BLUSH, 0.4);
@@ -262,12 +262,12 @@ test('The camera stays on while it takes a face', async () => {
   await e.modeCamera.onclick();
   await settle();
   await watch(1);
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   assert.deepEqual(await faces(), []);
   assert.match(e.status.textContent, /カメラに向かって/);
   seen.face = { turn: 20, mouth: { gap: 0.18 }, scores: { cheekPuff: 0.9 } };
   await watch(2);
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   const [face] = await faces();
   assert.ok(face.values.open > 0.5 && face.values.cheekPuff > 0.5, JSON.stringify(face.values));
   assert.equal(face.values.yaw, undefined, 'where somebody looks is no part of the face');
@@ -293,7 +293,7 @@ test('Nobody in front of the camera, no face to save', async () => {
   await settle();
   const refuses = async (reason) => {
     e.status.textContent = '';
-    e.faceAdd.onclick();
+    e.faceNew.onclick();
     assert.deepEqual(await faces(), [], reason);
     assert.match(e.status.textContent, /カメラに向かって/, reason);
   };
@@ -309,7 +309,7 @@ test('Nobody in front of the camera, no face to save', async () => {
   await watch(1);
   seen.face = talking;
   await watch(1);
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   assert.equal((await faces()).length, 1);
 });
 
@@ -585,14 +585,14 @@ test('There is an end to the number of faces', async () => {
   const { e, load, read, slide, faces } = await openFaces();
   const expressions = Array.from({ length: MOST_FACES }, (_, i) => ({ id: 'my-' + i, name: 'F' + i, values: { brow: 1 } }));
   await load({ ...(await read()), expressions });
-  assert.deepEqual([e.faceAdd.disabled, e.faceNew.disabled], [true, true]);
+  assert.equal(e.faceNew.disabled, true);
   own(e)[7].onclick();
   e.faceDelete.onclick();
-  assert.deepEqual([e.faceAdd.disabled, e.faceNew.disabled], [false, false]);
+  assert.equal(e.faceNew.disabled, false);
   slide(BLUSH, 1);
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   assert.equal((await faces()).length, MOST_FACES);
-  assert.equal(e.faceAdd.disabled, true);
+  assert.equal(e.faceNew.disabled, true);
 });
 
 test('A take goes on when somebody reaches for a new face', async () => {
@@ -601,7 +601,7 @@ test('A take goes on when somebody reaches for a new face', async () => {
   e.recordSources.children.find((b) => b.dataset.source === 'mouse').onclick();
   e.recordStart.onclick();
   run(4);
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   run(1);
   assert.equal(e.stage.classList.contains('is-recording'), true);
   assert.deepEqual(await faces(), []);

@@ -243,18 +243,6 @@ button[aria-pressed='true'] {
   border-color: var(--mochi-accent);
 }
 
-button.on-gold {
-  background: var(--mochi-gold-soft);
-  color: var(--mochi-gold);
-  border-color: var(--mochi-gold);
-}
-
-button.on-blue {
-  background: var(--mochi-sapphire-soft);
-  color: var(--mochi-sapphire);
-  border-color: var(--mochi-sapphire);
-}
-
 button.primary {
   background: var(--mochi-accent);
   color: var(--mochi-accent-text);
@@ -286,13 +274,14 @@ button.primary:hover {
   border-color: var(--mochi-accent);
 }
 
-.pill-group button.on-blue {
+/* As the lines that they draw. */
+#stageShow #btnMesh[aria-pressed='true'] {
   background: var(--mochi-sapphire-soft);
   color: var(--mochi-sapphire);
   border-color: var(--mochi-sapphire);
 }
 
-.pill-group button.on-gold {
+#stageShow #btnDeformer[aria-pressed='true'] {
   background: var(--mochi-gold-soft);
   color: var(--mochi-gold);
   border-color: var(--mochi-gold);
@@ -654,6 +643,22 @@ canvas#screen {
   box-shadow: var(--mochi-shadow);
   background: var(--mochi-panel);
 }
+#stageBgBar {
+  gap: 0;
+  padding: 2px 2px 2px 10px;
+  color: var(--mochi-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+#stageBg {
+  width: auto;
+  padding: 4px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--mochi-text);
+  font-weight: 600;
+  cursor: pointer;
+}
 
 .status-chip {
   position: absolute;
@@ -784,25 +789,6 @@ canvas#screen {
   gap: 10px;
 }
 
-#play {
-  border-radius: 99px;
-  padding: 5px 13px;
-  min-width: 72px;
-}
-
-#seek {
-  flex: 1;
-  min-width: 0;
-}
-#time {
-  flex: none;
-  white-space: nowrap;
-  min-width: 72px;
-  text-align: right;
-  font-size: 11px;
-  color: var(--mochi-muted);
-}
-
 .clips-row {
   display: flex;
   align-items: center;
@@ -815,6 +801,18 @@ canvas#screen {
   font-weight: 600;
   color: var(--mochi-muted);
   white-space: nowrap;
+}
+
+/* Stays in reach while the row is scrolled, at the place where the live workspace has the button that clears. */
+#rest {
+  position: sticky;
+  right: 0;
+  flex: none;
+  margin-left: auto;
+  padding: 3px 12px;
+  box-shadow:
+    0 0 0 4px var(--mochi-panel),
+    -9px 0 6px var(--mochi-panel);
 }
 
 #clips,
@@ -2138,14 +2136,13 @@ section.files-page {
 
 /* Layer placement */
 .layer-switch button { flex: 1; }
-.edit-actions, .layer-coordinates {
+.layer-coordinates {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.edit-actions button { padding: 5px 10px; }
-.edit-actions button:disabled, .key-tools button:disabled, #findJoint:disabled { opacity: .42; cursor: default; }
-#editStatus { margin-left: auto; color: var(--mochi-teal); font-size: 11px; }
+#topBar button:disabled, .key-tools button:disabled, #findJoint:disabled { opacity: .42; cursor: default; }
+#editStatus { color: var(--mochi-teal); font-size: 11px; }
 #editStatus.temporary { color: var(--mochi-gold); }
 .layer-coordinates {
   justify-content: space-between;
@@ -2153,11 +2150,6 @@ section.files-page {
   font-size: 11px;
 }
 #resultXY { color: var(--mochi-text); }
-.layer-toggles {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
 .placement .control { grid-template-columns: 64px minmax(40px, 1fr) 58px; }
 .placement input[type=number] {
   width: 100%;

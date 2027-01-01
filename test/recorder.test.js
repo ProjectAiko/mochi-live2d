@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachVideo, settle } from './fake-camera.js';
 import { createTracking } from './fake-watcher.js';
-import { TextUrl, createWindow, openEditor, openTab, poseRows } from './open-editor.js';
+import { TextUrl, createWindow, openEditor, openTab, poseRows, timelineAt } from './open-editor.js';
 
 const STEP = 0.05;
 const BY_MOUSE = ['blink', 'breath', 'gaze', 'gazeY', 'pitch', 'roll', 'yaw'];
@@ -89,13 +89,13 @@ test('The mouse can be recorded, and the take plays back as it was', async () =>
     point(Math.sin(s), 0.5 * Math.cos(s));
   });
   assert.equal(e.stage.classList.contains('is-recording'), true);
-  assert.ok(+e.seek.value > 9.8);
+  assert.ok(timelineAt(e) > 9.8);
   // It ends by itself at the end of the timeline.
   run(0.2);
   assert.equal(e.stage.classList.contains('is-recording'), false);
   assert.deepEqual([e.keyMoves.inert, e.keyScroll.inert, e.keyEditor.inert], [false, false, false]);
   assert.match(e.status.textContent, /記録しました/);
-  assert.equal(+e.seek.value, 0);
+  assert.equal(timelineAt(e), 0);
   assert.deepEqual(Object.keys(await keyframes()).sort(), BY_MOUSE);
 
   let furthest = 0;
@@ -106,9 +106,9 @@ test('The mouse can be recorded, and the take plays back as it was', async () =>
   assert.ok(furthest < 1.2, `off by ${furthest} degrees`);
 
   // One step takes the whole take away again.
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.deepEqual(await keyframes(), {});
-  e.keyRedo.onclick();
+  e.editRedo.onclick();
   assert.deepEqual(Object.keys(await keyframes()).sort(), BY_MOUSE);
 });
 
@@ -123,7 +123,7 @@ test('A take ends with the button, the space bar or a click on the character', a
     stop();
     assert.equal(e.recordStart.classList.contains('on'), false);
     const { yaw } = await keyframes();
-    e.keyUndo.onclick();
+    e.editUndo.onclick();
     return yaw.at(-1)[0];
   };
   // Two seconds and the way back.
@@ -259,7 +259,7 @@ test('Changing the mode or the tab keeps the take, and another character does no
   const isKept = async () => {
     assert.equal(e.stage.classList.contains('is-recording'), false);
     const kept = Object.keys(await keyframes()).length > 0;
-    e.keyUndo.onclick();
+    e.editUndo.onclick();
     assert.deepEqual(await keyframes(), {});
     return kept;
   };
@@ -268,7 +268,7 @@ test('Changing the mode or the tab keeps the take, and another character does no
   assert.match(e.status.textContent, /待機中/);
   assert.ok(await isKept());
   start();
-  e.play.onclick();
+  e.keyPlay.onclick();
   assert.match(e.status.textContent, /キーフレーム/);
   assert.ok(await isKept());
   start();
@@ -294,7 +294,7 @@ test('Undo waits until the take is over', async () => {
   assert.equal(e.stage.classList.contains('is-recording'), true);
   e.recordStart.onclick();
   assert.ok((await keyframes()).yaw.length > 1);
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.deepEqual((await keyframes()).yaw, [[100, 5]]);
 });
 
@@ -330,7 +330,7 @@ test('A take with the camera waits for a calibrated face and records all of it',
   assert.equal(after.cheekPuff, undefined);
   // It was only on for the take.
   assert.equal(cameras[0].stopped, true);
-  assert.equal(+e.seek.value, 0);
+  assert.equal(timelineAt(e), 0);
 });
 
 test('A camera that only watches the face leaves the arms to the timeline', async () => {
@@ -344,7 +344,7 @@ test('A camera that only watches the face leaves the arms to the timeline', asyn
   await settle();
   await watch(4);
   assert.equal(e.stage.classList.contains('is-recording'), true);
-  const began = +e.seek.value;
+  const began = timelineAt(e);
   await watch(1);
   assert.ok(Math.abs(sliderOf(e, ARM) - 40 * (began + 1)) < 2, 'the arm is at ' + sliderOf(e, ARM));
   e.recordStart.onclick();
@@ -427,7 +427,7 @@ test('A camera that is on already stays on and keeps its calibration', async () 
   assert.equal(cameras.length, 1);
   assert.equal(cameras[0].stopped, false);
   assert.match(e.status.textContent, /記録しました/);
-  assert.equal(+e.seek.value, 0);
+  assert.equal(timelineAt(e), 0);
   const { yaw } = await keyframes();
   assert.ok(Math.abs(yaw[0][1]) > 10, 'starts at ' + yaw[0]);
   // The first thing that is done on the timeline ends the tracking, as before.
@@ -475,6 +475,6 @@ test('One track can be emptied on its own', async () => {
   e.keyClear.onclick();
   assert.deepEqual(await keyframes(), { brow: [[200, 1]] });
   assert.equal(e.keyClear.disabled, true);
-  e.keyUndo.onclick();
+  e.editUndo.onclick();
   assert.equal((await keyframes()).yaw.length, 2);
 });

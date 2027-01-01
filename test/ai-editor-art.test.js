@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { all, answering, change, isSame, middleOf, openWith, ordering, painting, program, settle, textOf, until } from './ai-desktop.js';
+import { pressLayer } from './open-editor.js';
 
 const part = (file, id) => file.parts.find((item) => item.id === id);
 const isGreen = async (picture) => { const [r, g, b] = await middleOf(picture); return g > 150 && r < 60 && b < 60; };
@@ -97,7 +98,7 @@ test('What was drawn for the pictures from before is gone once a file has brough
   leaveFor('layer');
   e.part.value = 'tail';
   e.part.onchange();
-  e.visible.onchange({ target: { checked: false } });
+  pressLayer(e, 'eye');
   await e.exportPsd.onclick();
   const psd = Object.assign(files.at(-1)[1], { name: 'edited.psd' }), before = await project();
   const update = () => {

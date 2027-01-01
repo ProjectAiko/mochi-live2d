@@ -9,7 +9,7 @@ import { bodySeen } from './fake-body.js';
 import { handSeen } from './fake-hand.js';
 import { attachVideo, settle } from './fake-camera.js';
 import { createTracking } from './fake-watcher.js';
-import { createWindow, openEditor, sliderValues } from './open-editor.js';
+import { createWindow, openEditor, sliderValues, timelineAt } from './open-editor.js';
 
 const OPTIONS = 'mochi-cam-opts-v1';
 const WITH_ARMS = { body: true, arms: true };
@@ -326,7 +326,7 @@ test('A body that nobody sees is left to the timeline during a take', async () =
     await look();
     e.recordStart.onclick();
     await look(null, { seconds: 4 });
-    const began = +e.seek.value;
+    const began = timelineAt(e);
     near((await look(null, { seconds: 0.5 })).armR, 40 * (began + 0.5), 5, 'the arm plays along');
     e.recordStart.onclick();
     const take = keyframes();
@@ -344,7 +344,7 @@ test('A take of the body without its arms has the lean, and leaves the arms to t
   await look();
   e.recordStart.onclick();
   await look({}, { seconds: 4 });
-  const began = +e.seek.value;
+  const began = timelineAt(e);
   near((await look({ lean: 5, ...HAND_UP }, { seconds: 0.5 })).armR, 40 * (began + 0.5), 5, 'the arm plays along');
   await look({ lean: 5, ...HAND_UP }, { seconds: 1 });
   e.recordStart.onclick();
@@ -474,10 +474,10 @@ test('A model that breaks during a take leaves in there what it saw', async () =
     e.recordStart.onclick();
     await look({}, { seconds: 3.5 });
     await look(pose, { seconds: 1.5 });
-    const raised = +e.seek.value;
+    const raised = timelineAt(e);
     seen.error = 'context lost';
     await look(pose, { seconds: 1.5 });
-    const lowered = +e.seek.value;
+    const lowered = timelineAt(e);
     e.recordStart.onclick();
     const valueAt = (seconds) => sampleTracks(keyframes(), seconds, neutral)[track];
     near(valueAt(0.1), 0, slack / 2);
@@ -594,7 +594,7 @@ test('The face of somebody at the camera is saved without the sign that the came
   assert.equal(signOn(e), PEACE);
   RIGHT_SIGNS(e)[AUTO].onclick();
   const facesNow = () => {
-    e.faceAdd.onclick();
+    e.faceNew.onclick();
     e.save.onclick();
     return JSON.parse(downloads.pop().parts.join('')).expressions.at(-1).values;
   };

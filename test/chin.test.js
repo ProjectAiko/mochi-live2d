@@ -6,7 +6,7 @@ import { defaults, readRig } from '../src/skeleton.js';
 import { neutral, Dynamics } from '../src/motion.js';
 import { createRenderer } from '../src/render.js';
 import { localFace } from '../src/turns.js';
-import { liftPose, reveal } from '../src/chin.js';
+import { reveal } from '../src/chin.js';
 
 test('Earlier rigs inherit jaw defaults and preserve disabled corrections', () => {
   const { jawLift, jawShadow, jawFade, crownCover, ...legacy } = defaults;
@@ -20,13 +20,11 @@ test('Earlier rigs inherit jaw defaults and preserve disabled corrections', () =
   assert.deepEqual(readRig({ ...defaults, chinPaint: 0.4 }), defaults);
   assert.throws(() => readRig({ ...defaults, jawLift: -1 }));
 });
-test('The correction ramps up progressively and the nod returns to rest', () => {
+test('The correction ramps up progressively', () => {
   assert.ok(reveal({ pitch: 5 }) < 0.05);
   assert.equal(reveal({ pitch: 30 }), 1);
   for (let i = 0; i < 300; i++)
     assert.ok(reveal({ pitch: i / 10 }) <= reveal({ pitch: (i + 1) / 10 }));
-  assert.deepEqual(liftPose(0), liftPose(10));
-  assert.equal(liftPose(7.5).open, 0.8);
 });
 test('Looking up rounds the chin into the jaw without changing the front view', () => {
   // How far the tip hangs below the jaw line on either side.

@@ -174,6 +174,19 @@ export const poseRows = ({ poses, faceSliders }) => {
 export const sliderValues = (elements) =>
   Object.fromEntries(Object.entries(poseRows(elements)).map(([name, row]) => [name, +row.children[1].value]));
 
+/** How far the timeline is, in seconds. */
+export const timelineAt = ({ keySeek }) => keySeek.value / 100;
+/** The row in the list for the layer that is chosen. Those for both sides share one. */
+export const layerRow = ({ partsList }) => partsList.children.find(({ className }) => /\bselected\b/.test(className));
+/** Presses the lock or the eye in that row. */
+export function pressLayer(elements, name) {
+  layerRow(elements).children.find(({ className }) => className.startsWith('part-' + name)).onclick({ stopPropagation() {} });
+}
+export function switchPhysics({ enabled }) {
+  enabled.checked = !enabled.checked;
+  enabled.onchange();
+}
+
 /** Opens a tab with its button, and with it the workspace that it is in. */
 export const openTab = ({ tabs }, name) => tabs.children.find(({ dataset }) => dataset.tab === name).onclick();
 

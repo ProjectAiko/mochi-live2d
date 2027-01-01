@@ -254,7 +254,7 @@ test('Saving a face leaves the character where it stands', async () => {
   const keyframes = { bodyX: [[0, 0.8], [1000, 0.8]], bodyY: [[0, -0.3], [1000, -0.3]] };
   await e.file.onchange({ target: { files: [new Blob([JSON.stringify({ ...settings, keyframes })])] } });
   e.tabs.children.find(({ dataset }) => dataset.tab === 'animation').onclick();
-  e.seek.oninput({ target: { value: '2' } });
+  e.keySeek.oninput({ target: { value: '200' } });
   const place = async () => {
     const { bodyX, bodyY } = (await air(0.6)).at(-1);
     return [bodyX, bodyY].map((x) => Math.round(x * 100) / 100);

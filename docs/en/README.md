@@ -52,7 +52,7 @@ The camera and microphone need HTTPS or localhost. The online version works as i
 - **AI chat.** Connect Claude, OpenAI, Gemini or an AI on your own computer, and talk with the character. It answers with a voice, faces and gestures. See [Chat with the character](#chat-with-the-character).
 - **Changes by an AI.** Say in a sentence what should be different, and an AI adjusts settings, makes expressions or redraws layers. You see the result before you apply it. See [Let an AI change the character](#let-an-ai-change-the-character).
 - **Hand signs.** Switch each hand between 11 signs, such as a peace sign, thumbs up, OK, a fox and a finger heart, or fold a forearm in front of the body. See [Make a hand sign](#make-a-hand-sign).
-- **24-second demo.** Scrub through it and stop anywhere to check a movement.
+- **24-second demo.** Press Breath, Wind or another button, and the demo plays from that movement on.
 - **Keyframe timeline.** Record the camera or the mouse, or add keys on 35 tracks, to make a 10-second looping motion. Adjust the pace with curves. Export it to use on another character. See [Make a motion](#make-a-motion).
 - **Camera and microphone.** Track your face and body with a webcam, and drive the mouth with your voice. Arm tracking is experimental. See [Make the character move](#make-the-character-move).
 - **Streaming with OBS.** Show the character in OBS with a transparent background, and change expressions with hotkeys or from other programs. See [Stream with OBS](./OBS.md).
@@ -69,7 +69,7 @@ The four buttons at the top each bring the tabs and controls for one kind of wor
 | **Animate** | Make and record motions on the timeline. The tracks are below the stage, and values and curves on the right | None |
 | **Live** | Connect to OBS, and change expressions and motions with the buttons below the stage | Connect, Hotkeys, Other outputs |
 
-The camera and OBS go on when you change the mode. **AI** at the top right is there in every mode. Press it again to go back to the tab that you came from.
+The camera and OBS go on when you change the mode. **AI** and the undo and redo buttons at the top right are there in every mode. Press **AI** again to go back to the tab that you came from.
 
 ## Inspect physics
 
@@ -118,7 +118,7 @@ The import finds the face, the eyes, the shoulders and the waist in the pictures
   <img src="../media/mochi-layer-align.jpg" alt="Align layers mode: the parts list on the left, the back hair outlined with center guides on the canvas, and offset controls on the right" width="840">
 </p>
 
-1. Under **Edit**, open **Align layers** in the **Layer** tab. The character stops facing forward. Click a part on the canvas or pick it from the list on the left.
+1. Under **Edit**, open **Align layers** in the **Layer** tab. The character stops facing forward. Click a part on the canvas or pick it from the list on the left. The eye in the list hides a part, and the padlock keeps it from being moved. Parts that come as a left and right pair change together.
 2. Drag the part or type a value. The solid teal lines mark the canvas center. The dashed pink lines mark the center of the layer bounds.
 3. Check **Original** to compare with the unedited artwork, then switch to **Live preview** to check head turns and physics.
 
@@ -130,7 +130,7 @@ When you select an arm, an orange dot shows where it bends. When you select a ha
 | Lock the drag direction | Hold Shift while dragging |
 | Turn snapping off for a moment | Hold Alt while dragging |
 | Cancel the drag | Esc |
-| Undo / redo | ⌘/Ctrl + Z / add Shift |
+| Undo / redo | The arrows at the top right, or ⌘/Ctrl + Z / add Shift |
 
 | Setting | Range |
 | --- | --- |
@@ -328,7 +328,7 @@ Hand signs you chose before the take and expressions you select during it are re
 | Copy a key along the same track | Click its ◆ and select **Copy**, then move to a time without a key and select **Paste** |
 | Delete every key on a track | Choose the track and select **Clear** |
 | Go to the previous / next key | ◀ / ▶ on either side of the time slider |
-| Undo / redo | ⌘/Ctrl + Z / add Shift |
+| Undo / redo | The arrows at the top right, or ⌘/Ctrl + Z / add Shift |
 
 If you have changed a value without saving it as a key, undo drops that change first. Keys are saved with the character and included in settings JSON files and project backups.
 
@@ -345,7 +345,7 @@ Your edits are saved automatically in the browser you are using. They will not a
 | Continue on another computer | **Back up project** exports a `.mochi.json` with all 74 images, your keyframes and every adjustment. Load it with **Restore as new**. |
 | Try other settings on the same artwork | **Save Settings JSON** saves the settings, expressions and keyframes without the images. |
 | Redraw a part | **Export Layered PSD**, edit it, then load it with **Update PSD**. Position and opacity are written to the PSD layers. Scale and rotation stay in the project only. |
-| Get a still image | **Export PNG** saves a full-size image with a transparent background. The button is also at the top right of the editor. |
+| Get a still image | **Export PNG** saves a full-size image with a transparent background. |
 
 **Session only** means the browser could not save your work. Back up the project before you close or reload the page.
 

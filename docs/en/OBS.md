@@ -16,7 +16,7 @@ You need OBS 28 or newer. Open the editor in Chrome or Firefox.
 4. Set **Motion** to **Cam** and face forward to calibrate.
 
 <p align="center">
-  <img src="../media/mochi-live-obs.jpg" alt="The live tab connected to OBS, with a small picture from OBS and buttons for expressions and motions on the right" width="840">
+  <img src="../media/mochi-live-obs.jpg" alt="The Live mode connected to OBS, with a small picture from OBS on the right and buttons for expressions and motions below the stage" width="840">
 </p>
 
 You are done when you see the small picture and “The character is showing in OBS.” Next time you open the editor, you only need to connect again. The editor does not store the password, but your browser can remember it for you.
@@ -25,7 +25,7 @@ You are done when you see the small picture and “The character is showing in O
 
 - **Leave the editor in the background.** The character keeps following you when other windows cover the editor or you switch to another tab. If you close the editor, the character goes on with the idle motion you chose. After OBS restarts, it shows the last character again.
 - **Add expressions and motions.** The buttons are below the stage in the **Live** mode. They go on top of the idle motion, the camera or the mouse. **Clear** removes them all. You can also [make your own expressions](./README.md#make-your-own-expressions).
-- **Change the view.** Choose Full, Bust or Face under **Output picture** in the **Connect** tab.
+- **Change the view.** Under **Live**, choose Full, Bust or Face next to **Output picture** below the stage. The editor shows the same view.
 - **Raise your arms.** Turn on [**Body** and **Arms**](./README.md#move-the-body-and-arms-too) in the camera options, and the character in OBS raises its arms too. Arm tracking is experimental. A source that was added with v0.7 is square and cuts them off. Open its **Properties** in OBS and make it wider, for example 1920 for a height of 1080. On a portrait canvas, choose Full under **Output picture** to keep the hands in the picture.
 - **Edit while you stream.** OBS follows when you switch characters or adjust layers and physics. The camera goes on when you only change the mode. Moving a pose or expression slider or a point in the **Shape** tab, or using the timeline under **Animate**, turns it off, and the character in OBS takes its pose from the editor. Press **Cam** again to go back.
 - **Low load.** The output runs at 30 FPS and the preview in the editor at about 10 FPS. Use it when you stream a game from the same computer.

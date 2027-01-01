@@ -56,7 +56,7 @@ export function createFacePanel({ $, tr, keys, editor }) {
       face = current(),
       { labels } = keys;
     for (const bar of bars) bar.sync(faces, labels);
-    $('faceAdd').disabled = $('faceNew').disabled = faces.length >= MOST_FACES;
+    $('faceNew').disabled = faces.length >= MOST_FACES;
     $('faceEmpty').hidden = faces.length > 0;
     $('faceList').hidden = !faces.length;
     $('faceEditor').hidden = !face;
@@ -81,7 +81,7 @@ export function createFacePanel({ $, tr, keys, editor }) {
     editor.report('face.saved');
   }
 
-  $('faceAdd').onclick = $('faceNew').onclick = add;
+  $('faceNew').onclick = add;
   $('faceApply').onclick = () => {
     const values = editor.onSliders(chosen);
     if (!values) return editor.press(chosen, { isByHand: true });

@@ -142,18 +142,18 @@ nav#tabs button {
   }
 }
 /* The name of the character is also on the page that this button opens. */
-@container toolbar (max-width: 1255px) {
+@container toolbar (max-width: 1145px) {
   .char-pill,
   .pro-badge {
     display: none;
   }
 }
-@container toolbar (max-width: 1155px) {
+@container toolbar (max-width: 1045px) {
   .brand {
     width: auto;
   }
 }
-@container toolbar (max-width: 995px) {
+@container toolbar (max-width: 885px) {
   .brand {
     display: none;
   }
@@ -161,12 +161,6 @@ nav#tabs button {
     padding-inline: 11px;
   }
 }
-@media (max-width: 1030px) {
-  #stageShow {
-    display: none;
-  }
-}
-
 /* On a phone the workspaces are where the thumb is. */
 @media (max-width: 680px) {
   body:not(.zen) {

@@ -18,18 +18,6 @@
 #exprBar .own-face {
   max-width: 12em;
 }
-/* Stays in reach while the row is scrolled. */
-#faceAdd {
-  position: sticky;
-  right: 0;
-  flex: none;
-  padding: 3px 8px;
-  font-size: 11px;
-  box-shadow:
-    0 0 0 4px var(--mochi-panel),
-    -9px 0 6px var(--mochi-panel);
-}
-#faceAdd:disabled,
 #faceNew:disabled,
 #faceApply:disabled {
   opacity: 0.42;

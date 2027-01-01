@@ -465,7 +465,7 @@ test('A new face of the character gets a mark as well, and another language give
   assert.deepEqual([e.speechFaces.children.length, e.speechMoves.children.length], [13, 5]);
   e.modeManual.onclick();
   Object.assign(poseRows(e).brow.children[1], { value: -0.6 }).oninput();
-  e.faceAdd.onclick();
+  e.faceNew.onclick();
   e.faceName.focus();
   e.faceName.value = '抱抱';
   e.faceName.onkeydown({ key: 'Enter' });

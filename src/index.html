@@ -20,6 +20,9 @@
     <button id="toggleRight" class="icon-btn on" data-i18n-title="top.toggleRight" title="右のパラメーターパネルを開閉" data-i18n-aria="top.toggleRight" aria-label="右のパラメーターパネルを開閉">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
     </button>
+    <button id="zenBtn" class="icon-btn" data-i18n-title="top.zen" title="プレビュー" data-i18n-aria="top.zen" aria-label="プレビュー">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
   </div>
 
   <nav id="workspaces" data-i18n-aria="workspace.title" aria-label="作業モード">
@@ -30,6 +33,12 @@
   </nav>
 
   <div class="bar-right">
+    <button id="editUndo" class="icon-btn" disabled data-i18n-title="edit.undo" title="元に戻す" data-i18n-aria="edit.undo" aria-label="元に戻す">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg>
+    </button>
+    <button id="editRedo" class="icon-btn" disabled data-i18n-title="edit.redo" title="やり直す" data-i18n-aria="edit.redo" aria-label="やり直す">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"/></svg>
+    </button>
     <button id="filesBtn" data-i18n-title="top.filesTitle" title="キャラクター選択とファイル入出力ページを開く">
       <span data-i18n="top.files">キャラ・ファイル</span>
       <span id="activeCharPill" class="char-pill">伏見アイコ(Aiko)</span>
@@ -39,9 +48,6 @@
       <span data-i18n="tab.ai">AI</span>
     </button>
     <button id="settingsBtn" data-i18n="top.settings" data-i18n-title="top.settingsTitle" title="配色テーマと言語設定">⚙ 設定</button>
-    <button id="rest" data-i18n="top.rest">リセット</button>
-    <button id="zenBtn" data-i18n="top.zen" data-i18n-title="top.zen" title="プレビュー">プレビュー</button>
-    <button class="primary" id="png" data-i18n="top.png">PNG出力 ↓</button>
   </div>
 </header>
 
@@ -67,17 +73,19 @@
     <div id="stage">
       <canvas id="screen" tabindex="0" data-i18n-aria="aria.canvas" aria-label="キャラクタープレビュー"></canvas>
 
-      <div id="stageBgBar" class="pill-group">
-        <button id="bgTheme" class="on" data-bg="theme" data-i18n="bg.theme">グリッド</button>
-        <button id="grid" aria-pressed="false" data-bg="checker" data-i18n="bg.checker">透過</button>
-        <button id="bgGreen" data-bg="green" data-i18n="bg.green">グリーン</button>
-        <button id="bgWhite" data-bg="white" data-i18n="bg.white">白背景</button>
-      </div>
+      <label id="stageBgBar" class="pill-group">
+        <span data-i18n="bg.title">背景</span>
+        <select id="stageBg">
+          <option value="theme" data-i18n="bg.theme">グリッド</option>
+          <option value="checker" data-i18n="bg.checker">透過</option>
+          <option value="green" data-i18n="bg.green">グリーン</option>
+          <option value="white" data-i18n="bg.white">白背景</option>
+        </select>
+      </label>
 
       <div id="stageShow" class="pill-group" data-in="edit">
-        <button id="btnMesh" data-i18n="top.mesh" data-i18n-title="top.meshTitle" title="メッシュの表示 / 非表示">メッシュ</button>
-        <button id="btnDeformer" data-i18n="top.bones" data-i18n-title="top.bonesTitle" title="ボーンの表示 / 非表示">ボーン</button>
-        <button id="btnPhysics" class="on" data-i18n="top.physics" data-i18n-title="top.physicsTitle" title="物理演算のオン / オフ">物理</button>
+        <button id="btnMesh" aria-pressed="false" data-i18n="top.mesh" data-i18n-title="top.meshTitle" title="メッシュの表示 / 非表示">メッシュ</button>
+        <button id="btnDeformer" aria-pressed="false" data-i18n="top.bones" data-i18n-title="top.bonesTitle" title="ボーンの表示 / 非表示">ボーン</button>
       </div>
 
       <div class="status-chip">
@@ -120,8 +128,6 @@
               <p id="camHandsNote" role="status"></p>
             </div>
             <div class="cam-opt-grid">
-              <label><input id="camOptPrivacy" type="checkbox" checked> <span data-i18n="cam.optPrivacy">映像を隠す</span></label>
-              <label><input id="camOptMic" type="checkbox"> <span data-i18n="cam.optMic">音声リップシンク</span></label>
               <label><input id="camOptZoom" type="checkbox" checked> <span data-i18n="cam.optZoom">前後ズーム</span></label>
               <label><input id="camOptMove" type="checkbox" checked> <span data-i18n="cam.optMove">体の平行移動</span></label>
               <label><input id="camOptExpr" type="checkbox" checked> <span data-i18n="cam.optExpr">頬膨らみ / 驚き</span></label>
@@ -174,11 +180,6 @@
 
     <div id="bottomDock">
       <div class="timeline" data-in="play animate live">
-        <div class="line" data-in="play">
-          <button id="play" class="primary">Ⅱ 一時停止</button>
-          <input type="range" id="seek" min="0" max="24" step=".01" value="0" data-i18n-aria="aria.time" aria-label="再生位置">
-          <output id="time" class="mono">0.00 / 24s</output>
-        </div>
         <div class="clips-row" data-in="play">
           <span class="dock-label" data-i18n="dock.clips">デモ動作</span>
           <div id="clips">
@@ -189,6 +190,7 @@
             <button data-start="16" data-i18n="clip.talk">会話</button>
             <button data-start="20" data-i18n="clip.happy">笑顔</button>
           </div>
+          <button id="rest" data-i18n="top.rest">リセット</button>
         </div>
         <div class="clips-row expr-row" data-in="play">
           <span class="dock-label" data-i18n="dock.expr">表情プリセット</span>
@@ -206,7 +208,6 @@
             <button data-expr="tsun" data-i18n="expr.tsun">ツン</button>
             <button data-expr="sleepy" data-i18n="expr.sleepy">眠い</button>
           </div>
-          <button id="faceAdd" data-i18n-title="face.addTitle" data-i18n-aria="face.addTitle" title="今の表情を保存" aria-label="今の表情を保存">＋</button>
         </div>
         <div id="keyDock" data-in="animate">
           <div class="key-tools">
@@ -221,8 +222,6 @@
               <input id="keySeek" type="range" min="0" max="1000" step="1" data-i18n-aria="aria.time">
               <button id="keyNext" data-i18n-title="kf.next">▶</button>
               <strong class="mono" id="keyClock"></strong>
-              <button id="keyUndo" data-i18n-title="edit.undo">↶</button>
-              <button id="keyRedo" data-i18n-title="edit.redo">↷</button>
             </div>
             <button id="keyReturn" data-i18n="kf.back" hidden>タイムラインに戻る</button>
           </div>
@@ -284,13 +283,21 @@
           <select id="idleStyle" data-i18n-title="idle.title" data-i18n-aria="idle.title" title="待機中の動き" aria-label="待機中の動き"></select>
         </div>
 
-        <div class="mode-group">
+        <div class="mode-group" data-in="play edit animate">
           <span class="dock-label" data-i18n="dock.view">カメラ構図</span>
           <div class="views pill-group" id="views">
             <button data-view="0" data-i18n="view.0">全身</button>
             <button class="on" data-view="1" data-i18n="view.1">バスト</button>
             <button data-view="2" data-i18n="view.2">顔</button>
-            <button data-view="3" data-i18n="view.3">頭頂</button>
+            <button data-view="3" data-in="edit" data-i18n="view.3">頭頂</button>
+          </div>
+        </div>
+        <div class="mode-group" data-in="live">
+          <span class="dock-label" data-i18n="live.output">出力画面</span>
+          <div id="liveViews" class="pill-group">
+            <button data-view="full" data-i18n="view.0">全身</button>
+            <button data-view="bust" data-i18n="view.1">バスト</button>
+            <button data-view="face" data-i18n="view.2">顔</button>
           </div>
         </div>
       </div>
@@ -484,18 +491,10 @@
           <button id="alignMode" data-i18n="edit.align">正面で配置</button>
           <button id="previewMode" data-i18n="edit.preview">プレビュー</button>
         </div>
-        <div class="edit-actions">
-          <button id="editUndo" disabled data-i18n="edit.undo">元に戻す</button>
-          <button id="editRedo" disabled data-i18n="edit.redo">やり直す</button>
-          <span id="editStatus" role="status"></span>
-        </div>
         <div class="card-box">
           <div class="line">
             <h2 data-i18n="layer.title">パーツ位置</h2>
-            <div class="layer-toggles">
-              <label><input id="visible" type="checkbox" checked> <span data-i18n="layer.visible">表示</span></label>
-              <label><input id="layerLocked" type="checkbox"> <span data-i18n="layer.locked">ロック</span></label>
-            </div>
+            <span id="editStatus" role="status"></span>
           </div>
           <select id="part" data-i18n-aria="left.title" aria-label="パーツ一覧"></select>
           <div class="layer-coordinates mono"><span data-i18n="edit.base">基準位置</span><span id="baseXY"></span></div>
@@ -511,10 +510,9 @@
             <button id="layerDown" data-i18n="layer.down">▼ 後ろへ</button>
           </div>
           <div class="loops">
-            <button id="centerPivot" data-i18n="layer.centerPivot">中心を戻す</button>
+            <button id="resetLayer" data-i18n="layer.reset">このレイヤーを戻す</button>
             <button id="resetLayerOrder" data-i18n="layer.resetOrder">順序を戻す</button>
           </div>
-          <button id="resetLayer" data-i18n="layer.reset">このレイヤーを戻す</button>
           <div id="layerArt" class="loops" hidden>
             <button id="layerDraw" data-i18n="ai.layer.draw">AI で描き直す</button>
             <button id="layerRestore" data-i18n="ai.restore" hidden>最初の絵に戻す</button>
@@ -535,10 +533,6 @@
       <section id="rig" hidden>
         <div class="card-box">
           <div class="line"><h2 data-i18n="rig.title">ボーンとメッシュ</h2><button id="resetRig" data-i18n="rig.reset">バインド初期化</button></div>
-          <div class="check-row">
-            <label><input id="bones" type="checkbox"> <span data-i18n="rig.showBones">ボーン表示</span></label>
-            <label><input id="mesh" type="checkbox"> <span data-i18n="rig.showMesh">メッシュ表示</span></label>
-          </div>
           <select id="surface" data-i18n-aria="rig.showMesh" aria-label="メッシュ表示">
             <option value="face" data-i18n="surf.face">顔メッシュ</option>
             <option value="hair" data-i18n="surf.hair">生え際・髪飾り</option>
@@ -555,8 +549,7 @@
             <button id="leftTurn" data-i18n="dir.left">← 左</button><button id="centerTurn" data-i18n="dir.center">正面</button><button id="rightTurn" data-i18n="dir.right">右 →</button>
             <button id="downLeftTurn" data-i18n="dir.downLeft">↙ 左下</button><button id="downTurn" data-i18n="dir.down">↓ 下</button><button id="downRightTurn" data-i18n="dir.downRight">↘ 右下</button>
           </div>
-          <div class="loops"><button id="sweep" class="primary">▶ 左右確認</button><button id="tour">▶ 8方向ツアー</button></div>
-          <div class="loops"><button id="nod" class="primary">▶ 上向き確認</button><button id="jawCompare">顎補正をオフ</button></div>
+          <button id="tour">▶ 8方向ツアー</button>
           <div id="jawControls"></div>
           <p data-i18n="rig.crownHint">上向き時に「後髪カバー」を 1 にすると分け目が締まり、0 に近づけると後髪が多く見えます。</p>
           <div id="binding"></div>
@@ -760,14 +753,6 @@
         </div>
 
         <div class="card-box">
-          <div class="line">
-            <h2 data-i18n="live.output">出力画面</h2>
-            <div id="liveViews" class="pill-group">
-              <button data-view="full" data-i18n="view.0">全身</button>
-              <button data-view="bust" data-i18n="view.1">バスト</button>
-              <button data-view="face" data-i18n="view.2">顔</button>
-            </div>
-          </div>
           <label class="live-check"><input id="liveLow" type="checkbox"> <span data-i18n="live.low">低負荷モード</span></label>
           <p data-i18n="live.lowHint">配信中は出力を 30 FPS、この画面のプレビューを約 10 FPS に抑えます。</p>
         </div>
