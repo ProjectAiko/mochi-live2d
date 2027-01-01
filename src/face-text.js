@@ -23,8 +23,8 @@ export const FACE_TEXT = {
     'face.saved': '表情を保存しました。名前とホットキーを設定できます',
     'face.updated': '「{name}」を更新しました',
     'face.deleted': '「{name}」を削除しました。Ctrl+Z（Mac は ⌘Z）で元に戻せます',
-    'face.toSliders': 'スライダーで表情を作ってから、もう一度「＋」を押してください',
-    'face.toCamera': 'カメラに向かって表情を作りながら、もう一度「＋」を押してください',
+    'face.toSliders': 'スライダーで表情を作ってから、もう一度「＋ 追加」を押してください',
+    'face.toCamera': 'カメラに向かって表情を作りながら、もう一度「＋ 追加」を押してください',
 
     'keys.page': 'このページ',
     'keys.pageHint':
@@ -58,8 +58,8 @@ export const FACE_TEXT = {
     'face.saved': 'Expression saved. You can name it and give it a hotkey',
     'face.updated': '“{name}” updated',
     'face.deleted': '“{name}” deleted. Press Ctrl+Z (⌘Z on a Mac) to bring it back',
-    'face.toSliders': 'Shape the expression with the sliders, then press ＋ again',
-    'face.toCamera': 'Make a face at the camera and press ＋ again',
+    'face.toSliders': 'Shape the expression with the sliders, then press ＋ Add again',
+    'face.toCamera': 'Make a face at the camera and press ＋ Add again',
 
     'keys.page': 'On this page',
     'keys.pageHint':
@@ -92,8 +92,8 @@ export const FACE_TEXT = {
     'face.saved': '已儲存表情，可以改名和設定快捷鍵',
     'face.updated': '已更新「{name}」',
     'face.deleted': '已刪除「{name}」，按 Ctrl+Z（Mac 是 ⌘Z）可以復原',
-    'face.toSliders': '請先用滑桿調好表情，再按一次「＋」',
-    'face.toCamera': '請對著鏡頭做出表情，再按一次「＋」',
+    'face.toSliders': '請先用滑桿調好表情，再按一次「＋ 新增」',
+    'face.toCamera': '請對著鏡頭做出表情，再按一次「＋ 新增」',
 
     'keys.page': '這個頁面',
     'keys.pageHint': '點格子，再按要用的英文字母或數字鍵。按 Delete 清除。操作這個頁面時才有作用。',
@@ -125,8 +125,8 @@ export const FACE_TEXT = {
     'face.saved': '已保存表情，可以改名和设置快捷键',
     'face.updated': '已更新“{name}”',
     'face.deleted': '已删除“{name}”，按 Ctrl+Z（Mac 是 ⌘Z）可以撤销',
-    'face.toSliders': '请先用滑块调好表情，再按一次“＋”',
-    'face.toCamera': '请对着镜头做出表情，再按一次“＋”',
+    'face.toSliders': '请先用滑块调好表情，再按一次“＋ 新增”',
+    'face.toCamera': '请对着镜头做出表情，再按一次“＋ 新增”',
 
     'keys.page': '本页面',
     'keys.pageHint': '点格子，再按要用的英文字母或数字键。按 Delete 清除。操作本页面时才有作用。',
